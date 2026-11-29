@@ -1,0 +1,10 @@
+# 外部通信の 6 例外
+
+既定では外部通信ゼロ。番号は `docs/privacy-policy.{md,en.md}` の見出しと一致させ、独自番号を作らない。ON 条件・送信情報・期限などの正本は privacy-policy。
+
+1. **画像ダウンロード**（Instagram / TikTok / X クリーナーのサブ機能）: クリック時のみ正規 CDN から画像を取得。X は HTTPS の `pbs.twimg.com/media/` に画像パスと `name=orig` 等の取得情報・IP アドレスが伝わる。Cookie・リファラは送信しない。fetch 4 原則は [references/patterns.md](../../references/patterns.md) の外部 fetch allowlist 設計を参照。
+2. **Gemini Notebook 送信**: ON 中の `https://notebooklm.google.com`（ユーザー自身の Google アカウント宛）。動画 URL とノートブック名を送るのはユーザーがボタンを押した瞬間のみ。送信ボタン表示時のアカウント一覧 / ノートブック一覧の先読みは読み取りのみ（視聴内容・動画 URL・識別子は送らない）。視聴履歴収集・バックグラウンド送信なし。詳細は [references/architecture.md](../../references/architecture.md) の Gemini Notebook 送信。
+3. **お問い合わせフォーム**: popup 下部からユーザーが送信したときだけ `https://support.kagayoi.com` へ入力内容と製品 ID / バージョン / ロケールを送る。閲覧 URL・ページ内容・キャプチャ画像・拡張設定は送らない。
+4. **設定同期**: 各 PC で明示的に ON にした場合だけ、機能設定とチャンネル除外リストを `storage.sync` へ保存する。認証情報・アカウント選択・キャッシュ・採色履歴・表示位置は端末内。実装は `src/background/settings-sync.js`、仕様は `DESIGN.md`。
+5. **YouTube の追加ページ・画像取得**: YouTube マスターと該当サブ機能が ON の場合だけ、`/about`、`/feed/channels`、`/@handle/videos`・`/@handle/streams`、`/watch?v=<動画ID>`（15 秒タイムアウト）を同一オリジンの認証 Cookie 付き GET（`credentials: "same-origin"` + `redirect: "manual"`）で取得する。動画画像は `i.ytimg.com` へ HEAD（`credentials: "omit"` + `no-referrer`）と画像取得（`no-referrer`）。キャッシュは端末内のみ、設定同期なし。
+6. **Amazon 定期おトク便の金額取得**: マスター ON 時のみ、同一 `https://www.amazon.co.jp` の認証 Cookie 付き読み取り GET（`no-referrer`、他オリジン・リダイレクト拒否、注文・配送の変更なし）。結果はページ内メモリのみで、OFF・遷移時に中止・破棄。金額の補完順（配送価格 → 現在価格 → 前回実単価）と「参考合計」表記、全明細が揃わない場合に部分合計・0 円を出さない規則、最大 2 同時などはプライバシーポリシーが正本。住所・支払情報は保存・ログ化・描画せず、開発者サーバーへ送信しない。

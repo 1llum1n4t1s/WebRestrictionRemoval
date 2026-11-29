@@ -1,0 +1,16 @@
+# 主要ファイルと維持する境界
+
+- `manifest.json` / `manifest.firefox.json`: Chrome / Firefox の MV3 設定。Firefox は `offscreen` / `tabCapture` を除き、専用の `volume-booster-mes.js` を追加する。両 manifest の script 読込順を保つ。
+- `src/lib/actions-core.js` / `actions-video.js` / `actions-loupe.js` / `actions-volume.js` / `actions.js`: 依存順に分割した設定・公開定数の正本。各注入エントリで共通→必要な定義を読み込み、全サイトにはサイト用定義を載せない。公開名は `test/actions.test.js` の `required` 配列で検証。`scan-runner.js`、`cleaner-core.js`、`audio-pipeline.js` は走査、設定購読、音声処理を共有する。
+- `src/content/early-framework.js` と各サイトの early script は、master と対象機能が明示的に ON と確認されるまで表示を変更しない。X のセレクタはロケールで変わる aria-label の文言に依存しない。
+- `src/background/background.js`: 送信元検証、設定配信と音量制御。Chrome の音量処理は `src/offscreen/`、Firefox は `src/content/volume-booster-mes.js`、DSP は共有。Firefox の DRM 保護メディアと bypass の注意点は [references/patterns.md](../../references/patterns.md) の音量ブースターのパターン。
+- `src/shared/kagayoi-support-*`: `@kagayoi/support-extension` の exact 固定版の逐語同期物。MV3 のためリモート JavaScript は実行せず、配置・配色は popup 側で行う。
+- `memory-bank/WebRestrictionRemoval/*.md` はホスト側ファイルを直接操作せず memory-bank-mcp 経由で扱う。
+
+## 旧呼称 drift check
+
+旧称は `docs/privacy-policy.en.md` の `formerly` 表記・`docs/privacy-policy.md` の「旧称:」表記（意図的な改名履歴）以外に残さない。
+
+```bash
+rg -i "WEB閲覧アシスト|Web Viewing Assist|Web Restriction Removal Helper" -g '!node_modules' -g '!*.lock'
+```
