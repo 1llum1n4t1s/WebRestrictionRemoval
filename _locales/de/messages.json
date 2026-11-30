@@ -1077,7 +1077,10 @@
     "message": "Alle Abos im linken Menü anzeigen"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Alle Abos, die YouTube wegen seiner Anzeigegrenze verbirgt, in den Bereich „Abos“ der linken Seitenleiste einfügen (same-origin von /feed/channels geladen, 24 Std. zwischengespeichert)."
+    "message": "Die Liste „Abos“ in der linken Seitenleiste durch alle Kanäle ersetzen, in der bei YouTube gewählten Sortierung und mit Live-Kanälen zuerst."
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "Jetzt live"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "Verknüpfung „Alle Abos“"

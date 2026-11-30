@@ -1077,7 +1077,10 @@
     "message": "왼쪽 메뉴에 전체 구독 표시"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "YouTube의 표시 개수 제한으로 숨겨진 구독 채널을 모두 왼쪽 사이드바의 구독 섹션에 추가합니다(/feed/channels에서 동일 출처로 가져오며 24시간 캐시)."
+    "message": "왼쪽 사이드바의 구독 목록을 전체 채널로 바꿔 표시합니다. YouTube에서 선택한 정렬을 따르며 라이브 중인 채널이 맨 위에 옵니다."
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "라이브 중"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "\"전체 구독\" 바로가기"

@@ -98,10 +98,10 @@ html.__cpa-sfx-hide-live-chat-pre ytd-live-chat-frame {
  *
  * テーマ追従戦略:
  *   YouTube は最新版で `--yt-spec-text-secondary` 等のテーマ変数を空文字で返すように
- *   なったため、`var()` ベースの追従が機能しない。代わりに以下の二重戦略で確実に対応:
- *     1) `<html dark>` 属性: ユーザーが手動でダーク/ライトを切り替えた状態を反映
- *     2) `@media (prefers-color-scheme: dark)`: OS テーマ追従モードを反映
- *   両方に同値の color を割り当てることで、どの経路で dark/light が決まっても色が追従する。
+ *   なったため、`var()` ベースの追従が機能しない。代わりに `<html dark>` 属性だけを基準にする。
+ *   YouTube は「デバイスのモードを使用」でも OS がダークなら `<html dark>` を付ける（実機確認）。
+ *   `@media (prefers-color-scheme: dark)` を併用すると、YouTube を明示的にライトにして OS が
+ *   ダークのとき白背景に淡色文字（コントラスト 1.13）になるため使わない。
  * ========================================================================== */
 
 /* ライトテーマ用の色定数（CSS 変数で集約してダークセクションで上書き） */
@@ -135,23 +135,6 @@ html[dark] ytd-app:has(a.__cpa-sfx-subs-shortcut) {
   --cpa-subs-bg-input: rgba(255, 255, 255, 0.08);
   --cpa-subs-bg-input-hover: rgba(255, 255, 255, 0.14);
 }
-/* ダークテーマ: prefers-color-scheme (OS テーマ追従モード) */
-@media (prefers-color-scheme: dark) {
-  html.__cpa-sfx-subs-grid,
-  ytd-app:has(a.__cpa-sfx-subs-injected),
-  ytd-app:has(a.__cpa-sfx-subs-shortcut) {
-    --cpa-subs-fg-primary: #f1f1f1;
-    --cpa-subs-fg-secondary: #aaaaaa;
-    --cpa-subs-bg-card: rgba(255, 255, 255, 0.06);
-    --cpa-subs-bg-card-hover: rgba(255, 255, 255, 0.12);
-    --cpa-subs-bg-thumb: #272727;
-    --cpa-subs-divider: rgba(255, 255, 255, 0.12);
-    --cpa-subs-bg-page: #0f0f0f;
-    --cpa-subs-bg-toolbar: rgba(15, 15, 15, 0.96);
-    --cpa-subs-bg-input: rgba(255, 255, 255, 0.08);
-    --cpa-subs-bg-input-hover: rgba(255, 255, 255, 0.14);
-  }
-}
 
 /* ---------- A1: leftnav 全件注入 ---------- */
 /* JS が leftnav の subs section #items の「もっと見る」expander 直前に挿入する独自 <a>。
@@ -176,13 +159,9 @@ a.__cpa-sfx-subs-injected {
 html[dark] a.__cpa-sfx-subs-injected {
   color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
 }
-@media (prefers-color-scheme: dark) {
-  a.__cpa-sfx-subs-injected {
-    color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
-  }
-}
 a.__cpa-sfx-subs-injected:hover {
   background: var(--cpa-subs-bg-card-hover, rgba(0, 0, 0, 0.08)) !important;
+  border-radius: 10px !important;
 }
 /* アイコン: native は icon が画面左から 24px、text が 72px の位置。
  * 実機計測で <a> 自体が #items 内で offsetLeft=12px の位置に配置されるため、
@@ -222,7 +201,9 @@ a.__cpa-sfx-subs-injected > .__cpa-sfx-leftnav-fallback {
   user-select: none !important;
   font-family: "Roboto", "Arial", sans-serif !important;
 }
-a.__cpa-sfx-subs-injected > span {
+/* コンテナ配下の <a> は自前の div の子。ネイティブの span 規則（ytd-guide-entry-renderer 内）と
+ * 衝突しないよう、コンテナ込みの詳細度で指定する。 */
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-injected > span:not(.__cpa-sfx-leftnav-fallback) {
   flex: 1 1 auto !important;
   white-space: nowrap !important;
   overflow: hidden !important;
@@ -230,6 +211,51 @@ a.__cpa-sfx-subs-injected > span {
   min-width: 0 !important;
   padding-right: 24px !important;
   color: inherit !important;
+}
+
+/* 自前コンテナがある登録欄では、ネイティブのチャンネル項目と「もっと見る」を隠す
+ * （同じチャンネルを二重に出さない）。見出し（#header-entry・ytd-guide-collapsible-section-entry-renderer）と
+ * すべての登録チャンネルショートカット（a.__cpa-sfx-subs-shortcut）は対象外。 */
+ytd-guide-section-renderer #items:has(> .__cpa-sfx-subs-list) > ytd-guide-entry-renderer:not(#header-entry),
+ytd-guide-section-renderer #items:has(> .__cpa-sfx-subs-list) > ytd-guide-collapsible-entry-renderer {
+  display: none !important;
+}
+
+/* 配信中: アイコンに赤いリングと、行末に赤い点。 */
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-live > img,
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-live > .__cpa-sfx-leftnav-fallback {
+  box-shadow: 0 0 0 2px #ff0033 !important;
+}
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-live::after {
+  content: "" !important;
+  flex: 0 0 8px !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 16px 0 0 !important;
+  border-radius: 50% !important;
+  background: #ff0033 !important;
+}
+/* 新着（NEW）: 行末に青い点。配信中と重なるときは配信中の印を優先する。 */
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-fresh:not(.__cpa-sfx-subs-live)::after {
+  content: "" !important;
+  flex: 0 0 4px !important;
+  width: 4px !important;
+  height: 4px !important;
+  margin: 0 18px 0 0 !important;
+  border-radius: 50% !important;
+  background: #065fd4 !important;
+}
+html[dark] .__cpa-sfx-subs-list > a.__cpa-sfx-subs-fresh:not(.__cpa-sfx-subs-live)::after {
+  background: #3ea6ff !important;
+}
+/* 現在表示中のチャンネルページ（ネイティブ ytd-guide-entry-renderer[active] の実測値に合わせる）。 */
+.__cpa-sfx-subs-list > a.__cpa-sfx-subs-injected[aria-current="page"] {
+  background: rgba(0, 0, 0, 0.05) !important;
+  border-radius: 10px !important;
+  font-weight: 500 !important;
+}
+html[dark] .__cpa-sfx-subs-list > a.__cpa-sfx-subs-injected[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* ---------- A2: 「すべての登録チャンネル」ショートカット (leftnav entry 風) ----------
@@ -258,11 +284,6 @@ a.__cpa-sfx-subs-shortcut {
 }
 html[dark] a.__cpa-sfx-subs-shortcut {
   color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
-}
-@media (prefers-color-scheme: dark) {
-  a.__cpa-sfx-subs-shortcut {
-    color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
-  }
 }
 a.__cpa-sfx-subs-shortcut:hover {
   background: var(--cpa-subs-bg-card-hover, rgba(0, 0, 0, 0.08)) !important;
@@ -623,11 +644,6 @@ html.__cpa-sfx-subs-grid ytd-channel-renderer #main-link[data-cpa-clean-name]::b
 }
 html[dark].__cpa-sfx-subs-grid ytd-channel-renderer #main-link[data-cpa-clean-name]::before {
   color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
-}
-@media (prefers-color-scheme: dark) {
-  html.__cpa-sfx-subs-grid ytd-channel-renderer #main-link[data-cpa-clean-name]::before {
-    color: var(--cpa-subs-fg-primary, #f1f1f1) !important;
-  }
 }
 
 /* ---------- 登録者数 (#video-count) — feed カードの再生数 · ago 相当 ---------- */

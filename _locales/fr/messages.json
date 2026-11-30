@@ -1077,7 +1077,10 @@
     "message": "Afficher tous les abonnements dans le menu de gauche"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Insère dans la section Abonnements de la barre latérale gauche tous les abonnements masqués par la limite d’affichage de YouTube (récupérés sur la même origine depuis /feed/channels, en cache 24 h)."
+    "message": "Remplace la liste Abonnements de la barre latérale gauche par toutes vos chaînes, selon le tri choisi dans YouTube, avec les chaînes en direct en premier."
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "En direct"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "Raccourci « Tous les abonnements »"

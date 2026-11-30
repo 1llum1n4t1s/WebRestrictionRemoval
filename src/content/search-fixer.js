@@ -278,7 +278,14 @@
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", onSettingsChanged, { once: true });
   }
-  document.addEventListener("yt-navigate-finish", onSettingsChanged);
+  // 読込後に URL が変わる SPA 遷移があったら、document の ytInitialData は古いものとして使わない。
+  const currentPageKey = () => (typeof location === "object" && location ? location.pathname + location.search : "");
+  const subsLoadedUrl = currentPageKey();
+  let subsSpaNavigated = false;
+  document.addEventListener("yt-navigate-finish", () => {
+    if (currentPageKey() !== subsLoadedUrl) subsSpaNavigated = true;
+    onSettingsChanged();
+  });
   // start ハンドラは「ナビゲーション開始時の cleanup」に専念。SPA で再利用される
   // ytd-video-renderer の processed マーカーを剥がし、新クエリでの demote 判定を有効化する (#5)。
   document.addEventListener("yt-navigate-start", onNavigationStart);
@@ -2002,7 +2009,8 @@
   // 登録チャンネル拡張（A1 leftnav 全件注入 / A2 ショートカット / C グリッド化）
   // YouTube の左サイドバー「登録チャンネル」は表示件数に上限があり、ソートも標準では
   // 提供されないため、本拡張は以下の 3 サブ機能で補強する:
-  //   - subsLeftnavInjectAll: /feed/channels から全 channel を取得して leftnav 末尾に注入
+  //   - subsLeftnavInjectAll: guide（MAIN world）の並び・配信中の印 + /feed/channels の追加分を
+  //                          leftnav の登録欄へ自前コンテナで描画（配信中を先頭、ネイティブ項目は CSS で隠す）
   //   - subsAllShortcut:     leftnav 見出し横に /feed/channels への 1 クリックボタン追加
   //   - subsChannelsGrid:    /feed/channels をレスポンシブグリッド化 + 検索 + ソート + lazy
   //                          fetch で最新動画サムネ取得（チャンネルページ HTML から og:image
@@ -2019,7 +2027,22 @@
   // YouTube の lazy hydrate により可視範囲外チャンネルの src が空文字になっており、
   // leftnav 注入時にアイコンが欠落するバグがあった。v3 では ytInitialData JSON から
   // thumbnail URL を取り出すため空 URL は出ない。旧 v2 cache は schema bump で破棄する。
-  const SUBS_CACHE_LIST_KEY = "__cpa_subs_list_v3";
+  // v4: 並べ替え種別 `sort`（guide のもの）・channelId・shelf・href を足した。sort が変わると並びも
+  // 追加分の範囲も変わるため、sort 不一致の cache は読み込み側で無効にする。旧 v3 は起動時に removeItem する。
+  const SUBS_CACHE_LIST_KEY = "__cpa_subs_list_v4";
+  try {
+    sessionStorage.removeItem("__cpa_subs_list_v3");
+  } catch {
+    // sessionStorage 不可の環境は無視
+  }
+  const SUBS_LIST_CLASS = "__cpa-sfx-subs-list";
+  const SUBS_LIVE_CLASS = "__cpa-sfx-subs-live";
+  const SUBS_FRESH_CLASS = "__cpa-sfx-subs-fresh";
+  // MAIN world の youtube-guide-subs-main.js との postMessage 契約（同ファイルと一致させる）。
+  const SUBS_GUIDE_CHANNEL = "__cpa_youtube_guide_subs_v1";
+  const SUBS_CHANNEL_ID_RE = /^UC[\w-]{22}$/;
+  const SUBS_GUIDE_TIMEOUT_MS = 1500;
+  const SUBS_GUIDE_MAX_MESSAGE_CHARS = 256 * 1024;
   // v6 (2026-05-13): HTML 内の最初の `"videoId":"..."` を採用する旧ロジックは「削除済み / 非公開動画」
   // を引いて灰色 + 三点リーダーのプレースホルダーが表示される問題があった。v6 では複数 videoId 候補を
   // 並列 HEAD で篩い分け、`maxresdefault.jpg` が **200** を返すものだけ採用する。全部 404 なら null
@@ -2072,6 +2095,14 @@
   let subsListFetchBackoffMs = 0;
   /** @type {number} fetchSubsList が直近で失敗した時刻 (Date.now() 値) */
   let subsListFetchLastFailedAt = 0;
+  /** @type {string|null} 応答待ちの guide 要求 id（最新の 1 件だけ受理する） */
+  let subsGuidePendingId = null;
+  let subsGuideTimer = 0;
+  let subsGuideListening = false;
+  /** @type {number} guide 応答が示した登録チャンネル section の添字（未確定 -1 = 見出し文言で探す） */
+  let subsGuideSectionIndex = -1;
+  /** @type {number} 非同期の描画結果を、OFF・遷移・新しい応答の後に捨てるための世代番号 */
+  let subsRenderGen = 0;
 
   /** 中央ディスパッチャ: onSettingsChanged から呼ばれる。各機能内で OFF 時 cleanup を実施。 */
   function applySubsFeatures() {
@@ -2205,8 +2236,15 @@
 
   // ----- 共通 helpers -----
 
-  /** leftnav の「登録チャンネル」セクションを返す（見出しの a[title] で識別）。 */
+  /**
+   * leftnav の「登録チャンネル」セクションを返す。guide 応答で添字が分かっていればそれを使い
+   * （ロケール非依存）、未確定のときだけ見出しの a[title] で識別する。
+   */
   function findSubsSection() {
+    if (subsGuideSectionIndex >= 0) {
+      const byIndex = document.querySelectorAll("ytd-guide-section-renderer")[subsGuideSectionIndex];
+      if (isSubsSection(byIndex)) return byIndex;
+    }
     const headers = document.querySelectorAll("ytd-guide-entry-renderer#header-entry");
     for (const e of headers) {
       const a = e.querySelector("a");
@@ -2218,16 +2256,21 @@
     return null;
   }
 
-  /** subs section に既にネイティブで存在するチャンネルの handle を集合で返す（重複注入防止）。 */
-  function collectExistingHandles(subsSection) {
-    const set = new Set();
-    subsSection
-      .querySelectorAll("ytd-guide-entry-renderer:not(#header-entry) a[href]")
-      .forEach((a) => {
-        const h = extractHandleFromHref(a.getAttribute("href") || "");
-        if (h) set.add(h);
-      });
-    return set;
+  /**
+   * section が登録欄か、ロケール非依存の印で確かめる。見出しのリンクが /feed/channels、または
+   * 直下の項目のリンクが /@ か /channel/UC（自前の要素は除く）。偽の添字・欄の並び変化で別の欄を選ばないため。
+   */
+  function isSubsSection(section) {
+    const items = section?.querySelector("#items");
+    if (!items) return false;
+    const headerLink = section.querySelector("ytd-guide-entry-renderer#header-entry a");
+    if ((headerLink?.getAttribute("href") || "").startsWith("/feed/channels")) return true;
+    for (const a of items.querySelectorAll("a")) {
+      if (a.classList.contains(SUBS_INJECT_MARKER) || a.classList.contains(SUBS_SHORTCUT_MARKER)) continue;
+      const href = a.getAttribute("href") || "";
+      if (href.startsWith("/@") || href.startsWith("/channel/UC")) return true;
+    }
+    return false;
   }
 
   /** 表示中のチャンネル名を取得し、説明文を検索対象に含めない。 */
@@ -2239,91 +2282,242 @@
 
   // ----- A1: leftnav 全件注入 -----
 
-  async function applySubsLeftnavInjection() {
+  /**
+   * 入口: 機能 ON なら MAIN world の guide へ要求を出す（描画は応答が届いてから）。OFF なら全撤去。
+   * 呼び出し元は設定変更・遷移・#items 変化・可視化・MAIN の available で、定期タイマーは持たない。
+   */
+  function applySubsLeftnavInjection() {
     if (!f("subsLeftnavInjectAll")) {
-      abortSubsListFetch();
-      document.querySelectorAll(`.${SUBS_INJECT_MARKER}`).forEach((el) => el.remove());
+      teardownSubsLeftnav();
       return;
     }
-    const subsSection = findSubsSection();
-    if (!subsSection) return;
-    const itemsDiv = subsSection.querySelector("#items");
-    if (!itemsDiv) return;
+    if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
+    ensureSubsGuideListeners();
+    requestSubsGuide();
+  }
 
-    const list = await fetchSubsList();
-    if (!list || list.length === 0) return;
+  function ensureSubsGuideListeners() {
+    if (subsGuideListening) return;
+    subsGuideListening = true;
+    window.addEventListener("message", onSubsGuideMessage);
+    document.addEventListener("visibilitychange", onSubsGuideVisibility);
+    // 遷移前に出した要求・描画待ちの結果を捨てる（遷移後は yt-navigate-finish が再要求する）。
+    document.addEventListener("yt-navigate-start", invalidateSubsRender);
+  }
 
-    // 機能 OFF 後に再度 ON されたケース等の race condition で active が変わる可能性
-    if (!f("subsLeftnavInjectAll")) return;
+  function removeSubsGuideListeners() {
+    if (!subsGuideListening) return;
+    subsGuideListening = false;
+    window.removeEventListener("message", onSubsGuideMessage);
+    document.removeEventListener("visibilitychange", onSubsGuideVisibility);
+    document.removeEventListener("yt-navigate-start", invalidateSubsRender);
+  }
 
-    // 旧 schema で注入された entry（説明文丸ごと span に入っている等）を撤去する。
-    // 正規形式: <a><img><span class="(name)">{name}</span></a>
-    //   または <a><span class="__cpa-sfx-leftnav-fallback">{頭文字}</span><span>{name}</span></a>
-    //     (avatarUrl 取得失敗時の fallback。img なしでも正規エントリなので削除してはいけない —
-    //      Codex P2 指摘 2026-05-08: 以前は `!img` で legacy 判定していたため fallback も
-    //      毎 cycle 削除・再生成されて flicker していた。)
-    itemsDiv.querySelectorAll(`.${SUBS_INJECT_MARKER}`).forEach((el) => {
-      const img = el.querySelector(":scope > img");
-      const fallback = el.querySelector(":scope > .__cpa-sfx-leftnav-fallback");
-      const nameSpan = el.querySelector(":scope > span:not(.__cpa-sfx-leftnav-fallback)");
-      const nameText = (nameSpan?.textContent || "").trim();
-      // 旧 schema = アイコン領域 (img も fallback も) 無い、または name span 不在、
-      // または name span に説明文丸ごと入って 80 字超
-      if ((!img && !fallback) || !nameSpan || nameText.length > 80) {
-        el.remove();
-      }
-    });
+  function onSubsGuideVisibility() {
+    if (orphanCleanupRan) return;
+    if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
+    if (!document.hidden) requestSubsGuide();
+  }
 
-    const existing = collectExistingHandles(subsSection);
-    const injected = new Set();
-    itemsDiv.querySelectorAll(`.${SUBS_INJECT_MARKER}`).forEach((el) => {
-      const h = el.getAttribute("data-handle");
-      if (h) injected.add(h);
-    });
-
-    const fragment = document.createDocumentFragment();
-    for (const ch of list) {
-      if (!ch.handle) continue;
-      if (existing.has(ch.handle)) continue;
-      if (injected.has(ch.handle)) continue;
-      fragment.appendChild(buildSubsLeftnavEntry(ch));
-      injected.add(ch.handle);
+  /** 待機中の要求と応答待ちタイマーを破棄し、これから届く古い結果も捨てる。 */
+  function invalidateSubsRender() {
+    subsRenderGen++;
+    subsGuidePendingId = null;
+    if (subsGuideTimer) {
+      clearTimeout(subsGuideTimer);
+      subsGuideTimer = 0;
     }
-    if (fragment.childNodes.length > 0) {
-      // 「もっと見る」expander が見つかればその前に挿入し、native の表示順序を尊重する。
-      // 見つからなければ末尾 append（折り畳みなしで全件展開済みケース）。
-      const expander = findLeftnavExpanderEntry(itemsDiv);
-      if (expander) {
-        itemsDiv.insertBefore(fragment, expander);
-      } else {
-        itemsDiv.appendChild(fragment);
+  }
+
+  function requestSubsGuide() {
+    if (!f("subsLeftnavInjectAll") || document.hidden) return;
+    invalidateSubsRender();
+    const id = crypto.randomUUID();
+    subsGuidePendingId = id;
+    // MAIN world が無い・応答しない場合、描画前ならネイティブのままにする（旧方式へは戻さない）。
+    // 描画済みなら現在の一覧を残す（ちらつき防止）。どちらも要求 id は有効のままで、遅れて届いた応答は
+    // 世代が変わっていなければ受け付ける（遷移開始・OFF・新しい要求で世代が変わると捨てる）。
+    subsGuideTimer = setTimeout(() => {
+      if (subsGuidePendingId !== id) return;
+      subsGuideTimer = 0;
+      if (document.querySelector(`.${SUBS_LIST_CLASS}`)) return;
+      subsGuideSectionIndex = -1;
+      removeSubsList();
+    }, SUBS_GUIDE_TIMEOUT_MS);
+    window.postMessage(JSON.stringify({ channel: SUBS_GUIDE_CHANNEL, type: "request", id }), location.origin);
+  }
+
+  function onSubsGuideMessage(event) {
+    if (orphanCleanupRan) return;
+    if (event.source !== window || event.origin !== location.origin) return;
+    if (typeof event.data !== "string" || event.data.length > SUBS_GUIDE_MAX_MESSAGE_CHARS) return;
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
+    if (!data || typeof data !== "object" || data.channel !== SUBS_GUIDE_CHANNEL) return;
+    if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
+    if (data.type === "available") {
+      requestSubsGuide();
+      return;
+    }
+    if (data.type !== "guide-subs" || typeof data.id !== "string" || data.id !== subsGuidePendingId) return;
+    if (!f("subsLeftnavInjectAll")) return;
+    invalidateSubsRender();
+    const payload = SearchFixer.normalizeGuideSubsPayload(data);
+    if (!payload || !payload.entries || payload.entries.length === 0) {
+      subsGuideSectionIndex = -1;
+      removeSubsList();
+      return;
+    }
+    subsGuideSectionIndex = payload.sectionIndex;
+    ensureLeftnavObservers();
+    renderSubsLeftnav(payload);
+  }
+
+  /** OFF・失効時: 自前のコンテナ・旧形式の要素・要求・監視を全て片付ける。 */
+  function teardownSubsLeftnav() {
+    invalidateSubsRender();
+    subsGuideSectionIndex = -1;
+    removeSubsGuideListeners();
+    abortSubsListFetch();
+    removeSubsList();
+  }
+
+  /** 自前コンテナと旧形式（#items 直下の a）を撤去する。ネイティブ要素には触れない。 */
+  function removeSubsList() {
+    const mine = document.querySelectorAll(`.${SUBS_LIST_CLASS}, .${SUBS_INJECT_MARKER}`);
+    if (mine.length === 0) return;
+    withSubsItemsObserverPaused(() => { mine.forEach((el) => el.remove()); });
+  }
+
+  /** 自前の DOM 書き込みで #items 監視が再発火しないよう、disconnect → 書き込み → takeRecords → observe で囲む。 */
+  function withSubsItemsObserverPaused(write) {
+    const observer = leftnavInjectObserver;
+    if (observer) {
+      try { observer.disconnect(); } catch {}
+    }
+    try {
+      write();
+    } finally {
+      if (observer && leftnavInjectObserver === observer) {
+        try { observer.takeRecords(); } catch {}
+        const items = leftnavSectionWatched?.querySelector("#items");
+        if (items) {
+          try { observer.observe(items, { childList: true }); } catch {}
+        }
       }
     }
   }
 
-  /**
-   * leftnav の subs section #items 配下から「もっと見る」/「もっと表示」/「Show more」相当の
-   * expander entry を返す（注入済みの自分の要素はスキップ）。
-   * native の expander が見つかれば、その直前に注入することで表示順序を保つ。
-   */
-  function findLeftnavExpanderEntry(itemsDiv) {
-    if (!itemsDiv) return null;
-    for (let i = itemsDiv.children.length - 1; i >= 0; i--) {
-      const c = itemsDiv.children[i];
-      if (c.classList?.contains(SUBS_INJECT_MARKER)) continue;
-      const tag = c.tagName.toLowerCase();
-      if (tag === "ytd-guide-collapsible-entry-renderer") return c;
-      const txt = (c.textContent || "").trim();
-      if (/^(もっと見る|もっと表示|Show more|表示を減らす|Show less)/.test(txt)) {
-        return c;
-      }
+  async function renderSubsLeftnav(payload) {
+    const gen = ++subsRenderGen;
+    let feed = null;
+    try {
+      feed = await fetchSubsList(payload.sort);
+    } catch {
+      feed = null;
     }
-    return null;
+    // OFF・遷移・新しい応答の後に届いた結果は捨てる。
+    if (gen !== subsRenderGen || !f("subsLeftnavInjectAll")) return;
+    if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
+    paintSubsLeftnav(payload.entries, feed || []);
+  }
+
+  /** guide の並び（配信中が先頭）＋ feed の追加分を、登録欄 #items の自前コンテナへ冪等に描画する。 */
+  function paintSubsLeftnav(entries, feed) {
+    const section = findSubsSection();
+    const items = section?.querySelector("#items");
+    if (!items) return;
+    const plan = SearchFixer.planSubsLeftnav(entries, feed)
+      .map((p) => ({ ...p, href: SearchFixer.normalizeChannelHref(p.href) }))
+      .filter((p) => p.href !== "/" && p.name);
+    if (plan.length === 0) {
+      removeSubsList();
+      return;
+    }
+    withSubsItemsObserverPaused(() => {
+      for (const child of Array.from(items.children)) {
+        if (child.classList.contains(SUBS_INJECT_MARKER)) child.remove(); // 旧形式
+      }
+      for (const stray of document.querySelectorAll(`.${SUBS_LIST_CLASS}`)) {
+        if (stray.parentNode !== items) stray.remove();
+      }
+      let box = Array.from(items.children).find((c) => c.classList.contains(SUBS_LIST_CLASS));
+      if (!box) {
+        box = document.createElement("div");
+        box.className = SUBS_LIST_CLASS;
+      }
+      reconcileSubsEntries(box, plan);
+      // 「もっと見る」(ytd-guide-collapsible-entry-renderer) の直前。無ければ末尾。
+      const expander = Array.from(items.children)
+        .find((c) => c.localName === "ytd-guide-collapsible-entry-renderer") || null;
+      if (box.parentNode !== items || box.nextElementSibling !== expander) items.insertBefore(box, expander);
+    });
+  }
+
+  function subsEntrySig(p) {
+    return `${p.name}\n${p.href}\n${p.avatarUrl || ""}`;
+  }
+
+  /** key で既存要素を再利用し、並びが違うときだけ移動する。2 回目の適用では DOM を一切変えない。 */
+  function reconcileSubsEntries(box, plan) {
+    const want = new Map(plan.map((p) => [p.key, p]));
+    for (const el of Array.from(box.children)) {
+      const p = want.get(el.getAttribute("data-cpa-key"));
+      if (!p || el.getAttribute("data-cpa-sig") !== subsEntrySig(p)) el.remove();
+    }
+    const existing = new Map(Array.from(box.children).map((el) => [el.getAttribute("data-cpa-key"), el]));
+    let cursor = box.firstElementChild;
+    for (const p of plan) {
+      const el = existing.get(p.key) || buildSubsLeftnavEntry(p);
+      if (el === cursor) cursor = cursor.nextElementSibling;
+      else box.insertBefore(el, cursor);
+      syncSubsEntryState(el, p);
+    }
+    while (cursor) {
+      const next = cursor.nextElementSibling;
+      cursor.remove();
+      cursor = next;
+    }
+  }
+
+  function setAttrIfChanged(el, name, value) {
+    if (value === null) {
+      if (el.hasAttribute(name)) el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== value) {
+      el.setAttribute(name, value);
+    }
+  }
+
+  function decodePathLower(path) {
+    try { return decodeURIComponent(path).toLowerCase(); } catch { return String(path).toLowerCase(); }
+  }
+
+  /** 現在のページがそのチャンネルのページ（/@handle または配下）か。 */
+  function isSubsEntryCurrent(href) {
+    let target;
+    try { target = new URL(href, location.origin).pathname; } catch { return false; }
+    const t = decodePathLower(target);
+    const here = decodePathLower(location.pathname);
+    return here === t || here.startsWith(`${t}/`);
+  }
+
+  /** 配信中・NEW・現在ページの印を、値が変わるときだけ書く（名前・画像は sig で作り直す）。 */
+  function syncSubsEntryState(el, p) {
+    el.classList.toggle(SUBS_LIVE_CLASS, p.live === true);
+    el.classList.toggle(SUBS_FRESH_CLASS, p.fresh === true);
+    const label = p.live === true
+      ? `${p.name} (${chrome.i18n.getMessage("subsLeftnavLiveLabel") || "Live now"})`
+      : p.name;
+    setAttrIfChanged(el, "title", label);
+    setAttrIfChanged(el, "aria-label", p.live === true ? label : null);
+    setAttrIfChanged(el, "aria-current", isSubsEntryCurrent(p.href) ? "page" : null);
   }
 
   function buildSubsLeftnavEntry(ch) {
     const link = document.createElement("a");
     link.className = SUBS_INJECT_MARKER;
+    link.setAttribute("data-cpa-key", ch.key);
+    link.setAttribute("data-cpa-sig", subsEntrySig(ch));
     // ch.href は ytInitialData の navigationEndpoint.commandMetadata.webCommandMetadata.url から
     // 来るパス相対 (`/@handle`) のはず。`javascript:` / `data:` 等が紛れ込んだ場合に <a> クリックで
     // page world でスクリプト実行される経路を遮断する (/rere レビュー A2-I-2)。
@@ -2379,13 +2573,18 @@
    *   2. 現在 /feed/channels に居る場合はページ DOM から取得
    *   3. それ以外は /feed/channels を同一オリジンで fetch して DOMParser でパース
    */
-  async function fetchSubsList() {
-    const fromCache = readSubsListCache();
+  async function fetchSubsList(guideSort) {
+    const fromCache = readSubsListCache(guideSort);
     if (fromCache) return fromCache;
     if (location.pathname === "/feed/channels") {
-      const list = parseSubsListFromDocument(document);
-      if (list.length > 0) writeSubsListCache(list);
-      return list;
+      // document 内の ytInitialData は読込時のまま。FEchannels と確定でき、かつ読込後に SPA 遷移が無いときだけ
+      // 使い、それ以外は最新の DOM を解析する。どちらも空なら下の fetch へ進む。
+      const list = parseSubsListFromDocument(document, true);
+      // lazy hydrate 前の DOM はアバターが空のことがあるため、欠けた一覧は 24h キャッシュに残さない。
+      if (list.length > 0) {
+        if (list.every((c) => c.avatarUrl)) writeSubsListCache(list, guideSort);
+        return list;
+      }
     }
     if (subsListFetchInFlight) return subsListFetchInFlight;
     // 直近の失敗から exponential backoff 期間内ならスキップする。社内プロキシ環境で
@@ -2419,7 +2618,7 @@
         const doc = new DOMParser().parseFromString(html, "text/html");
         const list = parseSubsListFromDocument(doc);
         if (list.length > 0) {
-          writeSubsListCache(list);
+          writeSubsListCache(list, guideSort);
           subsListFetchBackoffMs = 0; // 成功で backoff リセット
         }
         return list;
@@ -2435,12 +2634,17 @@
     return subsListFetchInFlight;
   }
 
-  function parseSubsListFromDocument(doc) {
+  /**
+   * @param {Document} doc
+   * @param {boolean} [isLivePage] 表示中のページの document か（fetch で得た /feed/channels の文書は false）。
+   *   表示中のページの ytInitialData は、FEchannels と確定でき、読込後に SPA 遷移が無いときだけ使う。
+   */
+  function parseSubsListFromDocument(doc, isLivePage = false) {
     // v3: ytInitialData JSON から取るのが第一手段。YouTube は lazy hydrate により DOM の
     // `<img src>` を空のままにしておくケースが多く（実機で 157 件中 146 件が空という壊滅的状況を確認）、
     // DOM scan のみだと avatarUrl が大量に欠落して leftnav にアイコンなし注入が量産される。
     // ytInitialData は SSR 時点で全件分の thumbnail URL を含むため確実。
-    const fromJson = parseSubsListFromYtInitialData(doc);
+    const fromJson = isLivePage && subsSpaNavigated ? [] : parseSubsListFromYtInitialData(doc, isLivePage);
     if (fromJson.length > 0) return fromJson;
     // フォールバック: ytInitialData が抽出できなかった場合の DOM scan（旧 v2 互換経路）。
     return parseSubsListFromDom(doc);
@@ -2452,7 +2656,7 @@
    * URL を採用（leftnav 24px / カード overlay 36px / カード中央 96px 表示の全用途を
    * 1 URL でカバー）。
    */
-  function parseSubsListFromYtInitialData(doc) {
+  function parseSubsListFromYtInitialData(doc, requireChannelsFeed = false) {
     let json = null;
     for (const s of doc.querySelectorAll("script")) {
       const t = s.textContent || "";
@@ -2466,13 +2670,16 @@
         // 次の <script> を試す
       }
     }
-    if (!json) return [];
+    if (!json || (requireChannelsFeed && !isChannelsFeedData(json))) return [];
 
     const channels = [];
     const seen = new Set();
 
-    /** @param {Record<string, any>|null|undefined} cr */
-    function pushChannel(cr) {
+    /**
+     * @param {Record<string, any>|null|undefined} cr
+     * @param {number} shelf sectionList 内の棚の順（折り返し分割された棚の判別用）
+     */
+    function pushChannel(cr, shelf) {
       if (!cr || typeof cr !== "object") return;
       const url =
         cr.navigationEndpoint?.commandMetadata?.webCommandMetadata?.url ||
@@ -2498,8 +2705,10 @@
         null
       );
       const avatarUrl = best?.url || thumbs[0]?.url || "";
+      const rawId = cr.channelId || cr.navigationEndpoint?.browseEndpoint?.browseId;
+      const channelId = typeof rawId === "string" && SUBS_CHANNEL_ID_RE.test(rawId) ? rawId : "";
       seen.add(handle);
-      channels.push({ handle, name, href: url, avatarUrl });
+      channels.push({ handle, name, href: url, avatarUrl, channelId, shelf });
     }
 
     // 直接パス: contents.twoColumnBrowseResultsRenderer.tabs[].tabRenderer.content
@@ -2508,6 +2717,7 @@
     // 全件 walk は ytInitialData の全プロパティ再帰走査でコスト O(JSON ノード数) になり、
     // 数 MB スケールの SSR データだと数百 ms 食う。直接パスなら N=チャンネル数で完結する。
     const tabs = json?.contents?.twoColumnBrowseResultsRenderer?.tabs || [];
+    let shelfIndex = 0;
     for (const tab of tabs) {
       const sections = tab?.tabRenderer?.content?.sectionListRenderer?.contents || [];
       for (const section of sections) {
@@ -2519,8 +2729,9 @@
             item?.gridRenderer?.items ||
             [];
           for (const it of shelfItems) {
-            pushChannel(it?.channelRenderer);
+            pushChannel(it?.channelRenderer, shelfIndex);
           }
+          shelfIndex++;
         }
       }
     }
@@ -2540,13 +2751,29 @@
           return;
         }
         const obj = /** @type {Record<string, any>} */ (node);
-        if (obj.channelRenderer) pushChannel(obj.channelRenderer);
+        if (obj.channelRenderer) pushChannel(obj.channelRenderer, 0);
         for (const k of Object.keys(obj)) walk(obj[k], depth + 1);
       }
       walk(json, 0);
     }
 
     return channels;
+  }
+
+  /**
+   * 表示中のページの ytInitialData が /feed/channels（FEchannels）のものと確定できるか。
+   * 印は tabs[].tabRenderer の tabIdentifier（実機の SSR で確認）か endpoint.browseEndpoint.browseId、
+   * または responseContext.serviceTrackingParams の browse_id。どれも無ければ false（構造非依存の走査はしない）。
+   */
+  function isChannelsFeedData(json) {
+    const tabs = json?.contents?.twoColumnBrowseResultsRenderer?.tabs;
+    if (Array.isArray(tabs) && tabs.some((t) => t?.tabRenderer?.tabIdentifier === "FEchannels"
+      || t?.tabRenderer?.endpoint?.browseEndpoint?.browseId === "FEchannels")) {
+      return true;
+    }
+    const services = json?.responseContext?.serviceTrackingParams;
+    return Array.isArray(services) && services.some((s) => Array.isArray(s?.params)
+      && s.params.some((p) => p?.key === "browse_id" && p?.value === "FEchannels"));
   }
 
   /**
@@ -2591,6 +2818,7 @@
   function parseSubsListFromDom(doc) {
     const channels = [];
     const seen = new Set();
+    const shelves = Array.from(doc.querySelectorAll("ytd-shelf-renderer"));
     doc.querySelectorAll("ytd-channel-renderer").forEach((ch) => {
       const mainLink = ch.querySelector("#main-link");
       const href = mainLink?.getAttribute("href") || "";
@@ -2604,6 +2832,8 @@
         name,
         href,
         avatarUrl: ch.querySelector("#avatar img")?.getAttribute("src") || "",
+        channelId: (href.match(/\/channel\/(UC[\w-]{22})(?:[/?#]|$)/) || [])[1] || "",
+        shelf: Math.max(0, shelves.indexOf(ch.closest("ytd-shelf-renderer"))),
       });
     });
     return channels;
@@ -2623,12 +2853,14 @@
     return lines[0];
   }
 
-  function readSubsListCache() {
+  function readSubsListCache(guideSort) {
     try {
       const raw = sessionStorage.getItem(SUBS_CACHE_LIST_KEY);
       if (!raw) return null;
       const data = JSON.parse(raw);
       if (!data || !Array.isArray(data.list)) return null;
+      // 並べ替えが変わると feed の並びと追加分の範囲が変わるため、sort 不一致は無効。
+      if (!guideSort || data.sort !== guideSort) return null;
       if (Date.now() - (data.ts || 0) > SUBS_CACHE_TTL_MS) return null;
       // アカウント識別子が cache と現在ページで食い違うなら別アカウント切替後とみなして invalidate。
       // sessionStorage はタブ単位で persist するため、サインアウト → 別アカウントログインの reload を
@@ -2645,13 +2877,13 @@
     }
   }
 
-  function writeSubsListCache(list) {
+  function writeSubsListCache(list, guideSort) {
     if (!Array.isArray(list) || list.length === 0) return;
     try {
       const accountId = getCurrentYouTubeAccountId();
       sessionStorage.setItem(
         SUBS_CACHE_LIST_KEY,
-        JSON.stringify({ list, ts: Date.now(), accountId })
+        JSON.stringify({ list, ts: Date.now(), accountId, sort: guideSort })
       );
     } catch {
       // QuotaExceeded 等は無視
@@ -3262,7 +3494,7 @@
       }, 80);
     });
 
-    // sort UI は YouTube ネイティブの「名前順 / 登録順 / 最新アクティビティ順」combobox
+    // sort UI は YouTube ネイティブの「関連度順 / 新しいアクティビティ / 名前順」combobox
     // (`<button role="combobox">`) と完全に役割が被るため拡張側からは出さない。
     // ネイティブ sort 操作後の card 再 hydrate には observeSubsGridCardAdditions が追従する。
     toolbar.append(search);
@@ -4011,6 +4243,7 @@
     try { removeAllBlockButtons(); } catch {} // chrome API 非依存、orphan 後も安全
     try { abortForeignCountryFetch(); } catch {} // 同上（待ち行列破棄 + in-flight 中断）
     try { abortSubsListFetch(); } catch {}
+    try { teardownSubsLeftnav(); } catch {}
     try { abortSubsThumbnailFetches(); } catch {}
   }
 

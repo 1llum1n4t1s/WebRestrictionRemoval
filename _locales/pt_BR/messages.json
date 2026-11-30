@@ -1077,7 +1077,10 @@
     "message": "Mostrar todas as inscrições no menu esquerdo"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Insere na seção Inscrições da barra lateral esquerda todas as inscrições ocultadas pelo limite de exibição do YouTube (obtidas na mesma origem em /feed/channels, em cache por 24 h)."
+    "message": "Substitui a lista de Inscrições da barra lateral esquerda por todos os seus canais, na ordem escolhida no YouTube e com os canais ao vivo primeiro."
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "Ao vivo"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "Atalho \"Todas as inscrições\""

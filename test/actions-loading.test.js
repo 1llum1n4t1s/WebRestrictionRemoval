@@ -24,6 +24,7 @@ const independentScripts = new Set([
   "src/content/x-early.js",
   "src/content/youtube-player-controls-main.js",
   "src/content/youtube-playlist-reverse-main.js",
+  "src/content/youtube-guide-subs-main.js",
 ]);
 const dependentEntries = (manifest) => manifest.content_scripts.filter(entry =>
   !entry.js.every(file => independentScripts.has(file)));

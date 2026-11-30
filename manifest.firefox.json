@@ -81,6 +81,13 @@
     },
     {
       "matches": ["*://*.youtube.com/*"],
+      "js": ["src/content/youtube-guide-subs-main.js"],
+      "world": "MAIN",
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://*.youtube.com/*"],
       "js": ["src/content/early-framework.js", "src/content/youtube-early.js"],
       "run_at": "document_start",
       "all_frames": false

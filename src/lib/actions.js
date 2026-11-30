@@ -500,6 +500,95 @@ const SearchFixer = Object.freeze({
     }
   },
 
+  /**
+   * MAIN world から届いた guide 登録チャンネル payload を検証・正規化する（純粋関数）。
+   * channel / type / id の照合は呼び出し側が行い、ここでは sectionIndex・sort・entries の形だけを検証する。
+   *
+   * @param {*} data JSON.parse 後の payload
+   * @returns {{sectionIndex:number, sort:string, entries:Array<{id:string,url:string,name:string,avatar:string,live:boolean,fresh:boolean}>|null}|null}
+   *   不正なら null。entries が null の payload は section 無しとして entries:null で返す。
+   */
+  normalizeGuideSubsPayload(data) {
+    if (!data || typeof data !== "object") return null;
+    const sorts = ["CHANNEL_ACTIVITY", "CHANNEL_RELEVANCE", "CHANNEL_ALPHABETICAL"];
+    if (!sorts.includes(data.sort)) return null;
+    const sectionIndex = Number.isInteger(data.sectionIndex) ? data.sectionIndex : -1;
+    if (data.entries === null) return { sectionIndex, sort: data.sort, entries: null };
+    if (!Array.isArray(data.entries) || data.entries.length > 500) return null;
+    const entries = [];
+    for (const e of data.entries) {
+      if (!e || typeof e !== "object") continue;
+      if (typeof e.id !== "string" || !/^UC[\w-]{22}$/.test(e.id)) continue;
+      // ネイティブ項目は自前の描画で隠れるため、url・name が使えなくても項目を捨てない
+      // （/c/…・/user/… は id から /channel/UC… を作り、name は切り詰め／id で代替する）。
+      let url = typeof e.url === "string" ? SearchFixer.normalizeChannelHref(e.url) : "/";
+      if (url === "/") url = `/channel/${e.id}`;
+      let name = typeof e.name === "string" ? e.name.trim().slice(0, 100) : "";
+      if (name.length < 1) name = e.id;
+      let avatar = typeof e.avatar === "string" ? e.avatar : "";
+      if (avatar.startsWith("//")) avatar = "https:" + avatar;
+      if (!avatar.startsWith("https://") && !avatar.startsWith("http://")) avatar = "";
+      entries.push({ id: e.id, url, name, avatar, live: e.live === true, fresh: e.fresh === true });
+    }
+    return { sectionIndex, sort: data.sort, entries };
+  },
+
+  /**
+   * leftnav に描画する登録チャンネルの並びを決める（純粋関数）。
+   * 配信中の guide 項目 → 配信中でない guide 項目 → guide に無い feed 項目（最後の棚を先、他の棚を後）。
+   * 要素は buildSubsLeftnavEntry の入力 {handle, name, href, avatarUrl} に key/live/fresh を足した形。
+   *
+   * @param {Array|null|undefined} guideEntries normalizeGuideSubsPayload の entries
+   * @param {Array|null|undefined} feedList {channelId?, handle?, name, href, avatarUrl, shelf?} の配列（feed 順）
+   * @returns {Array<{key:string,handle:string,name:string,href:string,avatarUrl:string,live:boolean,fresh:boolean}>}
+   */
+  planSubsLeftnav(guideEntries, feedList) {
+    if (!Array.isArray(guideEntries) || guideEntries.length === 0) return [];
+    const normHandle = (h) => (typeof h === "string" && h ? (h.startsWith("@") ? h : "@" + h).toLowerCase() : "");
+    const guideIds = new Set();
+    const guideHandles = new Set();
+    const guide = [];
+    for (const g of guideEntries) {
+      if (!g || typeof g.id !== "string" || guideIds.has(g.id)) continue;
+      guideIds.add(g.id);
+      const h = SearchFixer.extractHandleFromHref(g.url) || "";
+      if (h) guideHandles.add(h.toLowerCase());
+      guide.push({
+        key: g.id, handle: h || g.id, name: g.name, href: g.url, avatarUrl: g.avatar || "",
+        live: g.live === true, fresh: g.fresh === true,
+      });
+    }
+    const out = guide.filter((g) => g.live).concat(guide.filter((g) => !g.live));
+    // sessionStorage は同一オリジンのページから書き換え得るため、文字列でない項目は捨てる（欠落は許可）。
+    const okStr = (v) => v === undefined || typeof v === "string";
+    const feed = Array.isArray(feedList)
+      ? feedList.filter((f) => f && typeof f === "object"
+        && [f.name, f.handle, f.href, f.avatarUrl, f.channelId].every(okStr))
+      : [];
+    let maxShelf = -Infinity;
+    for (const f of feed) if (Number.isFinite(f.shelf) && f.shelf > maxShelf) maxShelf = f.shelf;
+    const extras = [];
+    const seen = new Set();
+    for (const f of feed) {
+      const id = typeof f.channelId === "string" ? f.channelId : "";
+      const h = normHandle(f.handle);
+      if ((id && guideIds.has(id)) || (h && guideHandles.has(h))) continue;
+      const key = id || h;
+      if (!key || seen.has(key) || (id && h && seen.has(h)) || (id && h && seen.has(id))) continue;
+      seen.add(key);
+      if (id && h) seen.add(h);
+      extras.push({
+        key, handle: f.handle || id, name: f.name || "", href: f.href || "", avatarUrl: f.avatarUrl || "",
+        live: false, fresh: false, last: f.shelf === maxShelf,
+      });
+    }
+    for (const e of extras.filter((x) => x.last).concat(extras.filter((x) => !x.last))) {
+      delete e.last;
+      out.push(e);
+    }
+    return out;
+  },
+
   /** チャンネルブロックリストの登録上限。storage 肥大と検索ページの照合コストの上限を兼ねる。 */
   BLOCKED_CHANNELS_MAX: 500,
 

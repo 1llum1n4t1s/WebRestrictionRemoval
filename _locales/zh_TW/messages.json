@@ -1077,7 +1077,10 @@
     "message": "在左側選單顯示所有訂閱內容"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "將 YouTube 因顯示數量上限而隱藏的所有訂閱頻道，補入左側邊欄的「訂閱內容」區段（從 /feed/channels 以同源方式取得，快取 24 小時）。"
+    "message": "將左側邊欄的「訂閱內容」清單替換為全部頻道，依你在 YouTube 選擇的排序顯示，直播中的頻道排在最前。"
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "直播中"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "「所有訂閱內容」捷徑"

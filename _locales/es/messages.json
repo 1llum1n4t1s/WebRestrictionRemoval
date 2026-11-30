@@ -1077,7 +1077,10 @@
     "message": "Mostrar todas las suscripciones en el menú izquierdo"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Inserta en la sección Suscripciones del menú lateral izquierdo todas las suscripciones que YouTube oculta por su límite de visualización (obtenidas del mismo origen desde /feed/channels, en caché 24 h)."
+    "message": "Sustituye la lista de Suscripciones del menú lateral izquierdo por todos tus canales, según el orden elegido en YouTube y con los canales en directo primero."
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "En directo"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "Acceso directo «Todas las suscripciones»"

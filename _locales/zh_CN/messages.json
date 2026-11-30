@@ -1077,7 +1077,10 @@
     "message": "在左侧菜单显示全部订阅"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "将被 YouTube 显示上限隐藏的全部订阅添加到左侧边栏的“订阅”区块（从 /feed/channels 同源获取，缓存 24 小时）。"
+    "message": "将左侧边栏的“订阅”列表替换为全部频道，按你在 YouTube 中选择的排序显示，正在直播的频道排在最前。"
+  },
+  "subsLeftnavLiveLabel": {
+    "message": "正在直播"
   },
   "feat_sf_subsAllShortcut_label": {
     "message": "“全部订阅”快捷入口"
