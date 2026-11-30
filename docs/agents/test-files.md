@@ -13,6 +13,9 @@
 | `test/settings-sync.test.js` | 設定同期のオプトイン・競合解決・削除伝播・再起動回復・容量超過時の保持 |
 | `test/settings-application.test.js` | popup の部分更新・同期世代と保存キュー・音量設定の全ブーストタブ反映 |
 | `test/subscriptions-relevant.test.js` | 登録フィード「関連が強い」欄の非表示と復元 |
+| `test/youtube-guide-subs-main.test.js` | 左ナビ登録欄の MAIN world 読み取り（guide の sectionIndex・sort・配信中・NEW の抽出と postMessage 契約） |
+| `test/subs-leftnav-plan.test.js` | 登録チャンネルの guide payload の正規化と、左ナビの並び（配信中先頭・feed の追加分・不正項目の除去） |
+| `test/subs-leftnav-render.test.js` | 左ナビの自前コンテナの描画・冪等性・OFF 復元・応答待ちと遷移・登録欄の特定・ytInitialData の採否 |
 | `test/instagram-cleaner.test.js` / `instagram-video-controls.test.js` | Instagram のコメントと本文の分離・動画再生抑止・Space/repeat 操作、OFF・context 失効時の復元 |
 | `test/image-downloader.test.js` | TikTok の挿入先、共有コンテナ内の画像別ボタンの所有・URL・位置・撤去 |
 | `test/actions-loading.test.js` | 分割定義の読み込み順・依存閉包・再評価時の参照同一性 |
