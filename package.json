@@ -44,7 +44,7 @@
     "minimatch": "^11.0.4",
     "multimatch": "^8.0.0"
   },
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "trustedDependencies": [
     "puppeteer",
     "sharp",
