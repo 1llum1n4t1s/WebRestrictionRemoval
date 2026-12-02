@@ -2,15 +2,17 @@
 
 /**
  * vitrina-compose.test.js — webstore/vitrina/lib/compose.mjs（テンプレート差し込み・実UI枠・スライド本文）の純粋関数テスト。
- * slideBody は同梱テンプレートとリポジトリのアイコン（icons/icon-16.png）を読むだけで、ブラウザは使わない。
+ * slideBody は同梱テンプレートと一時フォルダーに作ったアイコン PNG を読むだけで、ブラウザは使わない。
  */
 
-const { describe, it } = require("node:test");
+const { after, before, describe, it } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { frameHtml, renderTemplate, slideBody } = require("../webstore/vitrina/lib/compose.mjs");
+const { pixelPng } = require("./_vitrina-png.js");
 
-const ICON = path.join(__dirname, "..", "icons", "icon-16.png");
 const PNG_BYTES = Buffer.from("fake-png-bytes");
 const DATA_URL = `data:image/png;base64,${PNG_BYTES.toString("base64")}`;
 
@@ -170,7 +172,18 @@ describe("frameHtml", () => {
 });
 
 describe("slideBody", () => {
-  const cfg = { brand: "A&B", iconFile: ICON };
+  // icons/icon-*.png は生成物（.gitignore 済み）で CI のチェックアウトに無いため、一時フォルダーに作った小さな PNG を使う。
+  const cfg = { brand: "A&B", iconFile: "" };
+  let iconDir;
+  before(() => {
+    iconDir = fs.mkdtempSync(path.join(os.tmpdir(), "vitrina-compose-test-"));
+    cfg.iconFile = path.join(iconDir, "icon-16.png");
+    fs.writeFileSync(cfg.iconFile, pixelPng({ width: 1, height: 1, colorType: 2, pixels: Buffer.from([255, 0, 0]) }));
+  });
+  after(() => {
+    fs.rmSync(iconDir, { recursive: true, force: true });
+  });
+
   const body = (slide, extra = {}) => slideBody({ slide, locale: "en", cfg, messages: {}, capture: undefined, smoke: true, notes: [], ...extra });
 
   describe("hero", () => {
@@ -203,7 +216,7 @@ describe("slideBody", () => {
     });
 
     it("the icon is embedded as a data URI", () => {
-      assert.ok(body(hero).includes("data:image/png;base64,"));
+      assert.ok(body(hero).includes(`data:image/png;base64,${fs.readFileSync(cfg.iconFile).toString("base64")}`));
     });
   });
 
