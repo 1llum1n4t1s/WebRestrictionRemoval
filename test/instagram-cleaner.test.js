@@ -1,444 +1,1041 @@
 "use strict";
 
-const test = require("node:test");
+// instagram-cleaner.js: IIFE 内の関数を seam 経由で直接呼び、設定の購読（CleanerCore）は偽物で捕まえて駆動する。
+// DOM は _instagram-dom.js の最小実装（本番のセレクターだけを解釈する）。
+// cccc 基準（max <= 5・正規表現なし）の関数（applyBodyClasses・syncBlockVideoPlaybackGuard など）は直接テストせず、
+// 呼び出し元の onSettingsChanged / sweepOnce の結果として確かめる。
+
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const G = require("./_load-actions.js");
+const { loadContentScript } = require("./_content-harness.js");
+const { createDocument, createObserverClass, tree } = require("./_instagram-dom.js");
 
-class FakeClassList {
-  constructor() { this.values = new Set(); }
-  add(value) { this.values.add(value); }
-  remove(value) { this.values.delete(value); }
-  contains(value) { return this.values.has(value); }
-  toggle(value, force) { force ? this.add(value) : this.remove(value); }
-}
+const C = G.InstagramCleaner;
+const SEAM = `{ checkI18nWatchdog, sweepOnce, getPublicCommentId, isConfirmedCommentItem, isEmptyCommentLoader,
+  markCommentElements, markCounterButtons, checkUrlRedirect }`;
 
-class FakeElement {
-  constructor(localName = "div") {
-    this.localName = localName;
-    this.classList = new FakeClassList();
-    this.children = [];
-    this.parentElement = null;
-    this.candidates = [];
-    this.commentInput = false;
-  }
-  append(...children) {
-    for (const child of children) {
-      child.parentElement = this;
-      this.children.push(child);
-    }
-  }
-  closest(selector) {
-    for (let node = this; node; node = node.parentElement) {
-      if (selector === "article" && node.localName === "article") return node;
-    }
-    return null;
-  }
-  contains(node) {
-    return node === this || this.children.some((child) => child.contains(node));
-  }
-  querySelector(selector) {
-    if (selector.startsWith("textarea[")) return this.commentInput ? {} : null;
-    if (selector === "article") {
-      for (const child of this.children) {
-        if (child.localName === "article") return child;
-        const found = child.querySelector(selector);
-        if (found) return found;
-      }
-      return null;
-    }
-    if (selector.startsWith(".")) {
-      const name = selector.slice(1);
-      if (this.classList.contains(name)) return this;
-      for (const child of this.children) {
-        const found = child.querySelector(selector);
-        if (found) return found;
-      }
-    }
-    return null;
-  }
-  querySelectorAll(selector) {
-    if (selector === ":scope > li") return this.children.filter((child) => child.localName === "li");
-    if (selector.startsWith("ul:not(")) {
-      return [
-        ...this.candidates,
-        ...this.children.flatMap((child) => child.querySelectorAll(selector)),
-      ];
-    }
-    if (selector.startsWith("article")) return this.candidates;
-    return [];
-  }
-}
-
-/** 投稿内の数値表示ボタン（いいね数など）。text を書き換えて後からの数値変化を再現する。 */
-class FakeButton extends FakeElement {
-  constructor(text = "") {
-    super("button");
-    this.text = text;
-  }
-  get textContent() { return this.text; }
-}
-
-class FakeCommentItem extends FakeElement {
-  constructor(handle, { commentPermalink = true, extraCaptionTime = false } = {}) {
-    super("div");
-    this.handle = handle;
-    this.commentPermalink = commentPermalink;
-    this.extraCaptionTime = extraCaptionTime;
-  }
-  querySelector(selector) {
-    if (selector === "a[href^='/']") {
-      return { getAttribute: () => `/${this.handle}/` };
-    }
-    if (selector === "time") return {};
-    if (selector === 'a[href*="/c/"]' && this.commentPermalink) {
-      return { getAttribute: () => `/p/shortcode/c/${this.handle}-comment/` };
-    }
-    return super.querySelector(selector);
-  }
-  querySelectorAll(selector) {
-    if (selector === "time") return Array(this.extraCaptionTime ? 2 : 1).fill({});
-    if (selector === 'a[href*="/c/"] time') return this.commentPermalink ? [{}] : [];
-    return super.querySelectorAll(selector);
-  }
-}
-
-const createHarness = ({ pathname = "/", withComments = false, withDialog = true } = {}) => {
-  let subscription;
-  const timers = [];
-  const intervals = new Map();
-  let nextInterval = 1;
-  const documentListeners = new Map();
-  const documentElement = new FakeElement("html");
-  const body = new FakeElement("body");
-  documentElement.append(body);
-  const article = new FakeElement("article");
-  const buttons = [];
-  const video = new FakeElement("video");
-  video.paused = false;
-  video.pauseCalls = 0;
-  video.pause = () => { video.paused = true; video.pauseCalls++; };
-  article.append(video);
-  body.append(article);
-
-  const main = new FakeElement("main");
-  const dialog = new FakeElement("div");
-  const existing = new FakeElement("ul");
-  existing.classList.add(G.InstagramCleaner.COMMENT_LIST_CLASS);
-  main.append(existing);
-  const newComments = new FakeElement("div");
-  newComments.children = [new FakeCommentItem("alice"), new FakeCommentItem("bob")];
-  const mixedCaption = new FakeElement("div");
-  mixedCaption.children = [
-    new FakeCommentItem("alice"), new FakeCommentItem("bob"),
-    new FakeCommentItem("carol"), new FakeCommentItem("author", { commentPermalink: false }),
-  ];
-  const bundledCaption = new FakeElement("div");
-  bundledCaption.children = [
-    new FakeCommentItem("alice", { extraCaptionTime: true }), new FakeCommentItem("bob"),
-  ];
-  const knownMixedList = new FakeElement("ul");
-  knownMixedList.classList.add("_a9z6");
-  knownMixedList.children = [new FakeCommentItem("alice"), new FakeCommentItem("bob")];
-  dialog.candidates = [newComments, mixedCaption, bundledCaption, knownMixedList];
-  const feedComments = new FakeElement("ul");
-  feedComments.children = [new FakeCommentItem("alice"), new FakeCommentItem("bob")];
-  for (const item of feedComments.children) item.localName = "li";
-  const feedMixedCaption = new FakeElement("ul");
-  feedMixedCaption.classList.add("_a9z6");
-  feedMixedCaption.children = [
-    new FakeCommentItem("alice"), new FakeCommentItem("bob"),
-    new FakeCommentItem("carol"), new FakeCommentItem("author", { commentPermalink: false }),
-  ];
-  for (const item of feedMixedCaption.children) item.localName = "li";
-  dialog.commentInput = true;
-  main.commentInput = true;
-  if (!withDialog) main.candidates = [newComments];
-  main.append(dialog);
-
-  const document = {
-    hidden: false,
-    documentElement,
-    body,
-    querySelector(selector) {
-      if (withComments && selector.startsWith("textarea[")) return {};
-      if (selector === 'main[role="main"]') return withComments ? main : null;
-      if (selector === '[role="dialog"]') return withComments && withDialog ? dialog : null;
-      return null;
-    },
-    querySelectorAll(selector) {
-      if (selector === "article video") return [video];
-      if (selector.startsWith("article ul:not(")) return withComments ? [feedComments, feedMixedCaption] : [];
-      // 偽 DOM でも :not(.class) を解釈し、除外指定が効かない実装を見逃さない。
-      if (selector.startsWith("article button")) {
-        const excluded = [...selector.matchAll(/:not\(\.([\w-]+)\)/g)].map((match) => match[1]);
-        return buttons.filter((button) => excluded.every((name) => !button.classList.contains(name)));
-      }
-      if (selector.startsWith(":is(")) return [article, existing, ...buttons];
-      return [];
-    },
-    addEventListener(type, listener) {
-      const listeners = documentListeners.get(type) ?? [];
-      listeners.push(listener);
-      documentListeners.set(type, listeners);
-    },
-    removeEventListener(type, listener) {
-      documentListeners.set(type, (documentListeners.get(type) ?? []).filter((item) => item !== listener));
-    },
-  };
+const createEnv = ({ pathname = "/", runtimeId = "extension-id" } = {}) => {
+  const document = createDocument();
+  const window = {};
+  window.top = window;
+  const chrome = { runtime: { id: runtimeId } };
   const redirects = [];
+  const hrefs = [];
   const location = {
     pathname,
-    replace(value) { redirects.push(value); },
-    set href(value) { redirects.push(value); },
+    replace: (value) => redirects.push(value),
+    set href(value) { hrefs.push(value); },
   };
-  const window = { top: null, location };
-  window.top = window;
-
-  const context = vm.createContext({
-    window,
-    document,
-    location,
-    InstagramCleaner: G.InstagramCleaner,
-    CleanerCore: { subscribe(config) { subscription = config; } },
+  window.location = location;
+  const warnings = [];
+  const observers = [];
+  const timeouts = new Map();
+  const intervals = new Map();
+  let nextId = 1;
+  let subscription = null;
+  const seam = loadContentScript("instagram-cleaner.js", {
+    window, document, chrome, location,
+    console: { warn: (message) => warnings.push(message) },
+    InstagramCleaner: C,
     StorageKeys: G.StorageKeys,
     Actions: G.Actions,
-    chrome: { runtime: { id: "extension-id" } },
-    MutationObserver: class { observe() {} disconnect() {} },
-    setTimeout(callback, delay) { timers.push({ callback, delay }); return timers.length; },
-    clearTimeout() {},
-    setInterval(callback) { const id = nextInterval++; intervals.set(id, callback); return id; },
-    clearInterval(id) { intervals.delete(id); },
-    console,
-  });
-  const source = fs.readFileSync(
-    path.join(__dirname, "..", "src", "content", "instagram-cleaner.js"),
-    "utf8"
-  );
-  vm.runInContext(source, context);
-
+    CleanerCore: { subscribe: (config) => { subscription = config; } },
+    MutationObserver: createObserverClass(observers),
+    setTimeout: (callback, delay) => { const id = nextId++; timeouts.set(id, { callback, delay }); return id; },
+    clearTimeout: (id) => timeouts.delete(id),
+    setInterval: (callback, delay) => { const id = nextId++; intervals.set(id, { callback, delay }); return id; },
+    clearInterval: (id) => intervals.delete(id),
+  }, SEAM);
+  const delays = (map) => [...map.values()].map((timer) => timer.delay);
   return {
-    video,
-    newComments,
-    mixedCaption,
-    bundledCaption,
-    knownMixedList,
-    feedComments,
-    feedMixedCaption,
-    redirects,
-    documentElement, article, buttons,
-    // DOM が変化した体で dirty を立て、debounce 済みの sweep を 1 回走らせる。
-    sweep() {
-      for (const listener of documentListeners.get("visibilitychange") ?? []) listener({});
-      timers.filter((item) => item.delay === 300).at(-1)?.callback();
+    ...seam,
+    document, chrome, location, redirects, hrefs, warnings, observers, intervals,
+    root: document.documentElement,
+    mount: (...nodes) => document.body.append(...nodes),
+    update: (active, features = {}) => subscription.onUpdate({ active, features: C.mergeFeatures(features) }),
+    timeoutDelays: () => delays(timeouts),
+    intervalDelays: () => delays(intervals),
+    runTimeout(delay) {
+      const [id, timer] = [...timeouts].find(([, item]) => item.delay === delay);
+      timeouts.delete(id);
+      timer.callback();
     },
-    invalidate() { context.chrome.runtime.id = undefined; },
-    runIntervals() { for (const callback of [...intervals.values()]) callback(); },
-    intervalCount() { return intervals.size; },
-    update(active, features) { subscription.onUpdate({ active, features: G.InstagramCleaner.mergeFeatures(features) }); },
-    runTimer(delay) {
-      const timer = timers.find((item) => item.delay === delay);
-      if (timer) timer.callback();
-    },
-    fireDocument(type, target) {
-      for (const listener of documentListeners.get(type) ?? []) listener({ target });
-    },
-    listenerCount(type) { return (documentListeners.get(type) ?? []).length; },
+    runIntervals() { for (const timer of [...intervals.values()]) timer.callback(); },
   };
 };
 
-test("Instagram cleaner: blockVideos は既存動画と後続 play を停止し、OFF で listener を外す", () => {
-  const h = createHarness();
-  h.update(true, { blockVideos: true });
-  assert.equal(h.video.paused, true);
-  assert.equal(h.listenerCount("play"), 1);
+// ---------- DOM 部品 ----------
+const link = (href, children = [], text = "") => tree("a", { href }, children, text);
+const profile = (handle) => link(`/${handle}/`);
+const permalink = (shortcode, id) => link(`/p/${shortcode}/c/${id}/`, [tree("time")]);
+const commentItem = (handle, { shortcode = "SC", id = `${handle}-id`, tag = "div" } = {}) =>
+  tree(tag, {}, [profile(handle), permalink(shortcode, id)]);
+const handlesOf = (count) => Array.from({ length: count }, (_, index) => `user${index}`);
+const commentsContainer = (handles, options) => tree("div", {}, handles.map((handle) => commentItem(handle, options)));
+const commentInput = () => tree("textarea", { "aria-label": "Add a comment…" });
+const dialogOf = (...children) => tree("div", { role: "dialog" }, [commentInput(), ...children]);
+const mainOf = (...children) => tree("main", { role: "main" }, children);
+const articleWith = (...children) => tree("article", {}, children);
+const isMarked = (el) => el.classList.contains(C.COMMENT_LIST_CLASS);
+const isHidden = (el) => el.classList.contains(C.VANITY_HIDE_CLASS);
+const button = (text) => tree("button", {}, [], text);
 
-  h.video.paused = false;
-  h.fireDocument("play", h.video);
-  assert.equal(h.video.paused, true);
-
-  h.update(true, {});
-  assert.equal(h.listenerCount("play"), 0);
-  h.video.paused = false;
-  h.fireDocument("play", h.video);
-  assert.equal(h.video.paused, false);
-});
-
-test("Instagram cleaner: 既存マーカーが main にあっても新規 dialog のコメントを検出する", () => {
-  const h = createHarness({ withComments: true });
-  h.update(true, { comments: true });
-  h.runTimer(300);
-  assert.equal(h.newComments.classList.contains(G.InstagramCleaner.COMMENT_LIST_CLASS), true);
-  assert.equal(h.feedComments.classList.contains(G.InstagramCleaner.COMMENT_LIST_CLASS), true);
-});
-
-test("Instagram cleaner: caption 混在コンテナと本文時刻を含む候補は隠さない", () => {
-  const h = createHarness({ withComments: true });
-  h.update(true, { comments: true });
-  h.runTimer(300);
-  for (const candidate of [h.mixedCaption, h.bundledCaption, h.knownMixedList, h.feedMixedCaption]) {
-    assert.equal(candidate.classList.contains(G.InstagramCleaner.COMMENT_LIST_CLASS), false);
-  }
-});
-
-test("Instagram cleaner: dialog 外では投稿詳細 URL の main だけを走査する", () => {
-  const feed = createHarness({ pathname: "/", withComments: true, withDialog: false });
-  feed.update(true, { comments: true });
-  feed.runTimer(300);
-  assert.equal(feed.newComments.classList.contains(G.InstagramCleaner.COMMENT_LIST_CLASS), false);
-
-  const detail = createHarness({ pathname: "/reels/shortcode/", withComments: true, withDialog: false });
-  detail.update(true, { comments: true });
-  detail.runTimer(300);
-  assert.equal(detail.newComments.classList.contains(G.InstagramCleaner.COMMENT_LIST_CLASS), true);
-});
-
-test("Instagram cleaner: Reels 削除は現行・旧個別 URL の双方をホームへ戻す", () => {
-  for (const pathname of ["/reels/shortcode/", "/reel/shortcode/"]) {
-    const h = createHarness({ pathname });
-    h.update(true, { reels: true });
-    assert.deepEqual(h.redirects, ["/"]);
-  }
-});
-
-test("Instagram cleaner CSS: 動画投稿内の全 button を一括非表示にしない", () => {
-  const css = fs.readFileSync(
-    path.join(__dirname, "..", "src", "content", "instagram-cleaner.css"),
-    "utf8"
-  );
-  assert.doesNotMatch(css, /article\.__cpa-ig-article-video\s+button\[type=["']button["']\]/);
-  assert.match(css, /article\.__cpa-ig-article-video \[aria-label="Play"\]/);
-});
-
-for (const features of [{ reels: true }, { blockVideos: true, comments: true }]) {
-  test(`Instagram cleaner: context失効でクラス・マーカー・購読・タイマーを撤去 ${JSON.stringify(features)}`, () => {
-    const h = createHarness();
-    h.update(true, features);
-    assert.ok(h.documentElement.classList.values.size > 0);
-    h.invalidate();
-    h.runIntervals();
-    assert.equal(h.documentElement.classList.values.size, 0);
-    assert.equal(h.article.classList.values.size, 0);
-    assert.equal(h.listenerCount('play'), 0);
-    assert.equal(h.intervalCount(), 0);
+describe("onSettingsChanged", () => {
+  it("master ON with a sweep feature starts the observer and both timers", () => {
+    const env = createEnv();
+    env.update(true, { vanity: true });
+    assert.equal(env.observers[0].targets[0].target, env.root);
+    assert.equal(env.observers[0].connected, true);
+    assert.deepStrictEqual(env.intervalDelays(), [5000, 300]);
   });
-}
 
-test('Instagram cleaner: 初回設定時にcontext失効済みならURLタイマーを再作成しない', () => {
-  const h = createHarness();
-  h.invalidate();
-  h.update(true, { reels: true });
-  assert.equal(h.intervalCount(), 0);
-  assert.equal(h.documentElement.classList.values.size, 0);
-});
-
-test('Instagram cleaner: 投稿外videoのplayはブロックしない', () => {
-  const h = createHarness();
-  h.update(true, { blockVideos: true });
-  h.video.parentElement = new FakeElement('div');
-  h.video.paused = false;
-  h.fireDocument('play', h.video);
-  assert.equal(h.video.paused, false);
-});
-
-test('Instagram cleaner CSS: 動画と未読バッジの隠蔽を契約範囲に限定する', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', 'src/content/instagram-cleaner.css'), 'utf8');
-  assert.match(css, /html\.__cpa-ig-block-videos article video\s*\{/);
-  assert.doesNotMatch(css, /html\.__cpa-ig-block-videos video\s*\{/);
-  const counters = css.split('\n').filter(line => line.startsWith('html.__cpa-ig-msg-counters'));
-  assert.equal(counters.length, 3);
-  for (const selector of counters) assert.ok(selector.includes('a[href="/direct/inbox/"] [aria-label'));
-});
-
-test('Instagram early: context失効時はobserver停止だけでなく先制非表示も復元する', () => {
-  let callback;
-  let disconnected = false;
-  const classes = new FakeClassList();
-  const styles = new Map();
-  const priorities = new Map();
-  const attributes = new Map();
-  const wrapper = {
-    getAttribute: name => attributes.get(name),
-    setAttribute: (name, value) => attributes.set(name, value),
-    removeAttribute: name => attributes.delete(name),
-    style: {
-      getPropertyValue: name => styles.get(name) || '',
-      getPropertyPriority: name => priorities.get(name) || '',
-      setProperty: (name, value, priority) => { styles.set(name, value); priorities.set(name, priority || ''); },
-      removeProperty: name => { styles.delete(name); priorities.delete(name); },
-    },
-  };
-  const document = {
-    documentElement: { classList: classes },
-    querySelectorAll: selector => selector === 'ul._a9ym' ? [{ parentElement: wrapper }] : [wrapper],
-  };
-  const window = {}; window.top = window;
-  const chrome = { runtime: { id: 'test-extension' } };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src/content/instagram-early.js'), 'utf8'), {
-    window, document, chrome, location: { pathname: '/' },
-    MutationObserver: class {
-      constructor(cb) { callback = cb; }
-      observe() {}
-      disconnect() { disconnected = true; }
-    },
-    __cpaEarlyFramework: { setup(config) {
-      config.onEvaluate({ instagramCleanerEnabled: true, instagramCleanerFeatures: { comments: true } });
-    } },
+  it("master ON with only a redirect feature keeps the observer off and the URL guard on", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    assert.deepStrictEqual(env.observers, []);
+    assert.deepStrictEqual(env.intervalDelays(), [300]);
   });
-  assert.equal(styles.get('display'), 'none');
-  assert.equal(classes.contains('__cpa-ig-comments-pre'), true);
-  chrome.runtime.id = undefined;
-  callback([]);
-  assert.equal(disconnected, true);
-  assert.equal(styles.has('display'), false);
-  assert.equal(attributes.size, 0);
-  assert.equal(classes.contains('__cpa-ig-comments-pre'), false);
+
+  it("the last sweep feature turned off stops the observer but keeps the URL guard", () => {
+    const env = createEnv();
+    env.update(true, { vanity: true, reels: true });
+    env.update(true, { reels: true });
+    assert.equal(env.observers[0].connected, false);
+    assert.deepStrictEqual(env.intervalDelays(), [300]);
+  });
+
+  it("master OFF stops every timer and the observer", () => {
+    const env = createEnv();
+    env.update(true, { vanity: true });
+    env.update(false);
+    assert.equal(env.observers[0].connected, false);
+    assert.deepStrictEqual(env.intervalDelays(), []);
+  });
+
+  it("master OFF removes every marker class it added", () => {
+    const env = createEnv();
+    const like = button("12");
+    env.mount(articleWith(like));
+    env.update(true, { vanity: true });
+    env.markCounterButtons();
+    env.update(false);
+    assert.deepStrictEqual([...like.classList.values], []);
+  });
+
+  it("master OFF removes the feature classes from the root", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    env.update(false);
+    assert.deepStrictEqual([...env.root.classList.values], []);
+  });
+
+  it("master ON adds the feature class to the root", () => {
+    const env = createEnv();
+    env.update(true, { explore: true });
+    assert.deepStrictEqual([...env.root.classList.values], [C.BODY_CLASS.explore]);
+  });
+
+  it("comments turned off clears the public comment list marker", () => {
+    const env = createEnv({ pathname: "/p/SC/" });
+    const list = commentsContainer(["a", "b"]);
+    env.mount(mainOf(list));
+    env.update(true, { comments: true });
+    env.markCommentElements();
+    env.update(true, { vanity: true });
+    assert.equal(isMarked(list), false);
+  });
+
+  it("master ON when the context is already invalid creates no timer and no class", () => {
+    const env = createEnv({ runtimeId: null });
+    env.update(true, { reels: true });
+    assert.deepStrictEqual(env.intervalDelays(), []);
+    assert.deepStrictEqual([...env.root.classList.values], []);
+  });
+
+  it("blockVideos ON pauses a video already playing in a post", () => {
+    const env = createEnv();
+    const video = tree("video");
+    video.paused = false;
+    video.pause = () => { video.paused = true; };
+    env.mount(articleWith(video));
+    env.update(true, { blockVideos: true });
+    assert.equal(video.paused, true);
+  });
+
+  it("blockVideos ON pauses a later play event of a post video", () => {
+    const env = createEnv();
+    const video = tree("video");
+    video.pause = () => { video.paused = true; };
+    env.mount(articleWith(video));
+    env.update(true, { blockVideos: true });
+    video.paused = false;
+    env.document.dispatch("play", { target: video });
+    assert.equal(video.paused, true);
+  });
+
+  it("blockVideos ON ignores a play event of a video outside any post", () => {
+    const env = createEnv();
+    const video = tree("video");
+    video.pause = () => { video.paused = true; };
+    video.paused = false;
+    env.mount(video);
+    env.update(true, { blockVideos: true });
+    env.document.dispatch("play", { target: video });
+    assert.equal(video.paused, false);
+  });
+
+  it("blockVideos ON registers the play listener once for repeated updates", () => {
+    const env = createEnv();
+    env.update(true, { blockVideos: true });
+    env.update(true, { blockVideos: true });
+    assert.equal(env.document.listenerCount("play"), 1);
+  });
+
+  it("blockVideos OFF removes the play listener", () => {
+    const env = createEnv();
+    env.update(true, { blockVideos: true });
+    env.update(true, {});
+    assert.equal(env.document.listenerCount("play"), 0);
+  });
+
+  it("blockVideos ON with a pause that throws still finishes the update", () => {
+    const env = createEnv();
+    const video = tree("video");
+    video.pause = () => { throw new Error("detached"); };
+    env.mount(articleWith(video));
+    env.update(true, { blockVideos: true });
+    assert.equal(env.document.listenerCount("play"), 1);
+  });
+
+  it("a master ON again after OFF judges a button with the same text once more", () => {
+    const env = createEnv();
+    const like = button("567");
+    env.mount(articleWith(like));
+    env.update(true, { vanity: true });
+    env.markCounterButtons();
+    env.update(false);
+    env.update(true, { vanity: true });
+    env.markCounterButtons();
+    assert.equal(isHidden(like), true);
+  });
 });
 
-test("Instagram cleaner: いいね数ボタンは最初の確認後に数値へ変わっても追従して隠す", () => {
-  const h = createHarness();
-  const like = new FakeButton("");
-  const share = new FakeButton("Share");
-  h.buttons.push(like, share);
-  h.update(true, { vanity: true });
-  h.sweep();
-  // 初回は数値でないので隠さない。
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), false);
+describe("checkI18nWatchdog", () => {
+  const prepare = (features) => {
+    const env = createEnv();
+    env.mount(tree("div"));
+    env.update(true, features);
+    return env;
+  };
 
-  like.text = "1,234";
-  h.sweep();
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), true);
-  // 数値でない他のボタンは巻き込まない。
-  assert.equal(share.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), false);
+  it("master OFF stays silent", () => {
+    const env = createEnv();
+    env.mount(tree("div"));
+    env.update(true, { reels: true });
+    env.update(false);
+    env.checkI18nWatchdog();
+    assert.deepStrictEqual(env.warnings, []);
+  });
+
+  it("an empty body stays silent", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    env.checkI18nWatchdog();
+    assert.deepStrictEqual(env.warnings, []);
+  });
+
+  it("a feature that is off stays silent", () => {
+    const env = prepare({ vanity: true });
+    env.checkI18nWatchdog();
+    assert.deepStrictEqual(env.warnings, []);
+  });
+
+  it("a feature whose link is on the page stays silent", () => {
+    const env = prepare({ reels: true });
+    env.mount(link("/reels/"));
+    env.checkI18nWatchdog();
+    assert.deepStrictEqual(env.warnings, []);
+  });
+
+  it("a Japanese aria-label alone also counts as present", () => {
+    const env = prepare({ reels: true });
+    env.mount(tree("div", { "aria-label": "リール" }));
+    env.checkI18nWatchdog();
+    assert.deepStrictEqual(env.warnings, []);
+  });
+
+  it("a feature whose selector matches nothing warns with the key", () => {
+    const env = prepare({ reels: true });
+    env.checkI18nWatchdog();
+    assert.equal(env.warnings.length, 1);
+    assert.match(env.warnings[0], /機能 "reels" のセレクタ/);
+  });
+
+  it("the same feature warns only once", () => {
+    const env = prepare({ reels: true });
+    env.checkI18nWatchdog();
+    env.checkI18nWatchdog();
+    assert.equal(env.warnings.length, 1);
+  });
+
+  it("two features without links warn separately", () => {
+    const env = prepare({ reels: true, explore: true });
+    env.checkI18nWatchdog();
+    assert.equal(env.warnings.length, 2);
+  });
+
+  it("master ON schedules the check 1.5 seconds later and it warns", () => {
+    const env = prepare({ reels: true });
+    env.runTimeout(1500);
+    assert.equal(env.warnings.length, 1);
+  });
+
+  it("master OFF cancels the scheduled check", () => {
+    const env = prepare({ reels: true });
+    env.update(false);
+    assert.deepStrictEqual(env.timeoutDelays(), []);
+  });
+
+  it("a context that became invalid before the scheduled check stays silent", () => {
+    const env = prepare({ reels: true });
+    env.chrome.runtime.id = undefined;
+    env.runTimeout(1500);
+    assert.deepStrictEqual(env.warnings, []);
+  });
 });
 
-test("Instagram cleaner: 隠したいいね数ボタンが数値でなくなったら表示へ戻す", () => {
-  const h = createHarness();
-  const like = new FakeButton("12");
-  h.buttons.push(like);
-  h.update(true, { vanity: true });
-  h.sweep();
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), true);
+describe("sweepOnce", () => {
+  it("an invalid context removes the root classes", () => {
+    const env = createEnv();
+    env.update(true, { vanity: true, explore: true });
+    env.chrome.runtime.id = undefined;
+    env.sweepOnce();
+    assert.deepStrictEqual([...env.root.classList.values], []);
+  });
 
-  like.text = "Follow";
-  h.sweep();
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), false);
+  it("a hidden tab marks nothing", () => {
+    const env = createEnv();
+    const like = button("12");
+    env.mount(articleWith(like));
+    env.update(true, { vanity: true });
+    env.document.hidden = true;
+    env.sweepOnce();
+    assert.equal(isHidden(like), false);
+  });
+
+  it("only redirect features marks nothing", () => {
+    const env = createEnv();
+    const like = button("12");
+    env.mount(articleWith(like));
+    env.update(true, { explore: true });
+    env.sweepOnce();
+    assert.equal(isHidden(like), false);
+  });
+
+  it("blockVideos pauses a video again and marks its post", () => {
+    const env = createEnv();
+    const video = tree("video");
+    video.pause = () => { video.paused = true; };
+    const post = articleWith(video);
+    env.mount(post);
+    env.update(true, { blockVideos: true });
+    video.paused = false;
+    post.classList.remove(C.ARTICLE_VIDEO_CLASS);
+    env.sweepOnce();
+    assert.deepStrictEqual([video.paused, post.classList.contains(C.ARTICLE_VIDEO_CLASS)], [true, true]);
+  });
+
+  it("vanity hides a counter button", () => {
+    const env = createEnv();
+    const like = button("12");
+    env.mount(articleWith(like));
+    env.update(true, { vanity: true });
+    env.sweepOnce();
+    assert.equal(isHidden(like), true);
+  });
+
+  it("comments marks the comment input form", () => {
+    const env = createEnv();
+    const form = tree("form", {}, [commentInput()]);
+    env.mount(form);
+    env.update(true, { comments: true });
+    env.sweepOnce();
+    assert.equal(form.classList.contains(C.COMMENT_INPUT_CLASS), true);
+  });
+
+  it("comments alone does not touch a counter button", () => {
+    const env = createEnv();
+    const like = button("12");
+    env.mount(articleWith(like));
+    env.update(true, { comments: true });
+    env.sweepOnce();
+    assert.equal(isHidden(like), false);
+  });
 });
 
-test("Instagram cleaner: マスター OFF でマーカーを撤去した後、ON し直すと同じ文字列のボタンも再び隠す", () => {
-  const h = createHarness();
-  const like = new FakeButton("567");
-  h.buttons.push(like);
-  h.update(true, { vanity: true });
-  h.sweep();
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), true);
+describe("isConfirmedCommentItem", () => {
+  const confirmed = (el) => {
+    const env = createEnv();
+    return env.isConfirmedCommentItem(el);
+  };
 
-  // 撤去でマーカーが外れても、過去に確認済みの文字列を理由に再判定を省かない。
-  h.update(false, {});
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), false);
-  h.update(true, { vanity: true });
-  h.sweep();
-  assert.equal(like.classList.contains(G.InstagramCleaner.VANITY_HIDE_CLASS), true);
+  it("an item whose only time sits in a comment permalink", () => {
+    assert.equal(confirmed(commentItem("alice")), true);
+  });
+
+  it("an item with a reels permalink", () => {
+    assert.equal(confirmed(tree("div", {}, [link("/reels/SC/c/1/", [tree("time")])])), true);
+  });
+
+  it("an item with a tv permalink", () => {
+    assert.equal(confirmed(tree("div", {}, [link("/tv/SC/c/1/", [tree("time")])])), true);
+  });
+
+  it("an item without any comment link", () => {
+    assert.equal(confirmed(tree("div", {}, [profile("alice"), tree("time")])), false);
+  });
+
+  it("an item whose comment link is not a post permalink", () => {
+    assert.equal(confirmed(tree("div", {}, [link("/stories/SC/c/1/", [tree("time")])])), false);
+  });
+
+  it("an item whose permalink has no comment id", () => {
+    assert.equal(confirmed(tree("div", {}, [link("/p/SC/c/", [tree("time")])])), false);
+  });
+
+  it("an item with a permalink but no time", () => {
+    assert.equal(confirmed(tree("div", {}, [link("/p/SC/c/1/")])), false);
+  });
+
+  it("an item with a time outside the permalink", () => {
+    assert.equal(confirmed(tree("div", {}, [permalink("SC", "1"), tree("time")])), false);
+  });
+});
+
+describe("getPublicCommentId", () => {
+  const idOf = (el, shortcode = "SC") => createEnv().getPublicCommentId(el, shortcode);
+
+  it("an item of the same post", () => {
+    assert.equal(idOf(commentItem("alice", { id: "c1" })), "c1");
+  });
+
+  it("an item with a query string on the permalink", () => {
+    assert.equal(idOf(tree("div", {}, [link("/p/SC/c/c1/?hl=ja", [tree("time")])])), "c1");
+  });
+
+  it("an item with a reels permalink of the same shortcode", () => {
+    assert.equal(idOf(tree("div", {}, [link("/reels/SC/c/c1/", [tree("time")])])), "c1");
+  });
+
+  it("an item of another post", () => {
+    assert.equal(idOf(commentItem("alice", { shortcode: "OTHER" })), null);
+  });
+
+  it("an item that is not a confirmed comment", () => {
+    assert.equal(idOf(tree("div", {}, [profile("alice"), tree("time")])), null);
+  });
+
+  it("an item with two permalinks of the same comment", () => {
+    const item = tree("div", {}, [permalink("SC", "c1"), permalink("SC", "c1")]);
+    assert.equal(idOf(item), "c1");
+  });
+
+  it("an item with permalinks of two different comments", () => {
+    const item = tree("div", {}, [permalink("SC", "c1"), permalink("SC", "c2")]);
+    assert.equal(idOf(item), null);
+  });
+
+  it("an item whose second permalink is of another post", () => {
+    const item = tree("div", {}, [permalink("SC", "c1"), permalink("OTHER", "c1")]);
+    assert.equal(idOf(item), null);
+  });
+
+  it("an item whose comment link has a malformed path", () => {
+    const item = tree("div", {}, [permalink("SC", "c1"), link("/p/SC/c/c1/extra/", [tree("time")])]);
+    assert.equal(idOf(item), null);
+  });
+});
+
+describe("isEmptyCommentLoader", () => {
+  const spinner = () => tree("div", { "data-visualcompletion": "loading-state", role: "progressbar" });
+  const isLoader = (el) => createEnv().isEmptyCommentLoader(el);
+
+  it("a bare spinner", () => {
+    assert.equal(isLoader(spinner()), true);
+  });
+
+  it("a spinner wrapped in two single-child divs", () => {
+    assert.equal(isLoader(tree("div", {}, [tree("div", {}, [spinner()])])), true);
+  });
+
+  it("an element with text", () => {
+    assert.equal(isLoader(tree("div", {}, [spinner()], "loading")), false);
+  });
+
+  it("a spinner next to a link", () => {
+    assert.equal(isLoader(tree("div", {}, [spinner(), link("/x/")])), false);
+  });
+
+  it("a spinner next to an image", () => {
+    assert.equal(isLoader(tree("div", {}, [spinner(), tree("img")])), false);
+  });
+
+  it("a wrapper with two children", () => {
+    assert.equal(isLoader(tree("div", {}, [spinner(), tree("div")])), false);
+  });
+
+  it("a wrapper with an svg between the divs", () => {
+    assert.equal(isLoader(tree("div", {}, [tree("svg", {}, [spinner()])])), false);
+  });
+
+  it("an empty div without the spinner attributes", () => {
+    assert.equal(isLoader(tree("div")), false);
+  });
+
+  it("a div whose role is not progressbar", () => {
+    assert.equal(isLoader(tree("div", { "data-visualcompletion": "loading-state", role: "status" })), false);
+  });
+
+  it("a span instead of a div", () => {
+    assert.equal(isLoader(tree("span", { "data-visualcompletion": "loading-state", role: "progressbar" })), false);
+  });
+});
+
+describe("markCommentElements", () => {
+  const run = (...nodes) => {
+    const env = createEnv();
+    env.mount(...nodes);
+    env.markCommentElements();
+    return env;
+  };
+
+  describe("comment input form", () => {
+    it("a textarea labelled comment", () => {
+      const form = tree("form", {}, [commentInput()]);
+      run(form);
+      assert.equal(form.classList.contains(C.COMMENT_INPUT_CLASS), true);
+    });
+
+    it("a textarea whose placeholder is Japanese", () => {
+      const form = tree("form", {}, [tree("textarea", { placeholder: "コメントを追加…" })]);
+      run(form);
+      assert.equal(form.classList.contains(C.COMMENT_INPUT_CLASS), true);
+    });
+
+    it("a textarea labelled something else", () => {
+      const form = tree("form", {}, [tree("textarea", { "aria-label": "Message" })]);
+      run(form);
+      assert.equal(form.classList.contains(C.COMMENT_INPUT_CLASS), false);
+    });
+
+    it("a comment textarea outside any form", () => {
+      const textarea = commentInput();
+      assert.doesNotThrow(() => run(textarea));
+    });
+  });
+
+  describe("view-all link", () => {
+    const marks = (text, children = []) => {
+      const a = link("/p/SC/comments/", children, text);
+      run(articleWith(a));
+      return a.classList.contains(C.COMMENT_VIEW_CLASS);
+    };
+
+    for (const text of [
+      "View all 12 comments", "View 3 replies", "12 comments", "See all comments", "View previous comments",
+      "コメント12件をすべて表示", "返信を表示", "12件のコメント",
+    ]) {
+      it(`the link text "${text}"`, () => {
+        assert.equal(marks(text), true);
+      });
+    }
+
+    it("a link with unrelated text", () => {
+      assert.equal(marks("Follow"), false);
+    });
+
+    it("a link with empty text", () => {
+      assert.equal(marks(""), false);
+    });
+
+    it("a link whose text is longer than 60 characters", () => {
+      assert.equal(marks("View all 12 comments" + " and more".repeat(6)), false);
+    });
+
+    it("a link with four child elements", () => {
+      assert.equal(marks("View all 12 comments", [tree("i"), tree("i"), tree("i"), tree("i")]), false);
+    });
+
+    it("a link outside any post", () => {
+      const a = link("/p/SC/comments/", [], "View all 12 comments");
+      run(a);
+      assert.equal(a.classList.contains(C.COMMENT_VIEW_CLASS), false);
+    });
+  });
+
+  describe("feed comment list", () => {
+    const feedList = (items, className = "") => tree("ul", className ? { class: className } : {}, items);
+    const marksList = (list) => {
+      run(articleWith(list));
+      return isMarked(list);
+    };
+    const plainComment = (handle) => commentItem(handle, { tag: "li" });
+    const withoutProfile = (handle) => tree("li", {}, [permalink("SC", `${handle}-id`)]);
+
+    it("three comments with profile links", () => {
+      assert.equal(marksList(feedList(["alice", "bob", "carol"].map(plainComment))), true);
+    });
+
+    it("an empty list", () => {
+      assert.equal(marksList(feedList([])), false);
+    });
+
+    it("fifteen comments", () => {
+      assert.equal(marksList(feedList(handlesOf(15).map(plainComment))), true);
+    });
+
+    it("sixteen comments", () => {
+      assert.equal(marksList(feedList(handlesOf(16).map(plainComment))), false);
+    });
+
+    it("a list where one item has no comment permalink", () => {
+      const caption = tree("li", {}, [profile("author")]);
+      assert.equal(marksList(feedList([plainComment("alice"), caption])), false);
+    });
+
+    it("a list that also holds the caption class", () => {
+      assert.equal(marksList(feedList(["alice", "bob"].map(plainComment), "_a9z6")), false);
+    });
+
+    it("four of five items with a profile link", () => {
+      const items = [...["alice", "bob", "carol", "dave"].map(plainComment), withoutProfile("erin")];
+      assert.equal(marksList(feedList(items)), true);
+    });
+
+    it("three of five items with a profile link", () => {
+      const items = [...["alice", "bob", "carol"].map(plainComment), withoutProfile("dave"), withoutProfile("erin")];
+      assert.equal(marksList(feedList(items)), false);
+    });
+  });
+
+  describe("comment container", () => {
+    it("two comments from different users under a dialog with an input", () => {
+      const list = commentsContainer(["a", "b"]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a single comment", () => {
+      const list = commentsContainer(["a"]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("two comments from the same user", () => {
+      const list = tree("div", {}, [commentItem("a", { id: "1" }), commentItem("a", { id: "2" })]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("fifty comments", () => {
+      const list = commentsContainer(handlesOf(50));
+      run(dialogOf(list));
+      assert.equal(isMarked(list), true);
+    });
+
+    it("fifty-one comments", () => {
+      const list = commentsContainer(handlesOf(51));
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a container that also holds the caption class", () => {
+      const list = commentsContainer(["a", "b"]);
+      list.classList.add("_a9z6");
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a container with a caption child that has no comment permalink", () => {
+      const list = tree("div", {}, [tree("div", {}, [profile("author")]), commentItem("a"), commentItem("b")]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("three of four comments with a profile link", () => {
+      const list = tree("div", {}, [...["alice", "bob", "carol"].map((h) => commentItem(h)), tree("div", {}, [permalink("SC", "dave-id")])]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), true);
+    });
+
+    it("two of three comments with a profile link", () => {
+      const list = tree("div", {}, [commentItem("alice"), commentItem("bob"), tree("div", {}, [permalink("SC", "carol-id")])]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a list that contains an article", () => {
+      const first = commentItem("a");
+      first.append(tree("article"));
+      const list = tree("div", {}, [first, commentItem("b")]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a list that contains the caption class below", () => {
+      const first = commentItem("a");
+      first.append(tree("span", { class: "_a9z6" }));
+      const list = tree("div", {}, [first, commentItem("b")]);
+      run(dialogOf(list));
+      assert.equal(isMarked(list), false);
+    });
+
+    it("an outer wrapper and its inner lists both qualify", () => {
+      const inner1 = tree("div", {}, [commentItem("alice", { id: "1" }), commentItem("bob", { id: "2" })]);
+      const inner2 = tree("div", {}, [commentItem("carol", { id: "3" }), commentItem("dave", { id: "4" })]);
+      const outer = tree("div", {}, [inner1, inner2]);
+      run(dialogOf(outer));
+      assert.deepStrictEqual([isMarked(outer), isMarked(inner1), isMarked(inner2)], [false, true, true]);
+    });
+
+    it("a first dialog without an input before the post dialog", () => {
+      const list = commentsContainer(["a", "b"]);
+      run(tree("div", { role: "dialog" }, [tree("div")]), dialogOf(list));
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a post detail path with the input in main", () => {
+      const env = createEnv({ pathname: "/p/SC/" });
+      const list = commentsContainer(["a", "b"]);
+      env.mount(mainOf(commentInput(), list));
+      env.markCommentElements();
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a feed path with the input in main and no dialog", () => {
+      const env = createEnv({ pathname: "/" });
+      const list = commentsContainer(["a", "b"]);
+      env.mount(mainOf(commentInput(), list));
+      env.markCommentElements();
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a post path with extra segments and an input in main", () => {
+      const env = createEnv({ pathname: "/p/SC/liked_by/" });
+      const list = commentsContainer(["a", "b"]);
+      env.mount(mainOf(commentInput(), list));
+      env.markCommentElements();
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a document whose query throws is skipped silently", () => {
+      const env = createEnv();
+      env.document.querySelectorAll = () => { throw new Error("sub frame"); };
+      assert.doesNotThrow(() => env.markCommentElements());
+    });
+  });
+
+  describe("public detail comment container", () => {
+    const publicEnv = (pathname, ...children) => {
+      const env = createEnv({ pathname });
+      env.mount(mainOf(...children));
+      env.markCommentElements();
+      return env;
+    };
+
+    it("two comments of the post with distinct ids", () => {
+      const list = commentsContainer(["a", "b"]);
+      publicEnv("/p/SC/", list);
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a reels path with a username prefix", () => {
+      const list = commentsContainer(["a", "b"]);
+      publicEnv("/someone/reels/SC/", list);
+      assert.equal(isMarked(list), true);
+    });
+
+    it("comments that belong to another post", () => {
+      const list = commentsContainer(["a", "b"], { shortcode: "OTHER" });
+      publicEnv("/p/SC/", list);
+      assert.equal(isMarked(list), false);
+    });
+
+    it("two comments sharing one comment id", () => {
+      const list = tree("div", {}, [commentItem("a", { id: "same" }), commentItem("b", { id: "same" })]);
+      publicEnv("/p/SC/", list);
+      assert.equal(isMarked(list), false);
+    });
+
+    it("two comments plus an empty loader child", () => {
+      const spinner = tree("div", { "data-visualcompletion": "loading-state", role: "progressbar" });
+      const list = tree("div", {}, [commentItem("a"), commentItem("b"), tree("div", {}, [spinner])]);
+      publicEnv("/p/SC/", list);
+      assert.equal(isMarked(list), true);
+    });
+
+    it("one comment plus an empty loader child", () => {
+      const spinner = tree("div", { "data-visualcompletion": "loading-state", role: "progressbar" });
+      const list = tree("div", {}, [commentItem("a"), spinner]);
+      publicEnv("/p/SC/", list);
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a sign-up dialog without an input in front of the page", () => {
+      const env = createEnv({ pathname: "/p/SC/" });
+      const list = commentsContainer(["a", "b"]);
+      env.mount(tree("div", { role: "dialog" }, [tree("div")]), mainOf(list));
+      env.markCommentElements();
+      assert.equal(isMarked(list), true);
+    });
+
+    it("a profile path without an input", () => {
+      const list = commentsContainer(["a", "b"]);
+      publicEnv("/someone/", list);
+      assert.equal(isMarked(list), false);
+    });
+
+    it("a list that no longer qualifies on the next call", () => {
+      const list = commentsContainer(["a", "b"]);
+      const env = publicEnv("/p/SC/", list);
+      list.children[1].remove();
+      env.markCommentElements();
+      assert.equal(isMarked(list), false);
+    });
+  });
+});
+
+describe("markCounterButtons", () => {
+  const post = (...buttons) => articleWith(...buttons);
+  const header = (...children) => tree("header", {}, children);
+  const run = (...nodes) => {
+    const env = createEnv();
+    env.mount(...nodes);
+    env.markCounterButtons();
+    return env;
+  };
+
+  describe("post buttons", () => {
+    for (const text of ["567", "1,234", "1.2k", "10万", "5 億", " 12 "]) {
+      it(`the text "${text}"`, () => {
+        const like = button(text);
+        run(post(like));
+        assert.equal(isHidden(like), true);
+      });
+    }
+
+    for (const text of ["Share", "$5", "いいね 1234", "", "1".repeat(31)]) {
+      it(`the text "${text}" is kept`, () => {
+        const like = button(text);
+        run(post(like));
+        assert.equal(isHidden(like), false);
+      });
+    }
+
+    it("a button outside any post", () => {
+      const like = button("12");
+      run(like);
+      assert.equal(isHidden(like), false);
+    });
+
+    it("a button whose number arrives after the first check", () => {
+      const like = button("");
+      const env = run(post(like));
+      like.ownText = "1,234";
+      env.markCounterButtons();
+      assert.equal(isHidden(like), true);
+    });
+
+    it("a hidden button that is no longer a number", () => {
+      const like = button("12");
+      const env = run(post(like));
+      like.ownText = "Follow";
+      env.markCounterButtons();
+      assert.equal(isHidden(like), false);
+    });
+
+    it("a checked button whose text did not change is not judged again", () => {
+      const like = button("12");
+      const env = run(post(like));
+      like.classList.remove(C.VANITY_HIDE_CLASS);
+      env.markCounterButtons();
+      assert.equal(isHidden(like), false);
+    });
+
+    it("a sibling that is not a number stays untouched", () => {
+      const share = button("Share");
+      run(post(button("12"), share));
+      assert.equal(isHidden(share), false);
+    });
+  });
+
+  describe("profile header", () => {
+    for (const text of ["フォロワー7億人", "フォロー中175人", "投稿8425件", "175 following", "1.2M followers", "8,425 posts"]) {
+      it(`the link text "${text}"`, () => {
+        const a = link("", [], text);
+        run(header(a));
+        assert.equal(isHidden(a), true);
+      });
+    }
+
+    it("a link with navigation text", () => {
+      const a = link("", [], "Home");
+      run(header(a));
+      assert.equal(isHidden(a), false);
+    });
+
+    it("a link whose text is longer than 30 characters", () => {
+      const a = link("", [], "フォロワー" + "1".repeat(30) + "人");
+      run(header(a));
+      assert.equal(isHidden(a), false);
+    });
+
+    it("a span with a counter text", () => {
+      const span = tree("span", {}, [], "投稿8425件");
+      run(header(span));
+      assert.equal(isHidden(span), true);
+    });
+
+    it("a span with one child", () => {
+      const span = tree("span", {}, [tree("b", {}, [], "posts")], "8,425 ");
+      run(header(span));
+      assert.equal(isHidden(span), true);
+    });
+
+    it("a wrapper span with two children", () => {
+      const span = tree("span", {}, [tree("b"), tree("i")], "8,425 posts");
+      run(header(span));
+      assert.equal(isHidden(span), false);
+    });
+
+    it("an empty span", () => {
+      const span = tree("span");
+      run(header(span));
+      assert.equal(isHidden(span), false);
+    });
+
+    it("a counter link outside any header", () => {
+      const a = link("", [], "175 following");
+      run(a);
+      assert.equal(isHidden(a), false);
+    });
+  });
+
+  it("a document whose query throws is skipped silently", () => {
+    const env = createEnv();
+    env.document.querySelectorAll = () => { throw new Error("sub frame"); };
+    assert.doesNotThrow(() => env.markCounterButtons());
+  });
+});
+
+describe("checkUrlRedirect", () => {
+  const at = (pathname, features) => {
+    const env = createEnv();
+    env.update(true, features);
+    env.location.pathname = pathname;
+    env.checkUrlRedirect();
+    return env;
+  };
+
+  for (const pathname of ["/reels/SC/", "/reel/SC/", "/reels", "/Reels/SC/"]) {
+    it(`reels ON at ${pathname}`, () => {
+      assert.deepStrictEqual(at(pathname, { reels: true }).redirects, ["/"]);
+    });
+  }
+
+  it("explore ON at the explore page", () => {
+    assert.deepStrictEqual(at("/explore/", { explore: true }).redirects, ["/"]);
+  });
+
+  it("storiesAll ON at a story", () => {
+    assert.deepStrictEqual(at("/stories/someone/1/", { storiesAll: true }).redirects, ["/"]);
+  });
+
+  it("reels OFF at the reels page", () => {
+    assert.deepStrictEqual(at("/reels/SC/", { explore: true }).redirects, []);
+  });
+
+  it("explore ON at the reels page", () => {
+    assert.deepStrictEqual(at("/reels/SC/", { explore: true }).redirects, []);
+  });
+
+  it("reels ON at a path that only starts with reels", () => {
+    assert.deepStrictEqual(at("/reelsfoo/", { reels: true }).redirects, []);
+  });
+
+  it("reels ON at a post page", () => {
+    assert.deepStrictEqual(at("/p/SC/", { reels: true }).redirects, []);
+  });
+
+  it("master OFF at the reels page", () => {
+    const env = createEnv();
+    env.update(false, { reels: true });
+    env.location.pathname = "/reels/";
+    env.checkUrlRedirect();
+    assert.deepStrictEqual(env.redirects, []);
+  });
+
+  it("a hidden tab at the reels page", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    env.location.pathname = "/reels/";
+    env.document.hidden = true;
+    env.checkUrlRedirect();
+    assert.deepStrictEqual(env.redirects, []);
+  });
+
+  it("replace that throws falls back to the href", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    env.location.pathname = "/reels/";
+    env.location.replace = () => { throw new Error("blocked"); };
+    env.checkUrlRedirect();
+    assert.deepStrictEqual(env.hrefs, ["/"]);
+  });
+
+  it("a context that became invalid removes the classes and timers", () => {
+    const env = createEnv();
+    env.mount(articleWith());
+    env.update(true, { blockVideos: true, comments: true });
+    env.chrome.runtime.id = undefined;
+    env.runIntervals();
+    assert.deepStrictEqual([[...env.root.classList.values], env.document.listenerCount("play"), env.intervalDelays()], [[], 0, []]);
+  });
+
+  it("a context that became invalid does not redirect", () => {
+    const env = createEnv();
+    env.update(true, { reels: true });
+    env.location.pathname = "/reels/";
+    env.chrome.runtime.id = undefined;
+    env.checkUrlRedirect();
+    assert.deepStrictEqual(env.redirects, []);
+  });
+});
+
+describe("instagram-cleaner.css", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "src", "content", "instagram-cleaner.css"), "utf8");
+
+  it("does not hide every button in a video post at once", () => {
+    assert.doesNotMatch(css, /article\.__cpa-ig-article-video\s+button\[type=["']button["']\]/);
+  });
+
+  it("hides the play control of a video post by its label", () => {
+    assert.match(css, /article\.__cpa-ig-article-video \[aria-label="Play"\]/);
+  });
+
+  it("hides videos only inside posts", () => {
+    assert.match(css, /html\.__cpa-ig-block-videos article video\s*\{/);
+  });
+
+  it("never hides every video on the page", () => {
+    assert.doesNotMatch(css, /html\.__cpa-ig-block-videos video\s*\{/);
+  });
+
+  it("scopes the unread badge rules to the inbox link", () => {
+    const counters = css.split("\n").filter((line) => line.startsWith("html.__cpa-ig-msg-counters"));
+    assert.deepStrictEqual(counters.map((line) => line.includes('a[href="/direct/inbox/"] [aria-label')), [true, true, true]);
+  });
 });

@@ -15,7 +15,7 @@ for ($ancestor = Split-Path -Parent $WorkRoot; $ancestor; $ancestor = Split-Path
     if ((Test-Path -LiteralPath $ancestor) -and (Get-Item -LiteralPath $ancestor -Force).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw 'WorkRoot has a linked ancestor.' }
 }
 [void][IO.Directory]::CreateDirectory($WorkRoot)
-Add-Type -Path @($core, (Join-Path $PSScriptRoot 'TransferTests.cs')) -ErrorAction Stop
+Add-Type -Path @($core, (Join-Path $PSScriptRoot 'TransferTests.cs'), (Join-Path $PSScriptRoot 'PureFunctionTests.cs'), (Join-Path $PSScriptRoot '../Common/CaseRunner.cs')) -ErrorAction Stop
 $networkGuard = [Kagayoi.R2.Tests.Probe+NetworkGuard]::new()
 try {
 $networkGuard.Verify()
@@ -25,6 +25,8 @@ $entry = Join-Path $helpers $(if ($hasArtifact) { 'R2Artifact.Common.ps1' } else
 . $entry
 . $entry
 [Kagayoi.R2.Tests.Probe]::RunBoundaries($WorkRoot)
+# 純粋関数（Match・SafeFailure・Authorization・パス検査・ファイル選択）は、1例ずつ名前付きで検証する。
+[Kagayoi.R2.Tests.PureFunctions]::Run((Join-Path $WorkRoot 'pure'))
 function New-R2DistributionClient { return [Kagayoi.R2.Tests.Probe]::NewClient() }
 $inputDirectory = [Kagayoi.R2.Tests.Probe]::PrepareInput($WorkRoot)
 $identity = @{ AccountId = [Kagayoi.R2.Tests.Probe]::Account; Bucket = [Kagayoi.R2.Tests.Probe]::Bucket

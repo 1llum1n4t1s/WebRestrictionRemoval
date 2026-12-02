@@ -1,317 +1,735 @@
 "use strict";
 
-const test = require("node:test");
+// instagram-video-controls.js: シークバーの挿入・撤去と Space 再生切替。
+// 設定の購読（CleanerCore）は偽物で捕まえ、起動は onUpdate、再走査は MutationObserver の callback と rAF の実行で駆動する。
+// cccc 基準（max <= 5）の start・stop・syncControl・pickVideo などは、挿入された DOM とキー操作の結果として確かめる。
+
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 const G = require("./_load-actions.js");
+const { loadContentScript } = require("./_content-harness.js");
+const { FakeElement, createDocument, createObserverClass, tree } = require("./_instagram-dom.js");
 
-class FakeClassList {
-  constructor(owner) { this.owner = owner; this.values = new Set(); }
-  add(value) { this.values.add(value); }
-  remove(value) { this.values.delete(value); }
-  contains(value) { return this.values.has(value); }
-}
+const C = G.InstagramCleaner;
+const CONTROL = "." + C.VIDEO_CONTROL_CLASS;
+const SEAM = "{ findPlayerOverlay }";
 
-class FakeElement {
-  constructor(tagName = "div") {
-    this.tagName = tagName.toUpperCase();
-    this.parentElement = null;
-    this.children = [];
-    this.attributes = new Map();
-    this.classList = new FakeClassList(this);
-    this.isConnected = true;
-    this.hidden = false;
-    this.editable = false;
-    this.dialog = false;
-    this.rect = { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 };
-  }
-  set className(value) {
-    this.classList.values = new Set(String(value).split(/\s+/).filter(Boolean));
-  }
-  get className() { return [...this.classList.values].join(" "); }
-  setAttribute(name, value) { this.attributes.set(name, String(value)); }
-  getAttribute(name) { return this.attributes.get(name) ?? null; }
-  append(...children) {
-    for (const child of children) {
-      child.parentElement = this;
-      child.isConnected = true;
-      this.children.push(child);
-    }
-  }
-  remove() {
-    if (this.parentElement) {
-      this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
-      this.parentElement = null;
-    }
-    this.isConnected = false;
-  }
-  closest(selector) {
-    if (selector === "article") return this.tagName === "ARTICLE" ? this : this.parentElement?.closest(selector) ?? null;
-    if (selector === '[role="dialog"]') return this.dialog ? this : this.parentElement?.closest(selector) ?? null;
-    if (selector === '[hidden], [aria-hidden="true"]') return null;
-    if (selector.startsWith(".")) {
-      const className = selector.slice(1);
-      for (let node = this; node; node = node.parentElement) {
-        if (node.classList.contains(className)) return node;
-      }
-      return null;
-    }
-    if (selector.includes("input") && this.editable) return this;
-    return null;
-  }
-  querySelectorAll(selector) {
-    if (selector === '[role="group"][aria-label]') return this.children.flatMap((child) => [
-      ...(child.getAttribute("role") === "group" && child.getAttribute("aria-label") ? [child] : []),
-      ...child.querySelectorAll(selector),
-    ]);
-    if (selector.startsWith(":scope > .")) {
-      const className = selector.slice(10);
-      return this.children.filter((child) => child.classList.contains(className));
-    }
-    return [];
-  }
-  querySelector(selector) {
-    if (selector === "video") {
-      for (const child of this.children) {
-        if (child.tagName === "VIDEO") return child;
-        const nested = child.querySelector(selector);
-        if (nested) return nested;
-      }
-      return null;
-    }
-    if (!selector.startsWith(".")) return null;
-    const className = selector.slice(1);
-    return this.children.find((child) => child.classList.contains(className)) ?? null;
-  }
-  getBoundingClientRect() { return this.rect; }
-  contains(node) { return node === this || this.children.some((child) => child.contains(node)); }
-  addEventListener() {}
-  removeEventListener() {}
-}
+const makeVideo = () => {
+  const video = new FakeElement("video");
+  video.duration = 120;
+  video.currentTime = 10;
+  video.paused = false;
+  video.ended = false;
+  video.playCalls = 0;
+  video.pause = () => { video.paused = true; };
+  video.play = () => { video.paused = false; video.playCalls++; return Promise.resolve(); };
+  return video;
+};
 
-class FakeVideo extends FakeElement {
-  constructor() {
-    super("video");
-    this.duration = 120;
-    this.currentTime = 10;
-    this.paused = false;
-    this.ended = false;
-    this.listeners = new Map();
-  }
-  addEventListener(type, listener) {
-    const listeners = this.listeners.get(type) ?? [];
-    listeners.push(listener);
-    this.listeners.set(type, listeners);
-  }
-  removeEventListener(type, listener) {
-    this.listeners.set(type, (this.listeners.get(type) ?? []).filter((item) => item !== listener));
-  }
-  pause() { this.paused = true; }
-  play() { this.paused = false; return Promise.resolve(); }
-}
-
-const createHarness = () => {
-  const windowListeners = new Map();
-  const frames = [];
-  let subscription = null;
-  let observerDisconnected = false;
-  const parent = new FakeElement();
-  const video = new FakeVideo();
+const createEnv = ({ runtimeId = "extension-id", messages = () => "" } = {}) => {
+  const document = createDocument();
+  const parent = new FakeElement("div");
+  const video = makeVideo();
   parent.append(video);
-  const documentElement = new FakeElement("html");
-  const body = new FakeElement("body");
-  documentElement.append(body);
-  body.append(parent);
-
-  const document = {
-    documentElement,
-    body,
-    querySelectorAll: (selector) => selector === "video" ? [video] : [],
-    createElement: (tagName) => {
-      const element = new FakeElement(tagName);
-      if (tagName === "input") {
-        element.type = "";
-        element.min = "";
-        element.max = "";
-        element.step = "";
-        element.value = "";
-      }
-      element.textContent = "";
-      return element;
-    },
-  };
+  document.body.append(parent);
+  const windowListeners = new Map();
   const window = {
-    top: null,
-    addEventListener(type, listener) {
-      const listeners = windowListeners.get(type) ?? [];
-      listeners.push(listener);
-      windowListeners.set(type, listeners);
-    },
-    removeEventListener(type, listener) {
-      windowListeners.set(type, (windowListeners.get(type) ?? []).filter((item) => item !== listener));
-    },
+    addEventListener(type, listener) { windowListeners.set(type, [...(windowListeners.get(type) ?? []), listener]); },
+    removeEventListener(type, listener) { windowListeners.set(type, (windowListeners.get(type) ?? []).filter((item) => item !== listener)); },
   };
   window.top = window;
-
-  class FakeMutationObserver {
-    constructor(callback) { this.callback = callback; }
-    observe() {}
-    disconnect() { observerDisconnected = true; }
-  }
-  const context = vm.createContext({
-    window,
-    document,
+  const chrome = { runtime: { id: runtimeId }, i18n: { getMessage: messages } };
+  const observers = [];
+  const frames = [];
+  const intervals = new Map();
+  let subscription = null;
+  const seam = loadContentScript("instagram-video-controls.js", {
+    window, document, chrome,
     Element: FakeElement,
-    MutationObserver: FakeMutationObserver,
-    CleanerCore: { subscribe(config) { subscription = config; } },
-    InstagramCleaner: G.InstagramCleaner,
+    MutationObserver: createObserverClass(observers),
+    CleanerCore: { subscribe: (config) => { subscription = config; } },
+    InstagramCleaner: C,
     StorageKeys: G.StorageKeys,
     Actions: G.Actions,
-    chrome: { runtime: { id: "extension-id" }, i18n: { getMessage: () => "" } },
     innerWidth: 1280,
     innerHeight: 720,
-    getComputedStyle: (element) => ({ display: "block", visibility: "visible", opacity: "1", position: element.position || "relative" }),
-    requestAnimationFrame(callback) { frames.push(callback); return frames.length; },
-    cancelAnimationFrame() {},
-    setInterval: () => 1,
-    clearInterval() {},
-  });
-  const source = fs.readFileSync(
-    path.join(__dirname, "..", "src", "content", "instagram-video-controls.js"),
-    "utf8"
-  );
-  vm.runInContext(source, context);
-
-  const flushFrame = () => {
-    const callback = frames.shift();
-    if (callback) callback();
-  };
-  const fireKey = (type, overrides = {}) => {
-    const event = {
-      key: " ", code: "Space", target: new FakeElement("div"), repeat: false,
-      isComposing: false, ctrlKey: false, altKey: false, metaKey: false,
-      defaultPrevented: false, propagationStopped: false,
-      preventDefault() { this.defaultPrevented = true; },
-      stopImmediatePropagation() { this.propagationStopped = true; },
-      ...overrides,
-    };
-    for (const listener of windowListeners.get(type) ?? []) listener(event);
-    return event;
-  };
-  return {
-    parent, video, windowListeners, flushFrame, fireKey,
-    enable(extraFeatures = {}) {
-      subscription.onUpdate({
-        active: true,
-        features: G.InstagramCleaner.mergeFeatures({ videoControls: true, ...extraFeatures }),
-      });
+    getComputedStyle: (el) => ({
+      display: el.display ?? "block", visibility: "visible", opacity: "1", position: el.position ?? "relative",
+    }),
+    requestAnimationFrame: (callback) => { frames.push(callback); return frames.length; },
+    cancelAnimationFrame: () => { frames.length = 0; },
+    setInterval: (callback, delay) => { const id = intervals.size + 1; intervals.set(id, { callback, delay }); return id; },
+    clearInterval: (id) => intervals.delete(id),
+  }, SEAM);
+  const flushFrame = () => { const callback = frames.shift(); if (callback) callback(); };
+  const env = {
+    ...seam,
+    document, parent, video, chrome, windowListeners, observers, intervals, flushFrame,
+    control: () => parent.querySelector(CONTROL),
+    controlsIn: (el) => el.querySelectorAll(CONTROL),
+    enable(extra = {}) {
+      subscription.onUpdate({ active: true, features: C.mergeFeatures({ videoControls: true, ...extra }) });
       flushFrame();
     },
     disable() { subscription.onUpdate({ active: false }); },
-    observerDisconnected: () => observerDisconnected,
+    rescan() { observers[0].callback([]); flushFrame(); },
+    key(type, overrides = {}) {
+      const event = {
+        key: " ", code: "Space", target: new FakeElement("div"), repeat: false,
+        isComposing: false, ctrlKey: false, altKey: false, metaKey: false,
+        defaultPrevented: false, propagationStopped: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopImmediatePropagation() { this.propagationStopped = true; },
+        ...overrides,
+      };
+      for (const listener of windowListeners.get(type) ?? []) listener(event);
+      return event;
+    },
   };
+  return env;
 };
 
-test("Instagram video controls: Space の down/up を抑止して再生を切り替える", () => {
-  const h = createHarness();
-  h.enable();
-  assert.equal(h.windowListeners.get("keydown").length, 1);
-  assert.ok(h.parent.children.some((child) => child.classList.contains(G.InstagramCleaner.VIDEO_CONTROL_CLASS)));
+const overlayOf = (attributes = {}) => {
+  const overlay = tree("div", { role: "group", "aria-label": "Video player" });
+  overlay.position = "absolute";
+  Object.assign(overlay, attributes);
+  return overlay;
+};
+const rectOf = (delta = {}) => {
+  const base = { left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 };
+  return { ...base, ...delta };
+};
 
-  const down = h.fireKey("keydown");
-  assert.equal(h.video.paused, true);
-  assert.equal(down.defaultPrevented, true);
-  assert.equal(down.propagationStopped, true);
-  const up = h.fireKey("keyup");
-  assert.equal(up.defaultPrevented, true);
-  assert.equal(up.propagationStopped, true);
+describe("scan", () => {
+  it("a video present at start gets a control", () => {
+    const env = createEnv();
+    env.enable();
+    assert.notEqual(env.control(), null);
+  });
 
-  h.fireKey("keydown");
-  assert.equal(h.video.paused, false);
+  it("a video that appears later gets a control", () => {
+    const env = createEnv();
+    env.enable();
+    const second = makeVideo();
+    const parent2 = new FakeElement("div");
+    parent2.append(second);
+    env.document.body.append(parent2);
+    env.rescan();
+    assert.notEqual(parent2.querySelector(CONTROL), null);
+  });
+
+  it("scanning again keeps a single control", () => {
+    const env = createEnv();
+    env.enable();
+    env.rescan();
+    assert.equal(env.controlsIn(env.parent).length, 1);
+  });
+
+  it("a scan after the feature is off does nothing", () => {
+    const env = createEnv();
+    env.enable();
+    env.disable();
+    env.observers[0].callback([]);
+    env.flushFrame();
+    assert.equal(env.control(), null);
+  });
+
+  it("a context that became invalid stops everything", () => {
+    const env = createEnv();
+    env.enable();
+    env.chrome.runtime.id = undefined;
+    env.rescan();
+    assert.deepStrictEqual([env.control(), env.windowListeners.get("keydown").length], [null, 0]);
+  });
+
+  it("a video that left the document loses its control", () => {
+    const env = createEnv();
+    env.enable();
+    const root = env.control();
+    env.video.remove();
+    env.rescan();
+    assert.equal(root.isConnected, false);
+  });
+
+  it("a video moved to another parent moves its control", () => {
+    const env = createEnv();
+    env.enable();
+    const parent2 = new FakeElement("div");
+    env.document.body.append(parent2);
+    parent2.append(env.video);
+    env.rescan();
+    assert.deepStrictEqual([env.control(), parent2.querySelector(CONTROL) !== null], [null, true]);
+  });
+
+  it("a video moved to another parent releases the old parent class", () => {
+    const env = createEnv();
+    env.enable();
+    const parent2 = new FakeElement("div");
+    env.document.body.append(parent2);
+    parent2.append(env.video);
+    env.rescan();
+    assert.equal(env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS), false);
+  });
+
+  it("a control taken out of its container is attached again", () => {
+    const env = createEnv();
+    env.enable();
+    const first = env.control();
+    first.remove();
+    env.rescan();
+    assert.deepStrictEqual([env.controlsIn(env.parent).length, env.control() === first], [1, false]);
+  });
+
+  it("an overlay container removed from the document falls back to the parent", () => {
+    const env = createEnv();
+    const overlay = overlayOf();
+    env.parent.append(overlay);
+    env.enable();
+    overlay.remove();
+    env.rescan();
+    assert.deepStrictEqual([env.control() !== null, env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS)], [true, true]);
+  });
+
+  it("an overlay that appears after a fallback control takes the control over", () => {
+    const env = createEnv();
+    env.enable();
+    const overlay = overlayOf();
+    env.parent.append(overlay);
+    env.rescan();
+    assert.deepStrictEqual([overlay.querySelector(CONTROL) !== null, env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS)], [true, false]);
+  });
+
+  it("a post video turned blocked loses its control", () => {
+    const env = createEnv();
+    env.parent.localName = "article";
+    env.enable();
+    env.enable({ blockVideos: true });
+    assert.equal(env.control(), null);
+  });
 });
 
-test("Instagram video controls: 編集欄・修飾キーは素通しし、repeat は連続反転しない", () => {
-  const h = createHarness();
-  h.enable();
-  const editable = new FakeElement("textarea");
-  editable.editable = true;
-  const editEvent = h.fireKey("keydown", { target: editable });
-  assert.equal(editEvent.defaultPrevented, false);
-  assert.equal(h.video.paused, false);
+describe("attach", () => {
+  it("a fallback parent gets the parent class", () => {
+    const env = createEnv();
+    env.enable();
+    assert.equal(env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS), true);
+  });
 
-  const modified = h.fireKey("keydown", { ctrlKey: true });
-  assert.equal(modified.defaultPrevented, false);
-  assert.equal(h.video.paused, false);
+  it("an overlay container does not get the parent class", () => {
+    const env = createEnv();
+    const overlay = overlayOf();
+    env.parent.append(overlay);
+    env.enable();
+    assert.deepStrictEqual([overlay.querySelector(CONTROL) !== null, overlay.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS)], [true, false]);
+  });
 
-  const repeat = h.fireKey("keydown", { repeat: true });
-  assert.equal(repeat.defaultPrevented, true);
-  assert.equal(h.video.paused, false);
+  it("a video directly under the body is skipped", () => {
+    const env = createEnv();
+    env.document.body.append(env.video);
+    env.enable();
+    assert.equal(env.control(), null);
+  });
+
+  it("a video without any positioned container of its size is skipped", () => {
+    const env = createEnv();
+    env.parent.position = "static";
+    env.enable();
+    assert.equal(env.control(), null);
+  });
+
+  it("a post video with blockVideos ON is skipped", () => {
+    const env = createEnv();
+    env.parent.localName = "article";
+    env.enable({ blockVideos: true });
+    assert.equal(env.control(), null);
+  });
+
+  it("a stale control left by an older script is removed", () => {
+    const env = createEnv();
+    const stale = tree("div", { class: C.VIDEO_CONTROL_CLASS });
+    env.parent.append(stale);
+    env.enable();
+    assert.deepStrictEqual([stale.isConnected, env.controlsIn(env.parent).length], [false, 1]);
+  });
+
+  it("the control is hidden until the duration is known", () => {
+    const env = createEnv();
+    env.video.duration = NaN;
+    env.enable();
+    assert.equal(env.control().hidden, true);
+  });
+
+  it("the control shows the position and duration of a ready video", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    assert.deepStrictEqual([env.control().hidden, range.max, range.value, env.control().children[1].textContent, range.getAttribute("aria-valuetext")], [false, "120", "10", "0:10 / 2:00", "0:10 / 2:00"]);
+  });
+
+  it("labels fall back to English when the message is empty", () => {
+    const env = createEnv();
+    env.enable();
+    assert.deepStrictEqual(
+      [env.control().getAttribute("aria-label"), env.control().children[0].getAttribute("aria-label")],
+      ["Video seek controls", "Video position"],
+    );
+  });
+
+  it("labels use the localized message", () => {
+    const env = createEnv({ messages: (key) => `msg:${key}` });
+    env.enable();
+    assert.deepStrictEqual(
+      [env.control().getAttribute("aria-label"), env.control().children[0].getAttribute("aria-label")],
+      ["msg:instagramVideoControlsAria", "msg:instagramVideoSeekAria"],
+    );
+  });
+
+  it("labels fall back to English when the message lookup throws", () => {
+    const env = createEnv({ messages: () => { throw new Error("invalidated"); } });
+    env.enable();
+    assert.equal(env.control().getAttribute("aria-label"), "Video seek controls");
+  });
+
+  it("a time update moves the range and the label", () => {
+    const env = createEnv();
+    env.enable();
+    env.video.currentTime = 30;
+    env.video.dispatch("timeupdate");
+    assert.deepStrictEqual([env.control().children[0].value, env.control().children[1].textContent], ["30", "0:30 / 2:00"]);
+  });
+
+  it("a duration that becomes unknown hides the control again", () => {
+    const env = createEnv();
+    env.enable();
+    env.video.duration = NaN;
+    env.video.dispatch("emptied");
+    assert.equal(env.control().hidden, true);
+  });
+
+  it("a time update after the context became invalid stops everything", () => {
+    const env = createEnv();
+    env.enable();
+    env.chrome.runtime.id = undefined;
+    env.video.dispatch("timeupdate");
+    assert.equal(env.control(), null);
+  });
+
+  it("an input on the range seeks the video", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.value = "50";
+    range.dispatch("input");
+    assert.deepStrictEqual([env.video.currentTime, env.control().children[1].textContent], [50, "0:50 / 2:00"]);
+  });
+
+  it("an input above the duration seeks to the end", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.value = "999";
+    range.dispatch("input");
+    assert.equal(env.video.currentTime, 120);
+  });
+
+  it("an input below zero seeks to the start", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.value = "-5";
+    range.dispatch("input");
+    assert.equal(env.video.currentTime, 0);
+  });
+
+  it("an input while the duration is unknown does not seek", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    env.video.duration = NaN;
+    range.value = "50";
+    range.dispatch("input");
+    assert.equal(env.video.currentTime, 10);
+  });
+
+  it("a time update while dragging keeps the range value", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.dispatch("pointerdown", { pointerId: 1 });
+    env.video.currentTime = 70;
+    env.video.dispatch("timeupdate");
+    assert.equal(range.value, "10");
+  });
+
+  it("releasing the pointer after dragging syncs the range", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.dispatch("pointerdown", { pointerId: 1 });
+    env.video.currentTime = 70;
+    env.video.dispatch("timeupdate");
+    range.dispatch("pointerup");
+    assert.equal(range.value, "70");
+  });
+
+  it("a pointer capture that throws is ignored", () => {
+    const env = createEnv();
+    env.enable();
+    const range = env.control().children[0];
+    range.setPointerCapture = () => { throw new Error("no pointer"); };
+    assert.doesNotThrow(() => range.dispatch("pointerdown", { pointerId: 1 }));
+  });
+
+  for (const type of ["click", "dblclick", "pointerdown", "mouseup", "touchstart"]) {
+    it(`a ${type} on the control does not bubble to the page`, () => {
+      const env = createEnv();
+      env.enable();
+      let stopped = false;
+      env.control().dispatch(type, { stopPropagation() { stopped = true; } });
+      assert.equal(stopped, true);
+    });
+  }
 });
 
-test("Instagram video controls: OFF でキー購読・挿入 DOM・親クラス・observer を撤去する", () => {
-  const h = createHarness();
-  h.enable();
-  h.disable();
-  assert.equal(h.windowListeners.get("keydown").length, 0);
-  assert.equal(h.windowListeners.get("keyup").length, 0);
-  assert.equal(h.parent.querySelector("." + G.InstagramCleaner.VIDEO_CONTROL_CLASS), null);
-  assert.equal(h.parent.classList.contains(G.InstagramCleaner.VIDEO_CONTROL_PARENT_CLASS), false);
-  assert.equal(h.observerDisconnected(), true);
+describe("findPlayerOverlay", () => {
+  const placed = (overlay, adjust) => {
+    const env = createEnv();
+    if (adjust) adjust(env);
+    env.parent.append(overlay);
+    env.enable();
+    return { env, overlay, inOverlay: overlay.querySelector(CONTROL) !== null };
+  };
+
+  it("an absolute group with the same size as the video", () => {
+    assert.equal(placed(overlayOf()).inOverlay, true);
+  });
+
+  it("a group whose position is not absolute", () => {
+    assert.equal(placed(overlayOf({ position: "relative" })).inOverlay, false);
+  });
+
+  it("a group with a different width", () => {
+    assert.equal(placed(overlayOf({ rect: rectOf({ width: 100 }) })).inOverlay, false);
+  });
+
+  it("a group that is off by exactly four pixels on every side", () => {
+    const rect = rectOf({ left: 4, top: 4, width: 636, height: 356 });
+    assert.equal(placed(overlayOf({ rect: { ...rect, width: 644, height: 364 } })).inOverlay, true);
+  });
+
+  for (const [name, delta] of [["left", { left: 5 }], ["top", { top: 5 }], ["width", { width: 645 }], ["height", { height: 365 }]]) {
+    it(`a group that is off by five pixels in ${name}`, () => {
+      assert.equal(placed(overlayOf({ rect: rectOf(delta) })).inOverlay, false);
+    });
+  }
+
+  it("a group without an aria-label", () => {
+    const overlay = overlayOf();
+    overlay.removeAttribute("aria-label");
+    assert.equal(placed(overlay).inOverlay, false);
+  });
+
+  it("a group that holds another video", () => {
+    const overlay = overlayOf();
+    overlay.append(makeVideo());
+    const { env } = placed(overlay);
+    assert.equal(env.findPlayerOverlay(env.video), null);
+  });
+
+  it("a group that is itself a control", () => {
+    const overlay = overlayOf();
+    overlay.className = C.VIDEO_CONTROL_CLASS;
+    const { env } = placed(overlay);
+    assert.equal(env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS), true);
+  });
+
+  it("a group that wraps the video itself", () => {
+    const env = createEnv();
+    const wrapper = overlayOf();
+    const outer = new FakeElement("div");
+    wrapper.append(env.video);
+    outer.append(wrapper);
+    env.document.body.append(outer);
+    env.enable();
+    assert.equal(wrapper.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS), true);
+  });
+
+  it("a video with zero size", () => {
+    const { env, overlay } = placed(overlayOf(), (e) => { e.video.rect = rectOf({ width: 0, height: 0 }); });
+    assert.deepStrictEqual([overlay.children.length, env.control()], [0, null]);
+  });
+
+  it("an overlay found at the thirteenth ancestor", () => {
+    const env = createEnv();
+    const overlay = overlayOf();
+    let top = env.parent;
+    for (let depth = 0; depth < 13; depth++) {
+      const wrapper = new FakeElement("div");
+      wrapper.append(top);
+      top = wrapper;
+    }
+    top.append(overlay);
+    env.document.body.append(top);
+    assert.equal(env.findPlayerOverlay(env.video), overlay);
+  });
+
+  it("an overlay at the fourteenth ancestor is out of reach", () => {
+    const env = createEnv();
+    const overlay = overlayOf();
+    let top = env.parent;
+    for (let depth = 0; depth < 14; depth++) {
+      const wrapper = new FakeElement("div");
+      wrapper.append(top);
+      top = wrapper;
+    }
+    top.append(overlay);
+    env.document.body.append(top);
+    assert.equal(env.findPlayerOverlay(env.video), null);
+  });
+
+  it("an overlay that is a sibling of the parent under the body", () => {
+    const env = createEnv();
+    env.document.body.append(overlayOf());
+    assert.equal(env.findPlayerOverlay(env.video), null);
+  });
 });
 
-for (const label of ['Video player', '動画プレーヤー', 'Lecteur vidéo', 'Videoplayer']) {
-  test(`Instagram video controls: ${label} の絶対配置 overlay を使う`, () => {
-    const h = createHarness();
-    const overlay = new FakeElement();
-    overlay.setAttribute('role', 'group');
-    overlay.setAttribute('aria-label', label);
-    overlay.position = 'absolute';
-    h.parent.append(overlay);
-    h.enable();
-    assert.ok(overlay.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS));
-    h.disable();
+describe("onKeyDown", () => {
+  const ready = (options) => {
+    const env = createEnv(options);
+    env.enable();
+    return env;
+  };
+
+  it("a playing video is paused and the key is swallowed", () => {
+    const env = ready();
+    const event = env.key("keydown");
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented, event.propagationStopped], [true, true, true]);
+  });
+
+  it("a paused video is played", () => {
+    const env = ready();
+    env.video.paused = true;
+    env.key("keydown");
+    assert.equal(env.video.playCalls, 1);
+  });
+
+  it("an ended video is played again", () => {
+    const env = ready();
+    env.video.ended = true;
+    env.key("keydown");
+    assert.equal(env.video.playCalls, 1);
+  });
+
+  it("a play that rejects is ignored", () => {
+    const env = ready();
+    env.video.paused = true;
+    env.video.play = () => Promise.reject(new Error("blocked"));
+    assert.doesNotThrow(() => env.key("keydown"));
+  });
+
+  it("a key identified only by its code", () => {
+    const env = ready();
+    env.key("keydown", { key: "Unidentified", code: "Space" });
+    assert.equal(env.video.paused, true);
+  });
+
+  it("the legacy Spacebar key name", () => {
+    const env = ready();
+    env.key("keydown", { key: "Spacebar", code: "" });
+    assert.equal(env.video.paused, true);
+  });
+
+  it("another key", () => {
+    const env = ready();
+    const event = env.key("keydown", { key: "Enter", code: "Enter" });
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, false]);
+  });
+
+  for (const modifier of ["isComposing", "ctrlKey", "altKey", "metaKey"]) {
+    it(`Space with ${modifier}`, () => {
+      const env = ready();
+      const event = env.key("keydown", { [modifier]: true });
+      assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, false]);
+    });
+  }
+
+  it("a repeated Space is swallowed without toggling", () => {
+    const env = ready();
+    const event = env.key("keydown", { repeat: true });
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, true]);
+  });
+
+  it("Space typed in a textarea", () => {
+    const env = ready();
+    const event = env.key("keydown", { target: new FakeElement("textarea") });
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, false]);
+  });
+
+  it("Space typed in a contenteditable element", () => {
+    const env = ready();
+    const editable = tree("div", { contenteditable: "true" });
+    const event = env.key("keydown", { target: editable });
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("Space on an element with contenteditable false", () => {
+    const env = ready();
+    const event = env.key("keydown", { target: tree("div", { contenteditable: "false" }) });
+    assert.equal(event.defaultPrevented, true);
+  });
+
+  it("Space on the range of the control itself", () => {
+    const env = ready();
+    const event = env.key("keydown", { target: env.control().children[0] });
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [true, true]);
+  });
+
+  it("Space with a target that is not an element", () => {
+    const env = ready();
+    env.key("keydown", { target: {} });
+    assert.equal(env.video.paused, true);
+  });
+
+  it("Space while the feature is off", () => {
+    const env = ready();
+    env.disable();
+    const event = env.key("keydown");
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, false]);
+  });
+
+  it("Space with a post video blocked", () => {
+    const env = createEnv();
+    env.parent.localName = "article";
+    env.enable({ blockVideos: true });
+    const event = env.key("keydown");
+    assert.deepStrictEqual([env.video.paused, event.defaultPrevented], [false, false]);
+  });
+
+  it("Space with the only video inside an aria-hidden ancestor", () => {
+    const env = ready();
+    env.parent.setAttribute("aria-hidden", "true");
+    const event = env.key("keydown");
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("Space with the only video not displayed", () => {
+    const env = ready();
+    env.video.display = "none";
+    const event = env.key("keydown");
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("Space with the only video outside the viewport", () => {
+    const env = ready();
+    env.video.rect = rectOf({ left: 2000, right: 2640 });
+    const event = env.key("keydown");
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("Space with the video detached from the document", () => {
+    const env = ready();
+    env.video.remove();
+    const event = env.key("keydown");
+    assert.equal(event.defaultPrevented, false);
+  });
+});
+
+describe("onKeyUp", () => {
+  it("the release of a Space that was swallowed", () => {
+    const env = createEnv();
+    env.enable();
+    env.key("keydown");
+    const event = env.key("keyup");
+    assert.deepStrictEqual([event.defaultPrevented, event.propagationStopped], [true, true]);
+  });
+
+  it("the release of a Space that was not handled", () => {
+    const env = createEnv();
+    env.enable();
+    env.key("keydown", { target: new FakeElement("textarea") });
+    const event = env.key("keyup");
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("a second release after the first", () => {
+    const env = createEnv();
+    env.enable();
+    env.key("keydown");
+    env.key("keyup");
+    const event = env.key("keyup");
+    assert.equal(event.defaultPrevented, false);
+  });
+
+  it("the release of another key", () => {
+    const env = createEnv();
+    env.enable();
+    env.key("keydown");
+    const event = env.key("keyup", { key: "Enter", code: "Enter" });
+    assert.equal(event.defaultPrevented, false);
+  });
+});
+
+describe("start and stop", () => {
+  it("enabling twice registers the key listeners once", () => {
+    const env = createEnv();
+    env.enable();
+    env.enable();
+    assert.deepStrictEqual([env.windowListeners.get("keydown").length, env.windowListeners.get("keyup").length], [1, 1]);
+  });
+
+  it("enabling starts the context check timer", () => {
+    const env = createEnv();
+    env.enable();
+    assert.deepStrictEqual([...env.intervals.values()].map((timer) => timer.delay), [5000]);
+  });
+
+  it("disabling removes the listeners, the control, the parent class, the timer and the observer", () => {
+    const env = createEnv();
+    env.enable();
+    env.disable();
+    assert.deepStrictEqual(
+      [env.windowListeners.get("keydown").length, env.windowListeners.get("keyup").length, env.control(),
+        env.parent.classList.contains(C.VIDEO_CONTROL_PARENT_CLASS), env.intervals.size, env.observers[0].connected],
+      [0, 0, null, false, 0, false],
+    );
+  });
+
+  it("disabling removes a control placed in an overlay", () => {
+    const env = createEnv();
+    const overlay = overlayOf();
+    env.parent.append(overlay);
+    env.enable();
+    env.disable();
     assert.equal(overlay.children.length, 0);
   });
-}
 
-test('Instagram video controls: 寸法が異なる group は配置先にしない', () => {
-  const h = createHarness();
-  const unrelated = new FakeElement();
-  unrelated.setAttribute('role', 'group');
-  unrelated.setAttribute('aria-label', 'Other controls');
-  unrelated.position = 'absolute';
-  unrelated.rect = { ...unrelated.rect, width: 100 };
-  h.parent.append(unrelated);
-  h.enable();
-  assert.equal(unrelated.children.length, 0);
-  assert.ok(h.parent.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS));
-});
+  it("disabling before ever enabling does nothing", () => {
+    const env = createEnv();
+    assert.doesNotThrow(() => env.disable());
+  });
 
-test('Instagram video controls: 投稿動画ブロック中はシークバーと Space 操作を無効にする', () => {
-  const h = createHarness();
-  h.parent.tagName = 'ARTICLE';
-  h.enable();
-  assert.ok(h.parent.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS));
-  h.enable({ blockVideos: true });
-  assert.equal(h.parent.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS), null);
-  h.video.paused = true;
-  assert.equal(h.fireKey('keydown').defaultPrevented, false);
-  assert.equal(h.video.paused, true);
-  h.enable({ blockVideos: false });
-  assert.ok(h.parent.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS));
-});
+  it("the master OFF with the feature ON stops everything", () => {
+    const env = createEnv();
+    env.enable();
+    env.disable();
+    assert.equal(env.windowListeners.get("keydown").length, 0);
+  });
 
-test('Instagram video controls: 別の動画を含む group は配置先にしない', () => {
-  const h = createHarness();
-  const otherPlayer = new FakeElement();
-  otherPlayer.setAttribute('role', 'group');
-  otherPlayer.setAttribute('aria-label', 'Video player');
-  otherPlayer.position = 'absolute';
-  otherPlayer.append(new FakeVideo());
-  h.parent.append(otherPlayer);
-  h.enable();
-  assert.equal(otherPlayer.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS), null);
-  assert.ok(h.parent.querySelector('.' + G.InstagramCleaner.VIDEO_CONTROL_CLASS));
+  it("the context check timer stops everything after the context is lost", () => {
+    const env = createEnv();
+    env.enable();
+    env.chrome.runtime.id = undefined;
+    for (const timer of [...env.intervals.values()]) timer.callback();
+    assert.deepStrictEqual([env.control(), env.windowListeners.get("keydown").length], [null, 0]);
+  });
+
+  it("the context check timer rescans while the context is alive", () => {
+    const env = createEnv();
+    env.enable();
+    env.control().remove();
+    for (const timer of [...env.intervals.values()]) timer.callback();
+    env.flushFrame();
+    assert.equal(env.controlsIn(env.parent).length, 1);
+  });
 });

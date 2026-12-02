@@ -2,7 +2,9 @@
 // 登録チャンネル拡張の leftnav 描画（guide 応答 → 自前コンテナ）。本番の search-fixer.js 全体を最小の偽 DOM で動かす。
 // cccc の cognitive が 5 以下で正規表現も持たない関数（applySubsLeftnavInjection / requestSubsGuide /
 // renderSubsLeftnav / paintSubsLeftnav / syncSubsEntryState など）は個別のテストを書かず、下の流れの中で通る。
-const test = require("node:test");
+// 描画の判断は search-fixer.js の IIFE 内にあり公開されていない（search-fixer.js は別担当の所有で取り出せない）ため、
+// guide 応答・設定変更・遷移の通知を入力にして DOM の結果で確かめる。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -100,7 +102,7 @@ const el = (tag, attrs = {}, kids = []) => {
   return n;
 };
 
-const createEnv = ({ pathname = "/", cache = null, fetchOk = false, legacy = {} } = {}) => {
+const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows = false, nativeHref = (n) => `/@n${n}`, legacy = {} } = {}) => {
   const listeners = new Map();
   const docListeners = new Map();
   const posted = [];
@@ -111,8 +113,8 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, legacy = {} 
   let changed;
   // 登録欄の印は、直下のネイティブ項目のリンクが /@ か /channel/UC であること（実 DOM でも同じ）。
   const natives = [
-    el("ytd-guide-entry-renderer", { id: "n1" }, [el("a", { href: "/@n1" })]),
-    el("ytd-guide-entry-renderer", { id: "n2" }, [el("a", { href: "/@n2" })]),
+    el("ytd-guide-entry-renderer", { id: "n1" }, [el("a", { href: nativeHref(1) })]),
+    el("ytd-guide-entry-renderer", { id: "n2" }, [el("a", { href: nativeHref(2) })]),
   ];
   const expander = el("ytd-guide-collapsible-entry-renderer");
   const header = el("ytd-guide-collapsible-section-entry-renderer");
@@ -143,7 +145,7 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, legacy = {} 
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++timerId).padStart(12, "0")}` },
     sessionStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v),
       removeItem: (k) => { store.delete(k); } },
-    fetch: async () => { fetchCalls++; return { ok: fetchOk, text: async () => "" }; },
+    fetch: async () => { fetchCalls++; if (fetchThrows) throw new Error("network"); return { ok: fetchOk, text: async () => "" }; },
     setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; },
     clearTimeout: (id) => { timers.delete(id); },
     chrome: { runtime: { id: "extension", onMessage: { addListener() {} } },
@@ -189,191 +191,636 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, legacy = {} 
   return env;
 };
 
-test("描画: 配信中を先頭に guide 順で並べ、ネイティブには書かず、2回目の適用は DOM を一切変えない", async () => {
-  const env = createEnv({ cache: { list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0 }],
-    ts: Date.now(), sort: "CHANNEL_ACTIVITY" } });
+const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+const EXTRA_CACHE = () => ({ list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0 }],
+  ts: Date.now(), sort: "CHANNEL_ACTIVITY" });
+const FEATURES = (on) => ({ [StorageKeys.SEARCH_FIXER_FEATURES]: { newValue: { subsLeftnavInjectAll: on } } });
+
+/** 起動して guide 応答を 1 回流した環境を作る。 */
+const createRendered = async (entries, options) => {
+  const env = createEnv(options);
   await env.boot();
-  assert.equal(env.requests().length >= 1, true, "初回で guide へ要求");
-  const entries = [guideEntry(1), guideEntry(2, { live: true }), guideEntry(3, { fresh: true })];
   await env.respond(entries);
-  assert.deepEqual(env.keys(), [uc(2), uc(1), uc(3), uc(9)]);
-  const box = env.box();
-  assert.equal(box.nextElementSibling, env.expander, "もっと見るの直前");
-  assert.equal(box.children[0].getAttribute("title"), "ch2 (Live now)");
-  assert.ok(box.children[0].tokens().includes("__cpa-sfx-subs-live"));
-  assert.ok(box.children[2].tokens().includes("__cpa-sfx-subs-fresh"));
-  assert.equal(env.observer().pending, 0, "自前の書き込みで #items 監視を再発火させない");
-  assert.deepEqual(env.natives.map((n) => n.writes), [0, 0], "ネイティブ要素へ書かない");
+  return env;
+};
 
-  const before = totalWrites;
-  const nodes = [...box.children];
-  await env.respond(entries);
-  assert.equal(totalWrites, before, "2回目の適用で DOM が変化しない");
-  assert.deepEqual([...env.box().children], nodes);
-  assert.equal(env.observer().pending, 0);
+describe("描画", () => {
+  const LIVE_FRESH = [guideEntry(1), guideEntry(2, { live: true }), guideEntry(3, { fresh: true })];
+
+  it("初回の起動で guide へ要求する", async () => {
+    const env = createEnv();
+    await env.boot();
+    assert.equal(env.requests().length, 1);
+  });
+
+  it("配信中を先頭に guide 順で並べ、キャッシュにだけある項目を末尾に足す", async () => {
+    const env = await createRendered(LIVE_FRESH, { cache: EXTRA_CACHE() });
+    assert.deepEqual(env.keys(), [uc(2), uc(1), uc(3), uc(9)]);
+  });
+
+  it("コンテナはもっと見るの直前に置く", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    assert.equal(env.box().nextElementSibling, env.expander);
+  });
+
+  it("配信中の項目は live クラスとラベル付きの title を持つ", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    const live = env.box().children[0];
+    assert.equal(live.getAttribute("title"), "ch2 (Live now)");
+    assert.ok(live.tokens().includes("__cpa-sfx-subs-live"));
+  });
+
+  it("新着の項目は fresh クラスを持つ", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    assert.ok(env.box().children[2].tokens().includes("__cpa-sfx-subs-fresh"));
+  });
+
+  it("自前の書き込みで #items の監視を再発火させない", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    assert.equal(env.observer().pending, 0);
+  });
+
+  it("ネイティブ要素へ書かない", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
+  });
+
+  it("同じ応答の 2 回目の適用では DOM を一切変えない", async () => {
+    const env = await createRendered(LIVE_FRESH);
+    const before = totalWrites;
+    const nodes = [...env.box().children];
+    await env.respond(LIVE_FRESH);
+    assert.equal(totalWrites, before);
+    assert.deepEqual([...env.box().children], nodes);
+    assert.equal(env.observer().pending, 0);
+  });
 });
 
-test("描画: 配信状態の変化で自前項目だけが並び替わり、要素は再利用される", async () => {
-  const env = createEnv();
-  await env.boot();
-  await env.respond([guideEntry(1), guideEntry(2), guideEntry(3)]);
-  const [first, second, third] = env.box().children;
-  await env.respond([guideEntry(1), guideEntry(2), guideEntry(3, { live: true })]);
-  assert.deepEqual(env.keys(), [uc(3), uc(1), uc(2)]);
-  assert.deepEqual([...env.box().children], [third, first, second]);
-  assert.ok(third.tokens().includes("__cpa-sfx-subs-live"));
-  await env.respond([guideEntry(1), guideEntry(2)]);
-  assert.deepEqual(env.keys(), [uc(1), uc(2)], "消えた項目は撤去");
-  assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
+describe("項目の見た目", () => {
+  const cached = (extra) => ({ list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0, ...extra }],
+    ts: Date.now(), sort: "CHANNEL_ACTIVITY" });
+  const extraEntry = async (extra, pathname) => {
+    const env = await createRendered([guideEntry(1)], { cache: cached(extra), pathname });
+    return env.box().children.find((a) => a.getAttribute("data-cpa-key") === uc(9));
+  };
+
+  it("現在のチャンネルページの項目は aria-current=page を持つ", async () => {
+    const env = await createRendered([guideEntry(1)], { pathname: `/channel/${uc(1)}` });
+    assert.equal(env.box().children[0].getAttribute("aria-current"), "page");
+  });
+
+  it("現在のチャンネルの配下のページでも aria-current=page を持つ", async () => {
+    const env = await createRendered([guideEntry(1)], { pathname: `/channel/${uc(1)}/videos` });
+    assert.equal(env.box().children[0].getAttribute("aria-current"), "page");
+  });
+
+  it("パスが前方一致するだけの別チャンネルには aria-current を付けない", async () => {
+    const env = await createRendered([guideEntry(1)], { pathname: `/channel/${uc(1)}x` });
+    assert.equal(env.box().children[0].getAttribute("aria-current"), null);
+  });
+
+  it("ハンドルの大文字小文字・パーセントエンコードの違いは同じページとして扱う", async () => {
+    const link = await extraEntry({ href: "/@Extra" }, "/%40extra");
+    assert.equal(link.getAttribute("aria-current"), "page");
+  });
+
+  it("別のページへ移ると aria-current を外す", async () => {
+    const env = await createRendered([guideEntry(1)], { pathname: `/channel/${uc(1)}` });
+    vm.runInContext("location.pathname = '/'", env.context);
+    await env.respond([guideEntry(1)]);
+    assert.equal(env.box().children[0].hasAttribute("aria-current"), false);
+  });
+
+  it("配信中の項目だけ aria-label を持つ", async () => {
+    const env = await createRendered([guideEntry(1), guideEntry(2, { live: true })]);
+    assert.deepEqual(env.box().children.map((a) => a.getAttribute("aria-label")), ["ch2 (Live now)", null]);
+  });
+
+  it("ラベルの翻訳が空なら Live now を使う", async () => {
+    const env = createEnv();
+    vm.runInContext("chrome.i18n.getMessage = () => ''", env.context);
+    await env.boot();
+    await env.respond([guideEntry(2, { live: true })]);
+    assert.equal(env.box().children[0].getAttribute("title"), "ch2 (Live now)");
+  });
+
+  it("通常の項目の title はチャンネル名だけ", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    assert.equal(env.box().children[0].getAttribute("title"), "ch1");
+  });
+
+  it("アバターは img で表示する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    const img = env.box().children[0].children[0];
+    assert.deepEqual([img.localName, img.src, img.alt, img.loading], ["img", "https://yt3.example/a.jpg", "", "lazy"]);
+  });
+
+  it("プロトコル相対のアバター URL には https: を補う", async () => {
+    const link = await extraEntry({ avatarUrl: "//yt3.example/b.jpg" });
+    assert.equal(link.children[0].src, "https://yt3.example/b.jpg");
+  });
+
+  it("http のアバター URL は許可する", async () => {
+    const link = await extraEntry({ avatarUrl: "http://yt3.example/b.jpg" });
+    assert.equal(link.children[0].src, "http://yt3.example/b.jpg");
+  });
+
+  for (const avatarUrl of ["javascript:alert(1)", "data:image/png;base64,AA", "", "/relative.jpg"]) {
+    it(`アバター URL が ${JSON.stringify(avatarUrl)} なら img を作らず頭文字の円で代替する`, async () => {
+      const link = await extraEntry({ avatarUrl });
+      const [mark, label] = link.children;
+      assert.deepEqual([mark.localName, mark.textContent, mark.getAttribute("aria-hidden"), mark.tokens()],
+        ["span", "e", "true", ["__cpa-sfx-leftnav-fallback"]]);
+      assert.equal(label.textContent, "extra");
+    });
+  }
+
+  it("チャンネル名の span を末尾に置く", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    const label = env.box().children[0].children.at(-1);
+    assert.deepEqual([label.localName, label.textContent], ["span", "ch1"]);
+  });
+
+  it("リンク先は正規化した相対パスで、data-handle にハンドルを持つ", async () => {
+    const link = await extraEntry({});
+    assert.deepEqual([link.getAttribute("href"), link.getAttribute("data-handle")], ["/@extra", "@extra"]);
+  });
+
+  it("許可しないスキームのリンク先を持つ項目は描画しない", async () => {
+    const env = await createRendered([guideEntry(1)], { cache: cached({ href: "javascript:alert(1)" }) });
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
 });
 
-test("OFF・マスターOFF: コンテナと旧形式の要素を撤去し、listener と要求を止める", async () => {
-  const env = createEnv();
-  const legacy = el("a", { class: "__cpa-sfx-subs-injected" });
-  env.items.insertBefore(legacy, env.expander);
-  await env.boot();
-  await env.respond([guideEntry(1)]);
-  assert.equal(legacy.parentNode, null, "旧形式は掃除");
-  assert.deepEqual(env.keys(), [uc(1)]);
-  await env.settings({ [StorageKeys.SEARCH_FIXER_FEATURES]: { newValue: { subsLeftnavInjectAll: false } } });
-  assert.equal(env.box(), null);
-  assert.equal((env.listeners.get("message") || []).length, 0);
-  assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
-  await env.settings({ [StorageKeys.SEARCH_FIXER_FEATURES]: { newValue: { subsLeftnavInjectAll: true } } });
-  await env.respond([guideEntry(1)]);
-  assert.equal(env.keys().length, 1);
-  await env.settings({ [StorageKeys.SEARCH_FIXER_ENABLED]: { newValue: false } });
-  assert.equal(env.box(), null, "マスターOFFでも撤去");
+describe("登録欄の特定", () => {
+  const withHeader = (env, title) => {
+    const entry = el("ytd-guide-entry-renderer", { id: "header-entry" }, [el("a", { title })]);
+    env.subsSection.insertBefore(entry, env.items);
+  };
+
+  it("添字が登録欄でなくても、見出しのタイトルが Subscriptions の欄へ描画する", async () => {
+    const env = createEnv();
+    withHeader(env, "Subscriptions");
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 0 });
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("見出しのタイトルが「登録チャンネル」の欄へも描画する", async () => {
+    const env = createEnv();
+    withHeader(env, "登録チャンネル");
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 0 });
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("見出しのタイトルが別の欄には描画しない", async () => {
+    const env = createEnv();
+    withHeader(env, "履歴");
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 0 });
+    assert.equal(env.box(), null);
+  });
+
+  it("登録欄の外に残った自前コンテナは撤去する", async () => {
+    const env = createEnv();
+    const stray = el("div", { class: "__cpa-sfx-subs-list" });
+    env.homeItems.appendChild(stray);
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    assert.equal(stray.parentNode, null);
+  });
 });
 
-test("不正・無関係なメッセージは無視し、応答なし・section なしでは何も描画しない", async () => {
-  const env = createEnv();
-  await env.boot();
-  const id = env.requests().at(-1).id;
-  const good = { channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)] };
-  const bad = [
-    [{ ...good, id: "00000000-0000-4000-8000-ffffffffffff" }, {}],
-    [{ ...good, channel: "other" }, {}],
-    [good, { origin: "https://evil.example" }],
-    [good, { source: {} }],
-    [good, { raw: "{not json" }],
-    [good, { raw: JSON.stringify({ ...good, pad: "x".repeat(256 * 1024) }) }],
-    [{ ...good, sort: "UNKNOWN" }, {}],
-  ];
-  for (const [message, options] of bad) env.send(message, options);
-  for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
-  assert.equal(env.box(), null, "無効なメッセージでは描画しない");
-  await env.respond([guideEntry(1)], { sort: "UNKNOWN" });
-  assert.equal(env.box(), null);
-  await env.respond(null, { sort: null, sectionIndex: null });
-  assert.equal(env.box(), null, "section 無しはネイティブのまま");
-  await env.respond([guideEntry(1)]);
-  assert.equal(env.keys().length, 1, "正しい応答は受理");
-  const stale = env.requests().at(-1).id;
-  env.send({ ...good, id: stale, entries: [guideEntry(1), guideEntry(2)] });
-  env.send({ ...good, id: stale, entries: [guideEntry(1), guideEntry(2), guideEntry(3)] });
-  await new Promise((r) => setImmediate(r));
-  assert.equal(env.keys().length, 1, "応答済みの id は再利用できない");
+describe("要求・応答の管理", () => {
+  const response = (id, extra = {}) => ({ channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)], ...extra });
+
+  it("応答を受けたら応答待ちタイマーを取り消す", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    assert.equal([...env.timers.values()].some((t) => t.ms === 1500), false);
+  });
+
+  it("文書が非表示の間は要求しない", async () => {
+    const env = createEnv();
+    env.context.document.hidden = true;
+    await env.boot();
+    assert.equal(env.requests().length, 0);
+  });
+
+  it("非表示のまま visibilitychange が来ても要求しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    const before = env.requests().length;
+    env.context.document.hidden = true;
+    env.emitDocument("visibilitychange");
+    assert.equal(env.requests().length, before);
+  });
+
+  it("要求を捨てた後に id が null の応答が来ても受理しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    env.emitDocument("yt-navigate-start");
+    env.send(response(null));
+    await settle();
+    assert.equal(env.box(), null);
+  });
+
+  it("エントリが空の応答では、描画済みの一覧を撤去する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.respond([]);
+    assert.equal(env.box(), null);
+  });
+
+  it("描画を待つ間に遷移が始まったら、その結果は捨てる", async () => {
+    const env = createEnv();
+    await env.boot();
+    env.send(response(env.requests().at(-1).id));
+    env.emitDocument("yt-navigate-start");
+    await env.flush();
+    assert.equal(env.box(), null);
+  });
+
+  it("一覧の取得が失敗しても guide の項目は描画する", async () => {
+    const env = createEnv({ fetchThrows: true });
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("拡張 context が失効した後の設定変更ではコンテナを撤去する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    vm.runInContext("chrome.runtime.id = undefined", env.context);
+    await env.settings(FEATURES(true));
+    assert.equal(env.box(), null);
+  });
+
+  it("可視化で再要求したとき、失効していればコンテナを撤去する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    vm.runInContext("chrome.runtime.id = undefined", env.context);
+    env.emitDocument("visibilitychange");
+    assert.equal(env.box(), null);
+  });
+
+  it("個別 OFF で起動したときも、残っている旧形式の要素を撤去する", async () => {
+    const env = createEnv();
+    const legacy = el("a", { class: "__cpa-sfx-subs-injected" });
+    env.items.insertBefore(legacy, env.expander);
+    await env.boot({ subsLeftnavInjectAll: false });
+    assert.equal(legacy.parentNode, null);
+  });
+
+  it("登録欄の印は /channel/UC のリンクでも確かめられる", async () => {
+    const env = createEnv({ nativeHref: (n) => `/channel/${uc(n)}` });
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 1 });
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("登録欄の印がないリンクだけの欄には描画しない", async () => {
+    const env = createEnv({ nativeHref: (n) => `/playlist?list=${n}` });
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 1 });
+    assert.equal(env.box(), null);
+  });
 });
 
-test("1.5秒応答がなければ描画前はネイティブのまま。描画済みなら一覧を残し、遅れた応答は世代が現役なら受理する", async () => {
-  const env = createEnv();
-  await env.boot();
-  const timeout = [...env.timers.values()].find((t) => t.ms === 1500);
-  assert.ok(timeout, "応答待ちは 1.5 秒");
-  const firstId = env.requests().at(-1).id;
-  for (const t of [...env.timers.values()]) t.fn();
-  assert.equal(env.box(), null);
-  env.send({ channel: CHANNEL, type: "guide-subs", id: firstId, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)] });
-  await env.flush();
-  assert.deepEqual(env.keys(), [uc(1)], "タイムアウト後に遅れて届いた応答も受理");
-  const before = env.requests().length;
-  env.send({ channel: CHANNEL, type: "available" });
-  assert.equal(env.requests().length, before + 1);
-  const retryId = env.requests().at(-1).id;
-  for (const t of [...env.timers.values()]) t.fn();
-  assert.deepEqual(env.keys(), [uc(1)], "描画済みで再要求が無応答なら現在の一覧を残す");
-  env.send({ channel: CHANNEL, type: "guide-subs", id: retryId, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1), guideEntry(2)] });
-  await env.flush();
-  assert.deepEqual(env.keys(), [uc(1), uc(2)], "遅れた応答で更新");
-  env.send({ channel: CHANNEL, type: "available" });
-  const lateId = env.requests().at(-1).id;
-  env.emitDocument("yt-navigate-start");
-  env.send({ channel: CHANNEL, type: "guide-subs", id: lateId, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(7)] });
-  await env.flush();
-  assert.deepEqual(env.keys(), [uc(1), uc(2)], "遷移開始で世代が変わった応答は捨てる");
+describe("再描画での差分更新", () => {
+  it("コンテナが動かされていたら、もっと見るの直前へ戻す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    env.items.appendChild(env.box());
+    await env.respond([guideEntry(1)]);
+    assert.equal(env.box().nextElementSibling, env.expander);
+  });
+
+  it("名前が変わった項目は作り直す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.respond([guideEntry(1, { name: "renamed" })]);
+    assert.deepEqual([env.box().children[0].getAttribute("title"), env.box().children[0].children.at(-1).textContent], ["renamed", "renamed"]);
+  });
+
+  it("リンク先が変わった項目は作り直す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.respond([guideEntry(1, { url: "/@moved" })]);
+    assert.equal(env.box().children[0].getAttribute("href"), "/@moved");
+  });
+
+  it("アバターが変わった項目は作り直す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.respond([guideEntry(1, { avatar: "https://yt3.example/new.jpg" })]);
+    assert.equal(env.box().children[0].children[0].src, "https://yt3.example/new.jpg");
+  });
+
+  it("配信が終わった項目の live クラスと aria-label を外す", async () => {
+    const env = await createRendered([guideEntry(1, { live: true })]);
+    await env.respond([guideEntry(1)]);
+    const link = env.box().children[0];
+    assert.deepEqual([link.tokens().includes("__cpa-sfx-subs-live"), link.hasAttribute("aria-label")], [false, false]);
+  });
+
+  it("現在ページの判定でデコードできないパスが両方にあっても、別のパスは同じとみなさない", async () => {
+    const env = createEnv({ pathname: "/%yy", cache: { list: [{ channelId: uc(9), handle: "@x", name: "x", href: "/%zz", avatarUrl: "", shelf: 0 }],
+      ts: Date.now(), sort: "CHANNEL_ACTIVITY" } });
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    const link = env.box().children.find((a) => a.getAttribute("data-cpa-key") === uc(9));
+    assert.equal(link?.getAttribute("aria-current") ?? null, null);
+  });
 });
 
-test("遷移開始で待機中の要求を捨て、遷移前の応答では描画しない", async () => {
-  const env = createEnv();
-  await env.boot();
-  const id = env.requests().at(-1).id;
-  env.emitDocument("yt-navigate-start");
-  env.send({ channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)] });
-  for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
-  assert.equal(env.box(), null);
-  env.emitDocument("visibilitychange");
-  assert.notEqual(env.requests().at(-1).id, id, "可視化で再要求");
+describe("配信状態の変化", () => {
+  const THREE = [guideEntry(1), guideEntry(2), guideEntry(3)];
+
+  it("配信が始まった項目を先頭へ移し、要素は再利用する", async () => {
+    const env = await createRendered(THREE);
+    const [first, second, third] = env.box().children;
+    await env.respond([guideEntry(1), guideEntry(2), guideEntry(3, { live: true })]);
+    assert.deepEqual(env.keys(), [uc(3), uc(1), uc(2)]);
+    assert.deepEqual([...env.box().children], [third, first, second]);
+    assert.ok(third.tokens().includes("__cpa-sfx-subs-live"));
+  });
+
+  it("消えた項目は撤去する", async () => {
+    const env = await createRendered(THREE);
+    await env.respond([guideEntry(1), guideEntry(2)]);
+    assert.deepEqual(env.keys(), [uc(1), uc(2)]);
+  });
+
+  it("並べ替えと撤去でもネイティブ要素へ書かない", async () => {
+    const env = await createRendered(THREE);
+    await env.respond([guideEntry(1), guideEntry(2), guideEntry(3, { live: true })]);
+    await env.respond([guideEntry(1), guideEntry(2)]);
+    assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
+  });
 });
 
-test("拡張 context 失効で停止し、コンテナを撤去して listener を外す", async () => {
-  const env = createEnv();
-  await env.boot();
-  await env.respond([guideEntry(1)]);
-  assert.equal(env.keys().length, 1);
-  vm.runInContext("chrome.runtime.id = undefined", env.context);
-  env.send({ channel: CHANNEL, type: "available" });
-  assert.equal(env.box(), null, "失効を検知してコンテナを撤去");
-  assert.equal((env.listeners.get("message") || []).length, 0, "listener を解除");
-  assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
+describe("OFF・マスター OFF", () => {
+  it("旧形式の要素を掃除する", async () => {
+    const env = createEnv();
+    const legacy = el("a", { class: "__cpa-sfx-subs-injected" });
+    env.items.insertBefore(legacy, env.expander);
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    assert.equal(legacy.parentNode, null);
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("個別 OFF でコンテナを撤去し、message listener を外す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.settings(FEATURES(false));
+    assert.equal(env.box(), null);
+    assert.equal((env.listeners.get("message") || []).length, 0);
+  });
+
+  it("個別 OFF でもネイティブ要素へ書かない", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.settings(FEATURES(false));
+    assert.deepEqual(env.natives.map((n) => n.writes), [0, 0]);
+  });
+
+  it("個別 OFF から ON へ戻すと再び描画する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.settings(FEATURES(false));
+    await env.settings(FEATURES(true));
+    await env.respond([guideEntry(1)]);
+    assert.equal(env.keys().length, 1);
+  });
+
+  it("マスター OFF でもコンテナを撤去する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    await env.settings({ [StorageKeys.SEARCH_FIXER_ENABLED]: { newValue: false } });
+    assert.equal(env.box(), null);
+  });
 });
 
-test("キャッシュ: sort が違うと無効で再取得し、同じ sort なら再利用する", async () => {
-  const cache = { list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0 }],
-    ts: Date.now(), sort: "CHANNEL_ACTIVITY" };
-  const hit = createEnv({ cache });
-  await hit.boot();
-  await hit.respond([guideEntry(1)]);
-  assert.equal(hit.fetchCalls, 0);
-  assert.deepEqual(hit.keys(), [uc(1), uc(9)]);
+describe("メッセージの検証", () => {
+  const createPending = async () => {
+    const env = createEnv();
+    await env.boot();
+    const id = env.requests().at(-1).id;
+    const good = { channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)] };
+    return { env, good };
+  };
+  const BAD = {
+    "要求していない id": [(good) => ({ ...good, id: "00000000-0000-4000-8000-ffffffffffff" }), {}],
+    "別の channel": [(good) => ({ ...good, channel: "other" }), {}],
+    "別の origin": [(good) => good, { origin: "https://evil.example" }],
+    "別の送信元 window": [(good) => good, { source: {} }],
+    "JSON でない本文": [(good) => good, { raw: "{not json" }],
+    "256KB を超える本文": [(good) => ({ ...good, pad: "x".repeat(256 * 1024) }), "raw"],
+    "未知の sort": [(good) => ({ ...good, sort: "UNKNOWN" }), {}],
+  };
+  for (const [name, [make, options]] of Object.entries(BAD)) {
+    it(`${name}のメッセージでは描画しない`, async () => {
+      const { env, good } = await createPending();
+      const message = make(good);
+      if (options === "raw") env.send(null, { raw: JSON.stringify(message) });
+      else env.send(message, options);
+      await settle();
+      assert.equal(env.box(), null);
+    });
+  }
 
-  const miss = createEnv({ cache });
-  await miss.boot();
-  await miss.respond([guideEntry(1)], { sort: "CHANNEL_ALPHABETICAL" });
-  assert.equal(miss.fetchCalls, 1, "sort 不一致なら /feed/channels を取り直す");
-  assert.deepEqual(miss.keys(), [uc(1)]);
+  it("未知の sort の応答では描画しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond([guideEntry(1)], { sort: "UNKNOWN" });
+    assert.equal(env.box(), null);
+  });
+
+  it("登録欄が無い応答（section なし）ではネイティブのまま", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond(null, { sort: null, sectionIndex: null });
+    assert.equal(env.box(), null);
+  });
+
+  it("正しい応答は受理する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    assert.equal(env.keys().length, 1);
+  });
+
+  it("応答済みの id は再利用できない", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    const stale = env.requests().at(-1).id;
+    const base = { channel: CHANNEL, type: "guide-subs", id: stale, sectionIndex: 1, sort: "CHANNEL_ACTIVITY" };
+    env.send({ ...base, entries: [guideEntry(1), guideEntry(2)] });
+    env.send({ ...base, entries: [guideEntry(1), guideEntry(2), guideEntry(3)] });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(env.keys().length, 1);
+  });
 });
 
-test("sectionIndex は登録欄の印（チャンネルへのリンク）を確かめてから使い、他の欄には描画しない", async () => {
-  const env = createEnv();
-  await env.boot();
-  assert.equal(env.box(), null);
-  await env.respond([guideEntry(1)], { sectionIndex: 0 });
-  assert.equal(env.box(), null, "添字 0 はホーム等の欄で、登録欄ではない");
-  assert.equal(env.homeItems.children.length, 1, "他の欄の #items へ書かない");
-  assert.equal(env.homeItems.writes, 0);
-  await env.respond([guideEntry(1)], { sectionIndex: 99 });
-  assert.equal(env.box(), null, "範囲外の添字でも他の欄へ描画しない");
-  await env.respond([guideEntry(1)], { sectionIndex: 1 });
-  assert.deepEqual(env.keys(), [uc(1)], "登録欄の添字なら描画する");
+describe("応答のタイムアウトと遅延", () => {
+  const response = (id, entries) => ({ channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries });
+  const fireTimers = (env) => { for (const t of [...env.timers.values()]) t.fn(); };
+
+  it("応答待ちは 1.5 秒", async () => {
+    const env = createEnv();
+    await env.boot();
+    assert.ok([...env.timers.values()].some((t) => t.ms === 1500));
+  });
+
+  it("応答がないまま 1.5 秒が過ぎたら、描画前はネイティブのまま", async () => {
+    const env = createEnv();
+    await env.boot();
+    fireTimers(env);
+    assert.equal(env.box(), null);
+  });
+
+  it("タイムアウト後に遅れて届いた応答も受理する", async () => {
+    const env = createEnv();
+    await env.boot();
+    const id = env.requests().at(-1).id;
+    fireTimers(env);
+    env.send(response(id, [guideEntry(1)]));
+    await env.flush();
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("描画済みの再要求が無応答なら、現在の一覧を残す", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    env.send({ channel: CHANNEL, type: "available" });
+    fireTimers(env);
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("available を受けると再要求する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    const before = env.requests().length;
+    env.send({ channel: CHANNEL, type: "available" });
+    assert.equal(env.requests().length, before + 1);
+  });
+
+  it("再要求がタイムアウトした後の遅れた応答で更新する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    env.send({ channel: CHANNEL, type: "available" });
+    const retryId = env.requests().at(-1).id;
+    fireTimers(env);
+    env.send(response(retryId, [guideEntry(1), guideEntry(2)]));
+    await env.flush();
+    assert.deepEqual(env.keys(), [uc(1), uc(2)]);
+  });
+
+  it("遷移開始で世代が変わった応答は捨てる", async () => {
+    const env = await createRendered([guideEntry(1), guideEntry(2)]);
+    env.send({ channel: CHANNEL, type: "available" });
+    const lateId = env.requests().at(-1).id;
+    env.emitDocument("yt-navigate-start");
+    env.send(response(lateId, [guideEntry(7)]));
+    await env.flush();
+    assert.deepEqual(env.keys(), [uc(1), uc(2)]);
+  });
 });
 
-test("起動時に旧版（v3）の一覧キャッシュを破棄する", async () => {
-  const env = createEnv({ legacy: { __cpa_subs_list_v3: "{}", other: "keep" } });
-  assert.equal(env.store.has("__cpa_subs_list_v3"), false);
-  assert.equal(env.store.get("other"), "keep", "無関係なキーには触れない");
+describe("遷移・可視化・失効", () => {
+  it("遷移開始で待機中の要求を捨て、遷移前の応答では描画しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    const id = env.requests().at(-1).id;
+    env.emitDocument("yt-navigate-start");
+    env.send({ channel: CHANNEL, type: "guide-subs", id, sectionIndex: 1, sort: "CHANNEL_ACTIVITY", entries: [guideEntry(1)] });
+    await settle();
+    assert.equal(env.box(), null);
+  });
+
+  it("可視化で再要求する", async () => {
+    const env = createEnv();
+    await env.boot();
+    const id = env.requests().at(-1).id;
+    env.emitDocument("yt-navigate-start");
+    env.emitDocument("visibilitychange");
+    assert.notEqual(env.requests().at(-1).id, id);
+  });
+
+  describe("拡張 context の失効", () => {
+    const invalidate = async () => {
+      const env = await createRendered([guideEntry(1)]);
+      vm.runInContext("chrome.runtime.id = undefined", env.context);
+      env.send({ channel: CHANNEL, type: "available" });
+      return env;
+    };
+
+    it("コンテナを撤去する", async () => {
+      assert.equal((await invalidate()).box(), null);
+    });
+
+    it("message listener を解除する", async () => {
+      assert.equal(((await invalidate()).listeners.get("message") || []).length, 0);
+    });
+
+    it("ネイティブ要素へ書かない", async () => {
+      assert.deepEqual((await invalidate()).natives.map((n) => n.writes), [0, 0]);
+    });
+  });
 });
 
-test("キャッシュに文字列でない項目が混じっても描画を壊さず、その項目だけ捨てる", async () => {
-  const cache = { list: [
-    { channelId: uc(8), handle: "@ok", name: "ok", href: "/@ok", avatarUrl: "", shelf: 0 },
-    { channelId: uc(9), handle: "@bad", name: { x: 1 }, href: "/@bad", avatarUrl: "", shelf: 0 },
-    { channelId: uc(7), handle: "@bad2", name: "bad2", href: ["/@bad2"], avatarUrl: "", shelf: 0 },
-  ], ts: Date.now(), sort: "CHANNEL_ACTIVITY" };
-  const env = createEnv({ cache });
-  await env.boot();
-  await env.respond([guideEntry(1)]);
-  assert.deepEqual(env.keys(), [uc(1), uc(8)]);
+describe("一覧キャッシュ", () => {
+  it("同じ sort なら再利用し、/feed/channels を取りに行かない", async () => {
+    const env = await createRendered([guideEntry(1)], { cache: EXTRA_CACHE() });
+    assert.equal(env.fetchCalls, 0);
+    assert.deepEqual(env.keys(), [uc(1), uc(9)]);
+  });
+
+  it("sort が違うと無効にして取り直す", async () => {
+    const env = createEnv({ cache: EXTRA_CACHE() });
+    await env.boot();
+    await env.respond([guideEntry(1)], { sort: "CHANNEL_ALPHABETICAL" });
+    assert.equal(env.fetchCalls, 1);
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
+
+  it("起動時に旧版（v3）の一覧キャッシュを破棄し、無関係なキーには触れない", () => {
+    const env = createEnv({ legacy: { __cpa_subs_list_v3: "{}", other: "keep" } });
+    assert.equal(env.store.has("__cpa_subs_list_v3"), false);
+    assert.equal(env.store.get("other"), "keep");
+  });
+
+  it("文字列でない項目が混じっても描画を壊さず、その項目だけ捨てる", async () => {
+    const cache = { list: [
+      { channelId: uc(8), handle: "@ok", name: "ok", href: "/@ok", avatarUrl: "", shelf: 0 },
+      { channelId: uc(9), handle: "@bad", name: { x: 1 }, href: "/@bad", avatarUrl: "", shelf: 0 },
+      { channelId: uc(7), handle: "@bad2", name: "bad2", href: ["/@bad2"], avatarUrl: "", shelf: 0 },
+    ], ts: Date.now(), sort: "CHANNEL_ACTIVITY" };
+    const env = await createRendered([guideEntry(1)], { cache });
+    assert.deepEqual(env.keys(), [uc(1), uc(8)]);
+  });
+});
+
+describe("sectionIndex の検証", () => {
+  it("添字 0（ホーム等の欄）には描画しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 0 });
+    assert.equal(env.box(), null);
+  });
+
+  it("添字 0 のとき他の欄の #items へ書かない", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 0 });
+    assert.equal(env.homeItems.children.length, 1);
+    assert.equal(env.homeItems.writes, 0);
+  });
+
+  it("範囲外の添字でも他の欄へ描画しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    await env.respond([guideEntry(1)], { sectionIndex: 99 });
+    assert.equal(env.box(), null);
+  });
+
+  it("起動直後は描画しない", async () => {
+    const env = createEnv();
+    await env.boot();
+    assert.equal(env.box(), null);
+  });
+
+  it("登録欄の添字なら描画する", async () => {
+    const env = await createRendered([guideEntry(1)]);
+    assert.deepEqual(env.keys(), [uc(1)]);
+  });
 });
 
 const shelf = (...ids) => ({ itemSectionRenderer: { contents: [{ shelfRenderer: { content: { expandedShelfContentsRenderer: {
@@ -390,44 +837,57 @@ const data = ({ tabEndpoint, browseId } = {}, ...shelves) => ({
 const channelsTab = { browseEndpoint: { browseId: "FEchannels" } };
 const script = (json) => ({ textContent: `var ytInitialData = ${JSON.stringify(json)};` });
 
-test("/feed/channels の ytInitialData: 棚順と channelId を取り込み、前ページの ytInitialData は使わない", async () => {
-  const ok = createEnv({ pathname: "/feed/channels" });
-  ok.scripts.push(script(data({ tabEndpoint: channelsTab }, shelf(11), shelf(12, 13))));
-  await ok.boot();
-  await ok.respond([guideEntry(1)]);
-  assert.deepEqual(ok.keys(), [uc(1), uc(12), uc(13), uc(11)], "最後の棚の追加分が先");
-  assert.equal(ok.fetchCalls, 0);
-  assert.ok(ok.store.get(CACHE_KEY).includes("CHANNEL_ACTIVITY"), "sort を保存");
+describe("/feed/channels の ytInitialData", () => {
+  const boot = async (json) => {
+    const env = createEnv({ pathname: "/feed/channels" });
+    env.scripts.push(script(json));
+    await env.boot();
+    await env.respond([guideEntry(1)]);
+    return env;
+  };
 
-  const viaContext = createEnv({ pathname: "/feed/channels" });
-  viaContext.scripts.push(script(data({ browseId: "FEchannels" }, shelf(11))));
-  await viaContext.boot();
-  await viaContext.respond([guideEntry(1)]);
-  assert.deepEqual(viaContext.keys(), [uc(1), uc(11)], "responseContext の browse_id でも確定できる");
-  assert.equal(viaContext.fetchCalls, 0);
+  it("棚順と channelId を取り込み、最後の棚の追加分を先に並べる", async () => {
+    const env = await boot(data({ tabEndpoint: channelsTab }, shelf(11), shelf(12, 13)));
+    assert.deepEqual(env.keys(), [uc(1), uc(12), uc(13), uc(11)]);
+  });
 
-  for (const unconfirmed of [data({}, shelf(11)), data({ tabEndpoint: { browseEndpoint: { browseId: "FEsearch" } }, browseId: "FEsearch" }, shelf(11))]) {
-    const stale = createEnv({ pathname: "/feed/channels" });
-    stale.scripts.push(script(unconfirmed));
-    await stale.boot();
-    await stale.respond([guideEntry(1)]);
-    assert.deepEqual(stale.keys(), [uc(1)], "FEchannels と確定できなければ使わない");
-    assert.equal(stale.fetchCalls, 1, "DOM も空なので fetch へ進む");
+  it("取り込めたときは fetch せず、sort を保存する", async () => {
+    const env = await boot(data({ tabEndpoint: channelsTab }, shelf(11)));
+    assert.equal(env.fetchCalls, 0);
+    assert.ok(env.store.get(CACHE_KEY).includes("CHANNEL_ACTIVITY"));
+  });
+
+  it("responseContext の browse_id でも FEchannels を確定できる", async () => {
+    const env = await boot(data({ browseId: "FEchannels" }, shelf(11)));
+    assert.deepEqual(env.keys(), [uc(1), uc(11)]);
+    assert.equal(env.fetchCalls, 0);
+  });
+
+  const UNCONFIRMED = {
+    "印が無い": data({}, shelf(11)),
+    "別のページ（FEsearch）": data({ tabEndpoint: { browseEndpoint: { browseId: "FEsearch" } }, browseId: "FEsearch" }, shelf(11)),
+  };
+  for (const [name, json] of Object.entries(UNCONFIRMED)) {
+    it(`${name}の ytInitialData は FEchannels と確定できないので使わず、DOM も空なので fetch へ進む`, async () => {
+      const env = await boot(json);
+      assert.deepEqual(env.keys(), [uc(1)]);
+      assert.equal(env.fetchCalls, 1);
+    });
   }
-});
 
-test("読込後に SPA 遷移があれば、document の ytInitialData（古い）は使わない", async () => {
-  const env = createEnv({ pathname: "/feed/channels" });
-  env.scripts.push(script(data({ tabEndpoint: channelsTab }, shelf(11))));
-  await env.boot();
-  env.emitDocument("yt-navigate-finish");
-  await env.flush();
-  vm.runInContext("location.pathname = '/results'", env.context);
-  env.emitDocument("yt-navigate-finish");
-  vm.runInContext("location.pathname = '/feed/channels'", env.context);
-  env.emitDocument("yt-navigate-finish");
-  await env.flush();
-  await env.respond([guideEntry(1)]);
-  assert.deepEqual(env.keys(), [uc(1)], "遷移後は読込時のデータを使わない");
-  assert.equal(env.fetchCalls, 1, "DOM が空なので fetch へ進む");
+  it("読込後に SPA 遷移があれば、document の古い ytInitialData は使わない", async () => {
+    const env = createEnv({ pathname: "/feed/channels" });
+    env.scripts.push(script(data({ tabEndpoint: channelsTab }, shelf(11))));
+    await env.boot();
+    env.emitDocument("yt-navigate-finish");
+    await env.flush();
+    vm.runInContext("location.pathname = '/results'", env.context);
+    env.emitDocument("yt-navigate-finish");
+    vm.runInContext("location.pathname = '/feed/channels'", env.context);
+    env.emitDocument("yt-navigate-finish");
+    await env.flush();
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.keys(), [uc(1)]);
+    assert.equal(env.fetchCalls, 1);
+  });
 });

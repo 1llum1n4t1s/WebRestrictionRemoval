@@ -1,7 +1,9 @@
 "use strict";
 // loupe.js が <body> を持たない文書（単体表示の SVG / XML）で、レンズ構築の例外により
 // isActive が true のまま固着しないことを検証する。body が後から得られた場合は通常どおり動く。
-const test = require("node:test");
+// 判定: 残す。body の無い文書の起動は content script を vm で動かす層でしか証明できず、
+// ライフサイクル全般は loupe.test.js が見る（body ありの通常起動もそちらと重なるが、ここでは対比として1例だけ持つ）。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,6 +11,7 @@ const vm = require("node:vm");
 const G = require("./_load-actions");
 const K = G.StorageKeys;
 
+const source = fs.readFileSync(path.join(__dirname, "../src/content/loupe.js"), "utf8");
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 
 class FakeElement {
@@ -61,7 +64,7 @@ const loadLoupe = async ({ enabled = true, body = null } = {}) => {
       },
     },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/content/loupe.js"), "utf8"), context);
+  vm.runInContext(source, context);
   await settle();
   return {
     document, messages, documentListeners,
@@ -70,27 +73,39 @@ const loadLoupe = async ({ enabled = true, body = null } = {}) => {
   };
 };
 
-test("loupe: body のない文書ではレンズを作らず、キャプチャ要求・入力購読も始めない", async () => {
-  const h = await loadLoupe();
-  assert.equal(h.document.documentElement.children.length, 0);
-  assert.equal(h.messages.length, 0);
-  assert.equal(h.documentListeners.has("mousemove"), false);
-  assert.equal(h.documentListeners.has("click"), false);
+describe("loupe on a document without a body", () => {
+  it("builds no lens, sends no capture request and subscribes to no input", async () => {
+    const h = await loadLoupe();
+    assert.deepStrictEqual(
+      {
+        lensChildren: h.document.documentElement.children.length,
+        messages: h.messages.length,
+        mousemove: h.documentListeners.has("mousemove"),
+        click: h.documentListeners.has("click"),
+      },
+      { lensChildren: 0, messages: 0, mousemove: false, click: false },
+    );
+  });
+
+  it("starts on the notification that arrives once a body exists", async () => {
+    const h = await loadLoupe();
+    h.document.body = new FakeElement();
+    await h.notifyEnabled();
+    assert.deepStrictEqual(
+      {
+        lensIds: h.document.body.children.map((child) => child.id),
+        messages: h.messages.length,
+        mousemove: h.documentListeners.has("mousemove"),
+      },
+      { lensIds: [G.Loupe.LENS_ID], messages: 1, mousemove: true },
+    );
+  });
 });
 
-test("loupe: body のない文書で ON を受けても activate が固着せず、body 取得後の通知で起動する", async () => {
-  const h = await loadLoupe();
-  h.document.body = new FakeElement();
-  await h.notifyEnabled();
-  assert.equal(h.document.body.children.length, 1);
-  assert.equal(h.document.body.children[0].id, G.Loupe.LENS_ID);
-  assert.equal(h.messages.length, 1);
-  assert.equal(h.documentListeners.has("mousemove"), true);
-});
-
-test("loupe: body がある通常の文書は従来どおり起動する", async () => {
-  const body = new FakeElement();
-  const h = await loadLoupe({ body });
-  assert.equal(body.children.length, 1);
-  assert.equal(h.messages.length, 1);
+describe("loupe on a document with a body", () => {
+  it("starts as usual", async () => {
+    const body = new FakeElement();
+    const h = await loadLoupe({ body });
+    assert.deepStrictEqual({ lenses: body.children.length, messages: h.messages.length }, { lenses: 1, messages: 1 });
+  });
 });

@@ -1,478 +1,727 @@
 "use strict";
 
-const test = require("node:test");
+// image-downloader.js の装飾・走査・状態管理（decorateImage / scanAllImages / applyState /
+// checkContextInvalidated / storage 同期 / 起動）。DOM は偽物で、セレクタ解釈・矩形・computed style は
+// テストが指定する。実ブラウザでの見た目（ボタンの重なり・hover）は未検証。
+// hostの選定・画像判定は image-downloader-host.test.js、取得とダウンロードは image-downloader-download.test.js。
+
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+const { createEnv, ID } = require("./_image-downloader-env.js");
 
-const sourcePath = path.join(__dirname, "..", "src", "content", "image-downloader.js");
-const source = fs.readFileSync(sourcePath, "utf8").replace(/\r\n/g, "\n");
-const exposeMarker = "  /**\n   * img → host 要素の cache 付き解決。";
-const runtimeExposeMarker = "  // === 初期化 + storage / message 同期 ===";
-assert.ok(source.includes(exposeMarker), "findHostEl の直後にテスト用 seam を挿入できること");
-assert.ok(source.includes(runtimeExposeMarker), "初期化直前にテスト用 seam を挿入できること");
+const KEY = ID.SCANNED_SRC_DATASET_KEY;
+const FIRST = "https://p16-sign.tiktokcdn.com/first.jpg";
+const SECOND = "https://p16-sign.tiktokcdn.com/second.jpg";
+const buttonsIn = (host) => host.children.filter((el) => el.classList.contains(ID.BUTTON_CLASS));
 
-const instrumentedSource = source
-  .replace(exposeMarker, "  globalThis.__testFindImageDownloadHost = findHostEl;\n\n" + exposeMarker)
-  .replace(
-    runtimeExposeMarker,
-    "  globalThis.__testImageDownloader = { " +
-      "decorateImage, detachOverlayForImage, scanAllImages, removeAllOverlays, applyState, " +
-      "tiktokIsContentImage: adapters.tiktok.isContentImage };\n\n" +
-      runtimeExposeMarker
-  );
-
-const createFindHostEl = () => {
-  const window = {
-    addEventListener() {},
-  };
-  window.top = window;
-
-  const context = {
-    window,
-    location: { hostname: "www.tiktok.com" },
-    ImageDownloader: {
-      HOSTS: { TIKTOK: "tiktok", INSTAGRAM: "instagram" },
-      detectHost: () => "tiktok",
-    },
-    StorageKeys: {
-      INSTAGRAM_CLEANER_ENABLED: "instagramCleanerEnabled",
-      INSTAGRAM_CLEANER_FEATURES: "instagramCleanerFeatures",
-      TIKTOK_CLEANER_ENABLED: "tiktokCleanerEnabled",
-      TIKTOK_CLEANER_FEATURES: "tiktokCleanerFeatures",
-    },
-    Actions: {
-      APPLY_INSTAGRAM_CLEANER_CS: "APPLY_INSTAGRAM_CLEANER_CS",
-      APPLY_TIKTOK_CLEANER_CS: "APPLY_TIKTOK_CLEANER_CS",
-    },
-    chrome: {
-      storage: {
-        local: { get() {} },
-        onChanged: { addListener() {} },
-      },
-      runtime: { onMessage: { addListener() {} } },
-    },
-    SenderCheck: { isFromBackground: () => false },
-    console,
-    setTimeout,
-    clearTimeout,
-    AbortController,
-    AbortSignal,
-    URL,
-    WeakMap,
-    WeakSet,
-  };
-  vm.createContext(context);
-  vm.runInContext(instrumentedSource, context, { filename: sourcePath });
-  return context.__testFindImageDownloadHost;
+/** TikTok の投稿カード（コンテンツ画像として通り、host になる）。 */
+const postCard = (env, rect = { left: 0, top: 0, width: 500, height: 300 }) => {
+  const card = env.element("div", { attrs: { "data-e2e": "feed-item" } });
+  card.rect = rect;
+  return card;
 };
+const photoIn = (env, card, src = FIRST, rect = { left: 10, top: 20, width: 200, height: 240 }) =>
+  env.image({ src, parent: card, width: rect.width, height: rect.height, rect });
 
-const element = (tagName, parentElement = null) => {
-  return { tagName, parentElement };
-};
+describe("image-downloader.js", () => {
+  describe("decorateImage", () => {
+    it("a content image gets one button in its host and a scanned mark", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      assert.deepStrictEqual(
+        { buttons: buttonsIn(card).length, hostClass: card.className, mark: img.dataset[KEY] },
+        { buttons: 1, hostClass: ID.HOST_CLASS, mark: FIRST }
+      );
+    });
 
-test("TikTok host: a > picture > img は a を避けて外側の安全な要素を使う", () => {
-  const findHostEl = createFindHostEl();
-  const card = element("DIV");
-  const link = element("A", card);
-  const picture = element("PICTURE", link);
-  const img = element("IMG", picture);
+    it("a host that is already positioned gets the positioned class instead", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      card.computed.position = "absolute";
+      env.api.decorateImage(photoIn(env, card));
+      assert.equal(card.className.includes(ID.HOST_POSITIONED_CLASS) && !card.classList.contains(ID.HOST_CLASS), true);
+    });
 
-  assert.equal(findHostEl(img), card);
-});
+    it("the button is offset from the host corner by the image position plus 24px on TikTok", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      env.api.decorateImage(photoIn(env, card));
+      assert.deepStrictEqual(
+        { top: buttonsIn(card)[0].style.top, left: buttonsIn(card)[0].style.left, right: buttonsIn(card)[0].style.right },
+        { top: "44px", left: "34px", right: "auto" }
+      );
+    });
 
-test("TikTok host: a > span > picture > img は wrapper を連続して避ける", () => {
-  const findHostEl = createFindHostEl();
-  const card = element("SECTION");
-  const link = element("A", card);
-  const span = element("SPAN", link);
-  const picture = element("PICTURE", span);
-  const img = element("IMG", picture);
+    it("two images on one host get separate buttons at their own offsets", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      env.api.decorateImage(photoIn(env, card, FIRST, { left: 10, top: 20, width: 200, height: 240 }));
+      env.api.decorateImage(photoIn(env, card, SECOND, { left: 260, top: 20, width: 200, height: 240 }));
+      assert.deepStrictEqual(buttonsIn(card).map((b) => b.style.left), ["34px", "284px"]);
+    });
 
-  assert.equal(findHostEl(img), card);
-});
+    it("decorating the same image again keeps a single button", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      env.api.decorateImage(img);
+      assert.equal(buttonsIn(card).length, 1);
+    });
 
-test("TikTok host: wrapper の外側が body/html だけなら広域 host を作らない", () => {
-  const findHostEl = createFindHostEl();
-  const html = element("HTML");
-  const body = element("BODY", html);
-  const link = element("A", body);
-  const picture = element("PICTURE", link);
-  const img = element("IMG", picture);
+    it("decorating again follows an image that moved", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      img.rect = { left: 60, top: 20, width: 200, height: 240 };
+      env.api.decorateImage(img);
+      assert.equal(buttonsIn(card)[0].style.left, "84px");
+    });
 
-  assert.equal(findHostEl(img), null);
-});
+    it("a button removed by the site is rebuilt", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      const removed = buttonsIn(card)[0];
+      removed.remove();
+      env.api.decorateImage(img);
+      assert.deepStrictEqual(
+        { count: buttonsIn(card).length, sameButton: buttonsIn(card)[0] === removed },
+        { count: 1, sameButton: false }
+      );
+    });
 
-test("TikTok host: 直接の安全なコンテナは維持する", () => {
-  const findHostEl = createFindHostEl();
-  const container = element("DIV");
-  const img = element("IMG", container);
+    it("an image moved to another host takes its button and class along", () => {
+      const env = createEnv();
+      const oldCard = postCard(env);
+      const newCard = postCard(env);
+      const img = photoIn(env, oldCard);
+      env.api.decorateImage(img);
+      newCard.appendChild(img);
+      env.api.decorateImage(img);
+      assert.deepStrictEqual(
+        { oldButtons: buttonsIn(oldCard).length, oldClass: oldCard.className, newButtons: buttonsIn(newCard).length },
+        { oldButtons: 0, oldClass: "", newButtons: 1 }
+      );
+    });
 
-  assert.equal(findHostEl(img), container);
-});
+    it("a changed src replaces the button and updates the mark", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      const before = buttonsIn(card)[0];
+      img.currentSrc = SECOND;
+      env.api.decorateImage(img);
+      assert.deepStrictEqual(
+        { count: buttonsIn(card).length, replaced: buttonsIn(card)[0] !== before, mark: img.dataset[KEY] },
+        { count: 1, replaced: true, mark: SECOND }
+      );
+    });
 
-const FakeClassList = class {
-  constructor() {
-    this.values = new Set();
-  }
+    it("a mark wiped by the site keeps the same button instead of adding another", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      const before = buttonsIn(card)[0];
+      delete img.dataset[KEY];
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ count: buttonsIn(card).length, same: buttonsIn(card)[0] === before }, { count: 1, same: true });
+    });
 
-  add(...names) {
-    names.forEach((name) => this.values.add(name));
-  }
+    it("a leftover mark without an owned button is cleared and the button is built", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      img.dataset[KEY] = FIRST;
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ count: buttonsIn(card).length, mark: img.dataset[KEY] }, { count: 1, mark: FIRST });
+    });
 
-  remove(...names) {
-    names.forEach((name) => this.values.delete(name));
-  }
+    it("an image that shrinks below the threshold loses its button and mark", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      Object.assign(img, { naturalWidth: 100, naturalHeight: 100, width: 100, height: 100, clientWidth: 100, clientHeight: 100 });
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ count: buttonsIn(card).length, mark: img.dataset[KEY], hostClass: card.className }, { count: 0, mark: undefined, hostClass: "" });
+    });
 
-  contains(name) {
-    return this.values.has(name);
-  }
-};
+    it("a hidden slide loses only its own button", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const first = photoIn(env, card, FIRST, { left: 10, top: 20, width: 200, height: 240 });
+      const second = photoIn(env, card, SECOND, { left: 260, top: 20, width: 200, height: 240 });
+      env.api.decorateImage(first);
+      env.api.decorateImage(second);
+      second.computed.display = "none";
+      env.api.decorateImage(second);
+      assert.deepStrictEqual({ left: buttonsIn(card).map((b) => b.style.left), hostClass: card.className }, { left: ["34px"], hostClass: ID.HOST_CLASS });
+    });
 
-const FakeElement = class {
-  constructor(tagName, document, rect = { left: 0, top: 0, width: 300, height: 300 }) {
-    this.tagName = tagName.toUpperCase();
-    this.ownerDocument = document;
-    this.parentElement = null;
-    this.children = [];
-    this.classList = new FakeClassList();
-    this.dataset = {};
-    this.style = {};
-    this.listeners = new Map();
-    this.attributes = new Map();
-    this.isConnected = true;
-    this.offsetParent = null;
-    this.complete = true;
-    this._rect = rect;
-    document.elements.push(this);
-  }
+    it("a slide shown again gets its button back", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      img.computed.display = "none";
+      env.api.decorateImage(img);
+      img.computed.display = "block";
+      env.api.decorateImage(img);
+      assert.equal(buttonsIn(card).length, 1);
+    });
 
-  set className(value) {
-    this.classList = new FakeClassList();
-    String(value).split(/\s+/).filter(Boolean).forEach((name) => this.classList.add(name));
-  }
+    it("an image outside any post leaves no button and no mark", () => {
+      const env = createEnv();
+      const img = env.image({ src: FIRST, parent: env.element("div") });
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ buttons: env.document.querySelectorAll(`.${ID.BUTTON_CLASS}`).length, mark: img.dataset[KEY] }, { buttons: 0, mark: undefined });
+    });
 
-  get className() {
-    return [...this.classList.values].join(" ");
-  }
+    it("an image reused as an avatar under the same host loses its button", () => {
+      const env = createEnv();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      card.classList.add("DivAvatar");
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ buttons: buttonsIn(card).length, mark: img.dataset[KEY], hostClass: card.className }, { buttons: 0, mark: undefined, hostClass: "DivAvatar" });
+    });
 
-  appendChild(child) {
-    if (child.parentElement) {
-      child.parentElement.children = child.parentElement.children.filter((item) => item !== child);
-    }
-    child.parentElement = this;
-    child.offsetParent = this;
-    child.isConnected = true;
-    this.children.push(child);
-    return child;
-  }
+    it("an image whose only safe ancestor is body gets no button", () => {
+      const env = createEnv();
+      const link = env.element("a", { attrs: { href: "/photo/1" } });
+      const img = env.image({ src: FIRST, parent: link });
+      env.api.decorateImage(img);
+      assert.deepStrictEqual({ buttons: env.document.querySelectorAll(`.${ID.BUTTON_CLASS}`).length, mark: img.dataset[KEY] }, { buttons: 0, mark: undefined });
+    });
 
-  remove() {
-    if (this.parentElement) {
-      this.parentElement.children = this.parentElement.children.filter((item) => item !== this);
-    }
-    this.parentElement = null;
-    this.offsetParent = null;
-    this.isConnected = false;
-  }
+    it("the Instagram button is offset by 16px", () => {
+      const env = createEnv({ site: "instagram" });
+      const article = env.element("article");
+      const wrap = env.element("div", { parent: article });
+      wrap.rect = { left: 0, top: 0, width: 500, height: 300 };
+      env.api.decorateImage(env.image({ src: "https://scontent-nrt1-1.cdninstagram.com/a.jpg", parent: wrap, rect: { left: 10, top: 20, width: 300, height: 300 } }));
+      assert.deepStrictEqual({ top: buttonsIn(wrap)[0].style.top, left: buttonsIn(wrap)[0].style.left }, { top: "36px", left: "26px" });
+    });
 
-  contains(node) {
-    for (let current = node; current; current = current.parentElement) {
-      if (current === this) return true;
-    }
-    return false;
-  }
-
-  querySelector(selector) {
-    if (selector.includes(".__cpa-img-dl-button")) {
-      return this.children.find((child) => child.classList.contains("__cpa-img-dl-button")) || null;
-    }
-    if (selector === "img[data-cpa-img-dl-src]") {
-      return this.ownerDocument.elements.find(
-        (item) => this.contains(item) && item.dataset.cpaImgDlSrc !== undefined
-      ) || null;
-    }
-    return null;
-  }
-
-  closest(selector) {
-    for (let element = this; element; element = element.parentElement) {
-      if (selector.includes("DivAvatar") && element.className.includes("DivAvatar")) return element;
-      if (selector.includes("feed-item") && (element.attributes.get("data-e2e") || "").includes("feed-item")) return element;
-    }
-    if (selector.includes("feed-item") || selector.includes("user-post-item")) {
-      return this._isContentImage ? this : null;
-    }
-    return null;
-  }
-
-  addEventListener(type, listener) {
-    const listeners = this.listeners.get(type) || [];
-    listeners.push(listener);
-    this.listeners.set(type, listeners);
-  }
-
-  emit(type) {
-    const event = {
-      preventDefault() {},
-      stopPropagation() {},
-    };
-    for (const listener of this.listeners.get(type) || []) listener(event);
-  }
-
-  setAttribute(name, value) {
-    this.attributes.set(name, String(value));
-  }
-
-  getBoundingClientRect() {
-    const { left, top, width, height } = this._rect;
-    return { left, top, width, height, right: left + width, bottom: top + height };
-  }
-
-  click() {
-    this.emit("click");
-  }
-};
-
-const createBehaviorHarness = () => {
-  const documentEvents = new EventTarget();
-  const document = {
-    elements: [],
-    addEventListener: documentEvents.addEventListener.bind(documentEvents),
-    createElement(tagName) {
-      return new FakeElement(tagName, document);
-    },
-    createElementNS(_namespace, tagName) {
-      return new FakeElement(tagName, document);
-    },
-    querySelectorAll(selector) {
-      if (selector === "img") {
-        return document.elements.filter((el) => el.isConnected && el.tagName === "IMG");
-      }
-      if (selector.startsWith(":is(")) {
-        return document.elements.filter(
-          (el) =>
-            el.isConnected &&
-            (el.classList.contains("__cpa-img-dl-button") ||
-              el.classList.contains("__cpa-img-dl-host") ||
-              el.classList.contains("__cpa-img-dl-host-positioned") ||
-              el.dataset.cpaImgDlSrc !== undefined)
-        );
-      }
-      return [];
-    },
-  };
-  document.documentElement = new FakeElement("html", document);
-  document.body = new FakeElement("body", document);
-  document.documentElement.appendChild(document.body);
-
-  const window = { addEventListener() {} };
-  window.top = window;
-  const fetchCalls = [];
-  const FakeMutationObserver = class {
-    observe() {}
-    disconnect() {}
-  };
-  const ImageDownloader = {
-    HOSTS: { TIKTOK: "tiktok", INSTAGRAM: "instagram" },
-    MIN_SIZE_PX: 200,
-    BUTTON_CLASS: "__cpa-img-dl-button",
-    HOST_CLASS: "__cpa-img-dl-host",
-    BUSY_CLASS: "__cpa-img-dl-busy",
-    HOST_POSITIONED_CLASS: "__cpa-img-dl-host-positioned",
-    SCANNED_SRC_DATASET_KEY: "cpaImgDlSrc",
-    SCANNED_SRC_ATTR_SELECTOR: "img[data-cpa-img-dl-src]",
-    detectHost: () => "tiktok",
-    isAllowedFetchUrl: () => true,
-    buildFilename: () => "tiktok.jpg",
-  };
-  const context = {
-    window,
-    document,
-    location: { hostname: "www.tiktok.com" },
-    ImageDownloader,
-    StorageKeys: {
-      INSTAGRAM_CLEANER_ENABLED: "instagramCleanerEnabled",
-      INSTAGRAM_CLEANER_FEATURES: "instagramCleanerFeatures",
-      TIKTOK_CLEANER_ENABLED: "tiktokCleanerEnabled",
-      TIKTOK_CLEANER_FEATURES: "tiktokCleanerFeatures",
-    },
-    Actions: {
-      APPLY_INSTAGRAM_CLEANER_CS: "APPLY_INSTAGRAM_CLEANER_CS",
-      APPLY_TIKTOK_CLEANER_CS: "APPLY_TIKTOK_CLEANER_CS",
-    },
-    chrome: {
-      i18n: { getMessage: () => "画像をダウンロード" },
-      storage: {
-        local: { get() {} },
-        onChanged: { addListener() {} },
-      },
-      runtime: { id: "test-extension", onMessage: { addListener() {} } },
-    },
-    SenderCheck: { isFromBackground: () => false },
-    MutationObserver: FakeMutationObserver,
-    getComputedStyle: (el) => ({
-      position: el._position || "static",
-      display: el._display || "block",
-      visibility: "visible",
-      opacity: "1",
-    }),
-    fetch: async (url) => {
-      fetchCalls.push(url);
-      return {
-        type: "basic",
-        ok: true,
-        status: 200,
-        blob: async () => new Blob([url], { type: "image/jpeg" }),
+    describe("an image that has not finished loading", () => {
+      const pending = () => {
+        const env = createEnv();
+        const card = postCard(env);
+        const img = photoIn(env, card);
+        img.complete = false;
+        env.enable();
+        env.api.decorateImage(img);
+        return { env, card, img };
       };
-    },
-    URL: {
-      createObjectURL: () => "blob:test",
-      revokeObjectURL() {},
-    },
-    console,
-    setTimeout: () => 1,
-    clearTimeout() {},
-    AbortController,
-    AbortSignal,
-    Blob,
-    WeakMap,
-    WeakSet,
-  };
-  vm.createContext(context);
-  vm.runInContext(instrumentedSource, context, { filename: sourcePath });
-  context.__testImageDownloader.applyState({
-    tiktokCleanerEnabled: true,
-    tiktokCleanerFeatures: { imageDownload: true },
+
+      it("registers one load listener", () => {
+        const { img } = pending();
+        assert.deepStrictEqual(img.listeners.map((l) => l.type), ["load"]);
+      });
+
+      it("syncs the button position once it loads and drops the listener", () => {
+        const { card, img } = pending();
+        img.rect = { left: 60, top: 20, width: 200, height: 240 };
+        img.emit("load");
+        assert.deepStrictEqual({ left: buttonsIn(card)[0].style.left, listeners: img.listeners.length }, { left: "84px", listeners: 0 });
+      });
+
+      it("drops the pending listener when the image is detached", () => {
+        const { env, img } = pending();
+        img.computed.display = "none";
+        env.api.decorateImage(img);
+        assert.equal(img.listeners.length, 0);
+      });
+
+      it("drops the pending listener when the feature is turned off", () => {
+        const { env, img } = pending();
+        env.disable();
+        assert.equal(img.listeners.length, 0);
+      });
+
+      it("skips the sync after the extension context is invalidated", () => {
+        const { env, card, img } = pending();
+        const button = buttonsIn(card)[0];
+        const handler = img.listeners[0].fn;
+        img.rect = { left: 60, top: 20, width: 200, height: 240 };
+        env.invalidateContext();
+        handler();
+        assert.equal(button.style.left, "34px");
+      });
+    });
   });
-  return { context, document, fetchCalls, ImageDownloader };
-};
 
-test("TikTok content判定: 現行photo modalを通し、avatar/buttonは除外する", () => {
-  const { context } = createBehaviorHarness();
-  const classify = context.__testImageDownloader.tiktokIsContentImage;
-  const image = (flags = {}) => ({
-    closest(selector) {
-      if (selector.includes("avatar") || selector.includes("Avatar")) return flags.avatar ? {} : null;
-      if (selector.includes("button")) return flags.button ? {} : null;
-      if (selector.includes("DivPhotoVideoContainer")) return flags.photoModal ? {} : null;
-      return null;
-    },
+  describe("scanAllImages", () => {
+    it("does nothing while the feature is off", () => {
+      const env = createEnv();
+      photoIn(env, postCard(env));
+      env.api.scanAllImages();
+      assert.equal(env.document.querySelectorAll(`.${ID.BUTTON_CLASS}`).length, 0);
+    });
+
+    it("does nothing after the extension context is invalidated", () => {
+      const env = createEnv();
+      env.enable();
+      photoIn(env, postCard(env));
+      env.invalidateContext();
+      env.api.scanAllImages();
+      assert.deepStrictEqual(
+        { buttons: env.document.querySelectorAll(`.${ID.BUTTON_CLASS}`).length, styleReads: env.styleReads.length },
+        { buttons: 0, styleReads: 0 }
+      );
+    });
+
+    it("decorates every content image on the page", () => {
+      const env = createEnv();
+      env.enable();
+      photoIn(env, postCard(env), FIRST);
+      photoIn(env, postCard(env), SECOND);
+      env.api.scanAllImages();
+      assert.equal(env.document.querySelectorAll(`.${ID.BUTTON_CLASS}`).length, 2);
+    });
+
+    it("pauses the observer during the scan and observes the document again afterwards", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      const observer = env.observers[0];
+      const seen = [];
+      Object.defineProperty(img, "computed", { get() { seen.push(observer.connected); return {}; } });
+      env.api.scanAllImages();
+      assert.deepStrictEqual(
+        { duringScan: [...new Set(seen)], connected: observer.connected, observeCalls: observer.targets.length },
+        { duringScan: [false], connected: true, observeCalls: 2 }
+      );
+    });
+
+    it("removes the button of an image that left the DOM and keeps the others", () => {
+      const env = createEnv();
+      env.enable();
+      const card = postCard(env);
+      const first = photoIn(env, card, FIRST, { left: 10, top: 20, width: 200, height: 240 });
+      photoIn(env, card, SECOND, { left: 260, top: 20, width: 200, height: 240 });
+      env.api.scanAllImages();
+      first.remove();
+      env.api.scanAllImages();
+      assert.deepStrictEqual({ left: buttonsIn(card).map((b) => b.style.left), hostClass: card.className }, { left: ["284px"], hostClass: ID.HOST_CLASS });
+    });
+
+    it("removes the host class when the last image left the DOM", () => {
+      const env = createEnv();
+      env.enable();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.scanAllImages();
+      img.remove();
+      env.api.scanAllImages();
+      assert.deepStrictEqual({ buttons: buttonsIn(card).length, hostClass: card.className }, { buttons: 0, hostClass: "" });
+    });
+
+    it("rethrows a failure in one image but still observes the document again", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      Object.defineProperty(img, "computed", { get() { throw new Error("style failure"); } });
+      assert.throws(() => env.api.scanAllImages(), /style failure/);
+      assert.equal(env.observers[0].connected, true);
+    });
+
+    it("does not observe again when the context was invalidated during the scan", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      Object.defineProperty(img, "computed", { get() { env.invalidateContext(); return {}; } });
+      env.api.scanAllImages();
+      assert.deepStrictEqual({ connected: env.observers[0].connected, observeCalls: env.observers[0].targets.length }, { connected: false, observeCalls: 1 });
+    });
+
+    it("does not observe again with an old observer when the feature was turned off and on during the scan", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      Object.defineProperty(img, "computed", { get() { env.disable(); env.enable(); return {}; } });
+      env.api.scanAllImages();
+      assert.deepStrictEqual(env.observers.map((o) => o.targets.length), [1, 1]);
+    });
+
+    it("does not observe again when the feature was turned off during the scan", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      Object.defineProperty(img, "computed", { get() { env.disable(); return {}; } });
+      env.api.scanAllImages();
+      assert.deepStrictEqual({ connected: env.observers[0].connected, observeCalls: env.observers[0].targets.length }, { connected: false, observeCalls: 1 });
+    });
   });
 
-  assert.equal(classify(image({ photoModal: true })), true);
-  assert.equal(classify(image({ photoModal: true, avatar: true })), false);
-  assert.equal(classify(image({ photoModal: true, button: true })), false);
-});
+  describe("applyState", () => {
+    it("turning on starts an observer on the document with the TikTok attribute filter", () => {
+      const env = createEnv();
+      env.enable();
+      assert.deepStrictEqual(
+        env.observers.map((o) => ({ connected: o.connected, target: o.targets[0].target === env.document.documentElement, options: o.targets[0].options })),
+        [{ connected: true, target: true, options: { childList: true, subtree: true, attributes: true, attributeFilter: ["src", "srcset"] } }]
+      );
+    });
 
-test("共有hostの各画像が固有button・URL・位置を保持し、detach/OFFも所有単位で掃除する", async () => {
-  const { context, document, fetchCalls, ImageDownloader } = createBehaviorHarness();
-  const host = new FakeElement("div", document, { left: 0, top: 0, width: 500, height: 300 });
-  const first = new FakeElement("img", document, { left: 10, top: 20, width: 200, height: 240 });
-  const second = new FakeElement("img", document, { left: 260, top: 20, width: 200, height: 240 });
-  first._isContentImage = false;
-  second._isContentImage = true;
-  first.currentSrc = "https://p16-sign.tiktokcdn.com/first.jpg";
-  second.currentSrc = "https://p16-sign.tiktokcdn.com/second.jpg";
-  first.naturalWidth = second.naturalWidth = 400;
-  first.naturalHeight = second.naturalHeight = 480;
-  first.width = second.width = 200;
-  first.height = second.height = 240;
-  first.clientWidth = second.clientWidth = 200;
-  first.clientHeight = second.clientHeight = 240;
-  host.appendChild(first);
-  host.appendChild(second);
+    it("turning on for X also watches the attributes X rewrites", () => {
+      const env = createEnv({ site: "x" });
+      env.enable();
+      assert.deepStrictEqual(
+        env.observers[0].targets[0].options.attributeFilter,
+        ["src", "srcset", "href", "inert", "data-testid", "role", "style", "class"]
+      );
+    });
 
-  const api = context.__testImageDownloader;
-  api.decorateImage(first);
-  api.decorateImage(first);
-  assert.equal(first.dataset.cpaImgDlSrc, undefined, "非対象画像には走査印を残さない");
-  assert.equal(host.children.some((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS)), false);
-  first._isContentImage = true;
-  api.decorateImage(first);
-  api.decorateImage(second);
-  api.decorateImage(first);
-  api.decorateImage(second);
+    it("turning on schedules the first scan after 200 ms", () => {
+      const env = createEnv();
+      env.enable();
+      assert.deepStrictEqual(env.timers.map((t) => t.ms), [200]);
+    });
 
-  const buttons = host.children.filter((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS));
-  assert.equal(buttons.length, 2, "再走査しても画像ごとにbuttonが1つずつ存在する");
-  assert.equal(buttons[0].style.left, "34px");
-  assert.equal(buttons[1].style.left, "284px");
-  assert.equal(host.classList.contains(ImageDownloader.HOST_CLASS), true);
+    it("turning on listens for image loads until the feature is turned off", () => {
+      const env = createEnv();
+      env.enable();
+      env.runTimers();
+      const img = photoIn(env, postCard(env));
+      env.document.dispatch("load", { target: img });
+      const afterOn = env.timers.length;
+      env.disable();
+      env.runTimers();
+      env.document.dispatch("load", { target: img });
+      assert.deepStrictEqual({ afterOn, afterOff: env.timers.length }, { afterOn: 1, afterOff: 0 });
+    });
 
-  buttons[0].emit("click");
-  await new Promise((resolve) => setImmediate(resolve));
-  buttons[1].emit("click");
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(fetchCalls, [first.currentSrc, second.currentSrc]);
+    it("an image load without a button schedules a scan only once while one is pending", () => {
+      const env = createEnv();
+      env.enable();
+      env.runTimers();
+      const img = env.image({ src: FIRST, parent: postCard(env) });
+      env.document.dispatch("load", { target: img });
+      env.document.dispatch("load", { target: img });
+      assert.equal(env.timers.length, 1);
+    });
 
-  second._isContentImage = false;
-  second.currentSrc = "https://p16-sign.tiktokcdn.com/non-content.jpg";
-  api.decorateImage(second);
-  assert.equal(second.dataset.cpaImgDlSrc, undefined, "URL変更後の非対象画像には走査印を残さない");
-  assert.equal(buttons[1].isConnected, false);
-  assert.equal(buttons[0].parentElement, host);
-  second._isContentImage = true;
-  second.currentSrc = "https://p16-sign.tiktokcdn.com/second.jpg";
-  api.decorateImage(second);
-  const restoredButton = host.children.find((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS) && el !== buttons[0]);
+    it("an image load that already has a button does not schedule a scan", () => {
+      const env = createEnv();
+      env.enable();
+      const img = photoIn(env, postCard(env));
+      env.api.decorateImage(img);
+      env.runTimers();
+      env.document.dispatch("load", { target: img });
+      assert.equal(env.timers.length, 0);
+    });
 
-  second._display = "none";
-  api.decorateImage(second);
-  assert.equal(restoredButton.isConnected, false, "非表示slideの古いbuttonを撤去する");
-  assert.equal(buttons[0].parentElement, host, "片方の非表示化で別画像のbuttonを消さない");
-  assert.equal(host.classList.contains(ImageDownloader.HOST_CLASS), true);
+    it("turning on again keeps one observer and schedules another scan", () => {
+      const env = createEnv();
+      env.enable();
+      env.runTimers();
+      env.enable();
+      assert.deepStrictEqual({ observers: env.observers.length, timers: env.timers.map((t) => t.ms) }, { observers: 1, timers: [200] });
+    });
 
-  second._display = "block";
-  api.decorateImage(second);
-  let currentButtons = host.children.filter((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS));
-  assert.equal(currentButtons.length, 2, "同じsrcのslideが再表示されたらbuttonを再構築する");
+    it("turning off disconnects the observer, aborts listeners and removes every button, class and mark", () => {
+      const env = createEnv();
+      env.enable();
+      const card = postCard(env);
+      const first = photoIn(env, card, FIRST, { left: 10, top: 20, width: 200, height: 240 });
+      const second = photoIn(env, card, SECOND, { left: 260, top: 20, width: 200, height: 240 });
+      env.api.scanAllImages();
+      const signal = env.api.abortController.signal;
+      env.disable();
+      assert.deepStrictEqual(
+        {
+          connected: env.observers[0].connected, aborted: signal.aborted, observer: env.api.mutationObserver,
+          buttons: buttonsIn(card).length, hostClass: card.className, marks: [first.dataset[KEY], second.dataset[KEY]],
+        },
+        { connected: false, aborted: true, observer: null, buttons: 0, hostClass: "", marks: [undefined, undefined] }
+      );
+    });
 
-  first.remove();
-  api.scanAllImages();
-  assert.equal(buttons[0].isConnected, false, "DOMから消えた画像のbuttonを次回scanで撤去する");
-  currentButtons = host.children.filter((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS));
-  assert.equal(currentButtons.length, 1);
-  assert.equal(host.classList.contains(ImageDownloader.HOST_CLASS), true);
+    it("turning off while already off does nothing", () => {
+      const env = createEnv();
+      env.disable();
+      assert.deepStrictEqual({ observers: env.observers.length, timers: env.timers.length }, { observers: 0, timers: 0 });
+    });
 
-  api.applyState({
-    tiktokCleanerEnabled: false,
-    tiktokCleanerFeatures: { imageDownload: true },
+    for (const [name, patch] of [
+      ["the master switch is false", (s, env) => ({ ...s, [env.master]: false })],
+      ["the master switch is not exactly true", (s, env) => ({ ...s, [env.master]: 1 })],
+      ["the features are missing", (s, env) => ({ [env.master]: true })],
+      ["the features are null", (s, env) => ({ ...s, [env.features]: null })],
+      ["the features are not an object", (s, env) => ({ ...s, [env.features]: "imageDownload" })],
+      ["imageDownload is false", (s, env) => ({ ...s, [env.features]: { imageDownload: false } })],
+      ["imageDownload is not exactly true", (s, env) => ({ ...s, [env.features]: { imageDownload: "true" } })],
+    ]) {
+      it(`stays off when ${name}`, () => {
+        const env = createEnv();
+        env.api.applyState(patch(env.settings(true), env));
+        assert.equal(env.observers.length, 0);
+      });
+    }
+
+    for (const site of ["instagram", "x"]) {
+      it(`reads the ${site} master and feature keys`, () => {
+        const env = createEnv({ site });
+        env.enable();
+        assert.equal(env.api.active, true);
+      });
+    }
+
+    it("ignores the state after the extension context is invalidated", () => {
+      const env = createEnv();
+      env.invalidateContext();
+      env.enable();
+      assert.deepStrictEqual({ active: env.api.active, observers: env.observers.length }, { active: false, observers: 0 });
+    });
   });
-  assert.equal(
-    host.children.some((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS)),
-    false
-  );
-  assert.equal(host.classList.contains(ImageDownloader.HOST_CLASS), false);
-  assert.equal(first.dataset.cpaImgDlSrc, undefined);
-  assert.equal(second.dataset.cpaImgDlSrc, undefined);
-});
 
-test("同じURL・hostでも投稿画像がavatar領域へ再利用されたらbuttonを撤去する", () => {
-  const { context, document, ImageDownloader } = createBehaviorHarness();
-  const host = new FakeElement("div", document);
-  host.setAttribute("data-e2e", "feed-item");
-  const image = new FakeElement("img", document);
-  image.currentSrc = "https://p16-sign.tiktokcdn.com/reused.jpg";
-  image.naturalWidth = image.naturalHeight = 400;
-  host.appendChild(image);
-  const api = context.__testImageDownloader;
-  assert.equal(api.tiktokIsContentImage(image), true);
-  api.decorateImage(image);
-  const button = host.children.find((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS));
-  assert.ok(button);
+  describe("checkContextInvalidated", () => {
+    const activeEnv = () => {
+      const env = createEnv();
+      env.enable();
+      const card = postCard(env);
+      const img = photoIn(env, card);
+      env.api.decorateImage(img);
+      return { env, card, img };
+    };
 
-  // src と挿入先を保った DOM 再利用後、childList 変更による次回走査を通す。
-  host.classList.add("DivAvatar");
-  host.appendChild(new FakeElement("span", document));
-  assert.equal(api.tiktokIsContentImage(image), false);
-  api.scanAllImages();
-  assert.equal(button.isConnected, false);
-  assert.equal(image.dataset.cpaImgDlSrc, undefined);
-  assert.equal(host.classList.contains(ImageDownloader.HOST_CLASS), false);
+    it("is false while the runtime id exists and leaves everything running", () => {
+      const { env, card } = activeEnv();
+      assert.deepStrictEqual(
+        { result: env.api.checkContextInvalidated(), active: env.api.active, connected: env.observers[0].connected, buttons: buttonsIn(card).length },
+        { result: false, active: true, connected: true, buttons: 1 }
+      );
+    });
 
-  host.classList.remove("DivAvatar");
-  api.scanAllImages();
-  assert.equal(host.children.filter((el) => el.classList.contains(ImageDownloader.BUTTON_CLASS)).length, 1);
+    it("is true when chrome.runtime is missing", () => {
+      const { env } = activeEnv();
+      env.chrome.runtime = undefined;
+      assert.equal(env.api.checkContextInvalidated(), true);
+    });
+
+    it("is true when the runtime id is gone", () => {
+      const { env } = activeEnv();
+      env.invalidateContext();
+      assert.equal(env.api.checkContextInvalidated(), true);
+    });
+
+    it("is true when reading chrome.runtime throws", () => {
+      const { env } = activeEnv();
+      Object.defineProperty(env.chrome, "runtime", { get() { throw new Error("Extension context invalidated."); } });
+      assert.equal(env.api.checkContextInvalidated(), true);
+    });
+
+    it("cleans up once: observer, abort, state and buttons", () => {
+      const { env, card } = activeEnv();
+      const signal = env.api.abortController.signal;
+      env.invalidateContext();
+      env.api.checkContextInvalidated();
+      assert.deepStrictEqual(
+        { active: env.api.active, connected: env.observers[0].connected, aborted: signal.aborted, observer: env.api.mutationObserver, controller: env.api.abortController, buttons: buttonsIn(card).length },
+        { active: false, connected: false, aborted: true, observer: null, controller: null, buttons: 0 }
+      );
+    });
+
+    it("stays true without reading chrome.runtime again", () => {
+      const { env } = activeEnv();
+      env.invalidateContext();
+      env.api.checkContextInvalidated();
+      let reads = 0;
+      Object.defineProperty(env.chrome, "runtime", { get() { reads++; return { id: "extension-id" }; } });
+      assert.deepStrictEqual({ result: env.api.checkContextInvalidated(), reads }, { result: true, reads: 0 });
+    });
+
+    it("is true without an observer or controller when it was never active", () => {
+      const env = createEnv();
+      env.invalidateContext();
+      assert.deepStrictEqual({ result: env.api.checkContextInvalidated(), active: env.api.active }, { result: true, active: false });
+    });
+
+    it("still aborts and clears state when the observer fails to disconnect", () => {
+      const { env } = activeEnv();
+      const signal = env.api.abortController.signal;
+      env.observers[0].disconnect = () => { throw new Error("disconnect failed"); };
+      env.invalidateContext();
+      env.api.checkContextInvalidated();
+      assert.deepStrictEqual({ aborted: signal.aborted, active: env.api.active, observer: env.api.mutationObserver }, { aborted: true, active: false, observer: null });
+    });
+
+    it("still removes buttons when the abort throws", () => {
+      const { env, card } = activeEnv();
+      env.api.abortController.abort = () => { throw new Error("abort failed"); };
+      env.invalidateContext();
+      env.api.checkContextInvalidated();
+      assert.deepStrictEqual({ active: env.api.active, controller: env.api.abortController, buttons: buttonsIn(card).length }, { active: false, controller: null, buttons: 0 });
+    });
+
+    it("is still true when removing the overlays throws", () => {
+      const { env } = activeEnv();
+      env.document.querySelectorAll = () => { throw new Error("query failed"); };
+      env.invalidateContext();
+      assert.deepStrictEqual({ result: env.api.checkContextInvalidated(), active: env.api.active }, { result: true, active: false });
+    });
+  });
+
+  describe("storage change handling", () => {
+    const started = async (options) => {
+      const env = createEnv(options);
+      await env.flush();
+      env.pendingGet = env.gets[0];
+      return env;
+    };
+    const change = (env, changes, area = "local") => env.changeListeners[0](changes, area);
+
+    it("ignores a change outside the local area", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true }, [env.features]: { newValue: { imageDownload: true } } }, "sync");
+      assert.equal(env.api.active, false);
+    });
+
+    it("ignores a change to unrelated keys", async () => {
+      const env = await started();
+      change(env, { somethingElse: { newValue: true } });
+      assert.deepStrictEqual({ active: env.api.active, reads: env.gets.length }, { active: false, reads: 1 });
+    });
+
+    it("applies a change of both keys at once without another storage read", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true }, [env.features]: { newValue: { imageDownload: true } } });
+      assert.deepStrictEqual({ active: env.api.active, reads: env.gets.length }, { active: true, reads: 1 });
+    });
+
+    it("discards a read that was in flight before a change of both keys", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true }, [env.features]: { newValue: { imageDownload: true } } });
+      env.pendingGet.callback({ [env.master]: false });
+      assert.equal(env.api.active, true);
+    });
+
+    it("merges the stored features into a master-only change", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true } });
+      env.gets[1].callback({ [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, true);
+    });
+
+    it("merges the stored master into a features-only change", async () => {
+      const env = await started();
+      change(env, { [env.features]: { newValue: { imageDownload: true } } });
+      env.gets[1].callback({ [env.master]: true });
+      assert.equal(env.api.active, true);
+    });
+
+    it("accumulates single-key changes so the second one applies from both", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true } });
+      change(env, { [env.features]: { newValue: { imageDownload: true } } });
+      assert.equal(env.api.active, true);
+    });
+
+    it("requests the master and feature keys on a single-key change", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true } });
+      assert.deepStrictEqual(env.gets[1].keys, [env.master, env.features]);
+    });
+
+    it("discards an older read once a single-key change issued a newer one", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true } });
+      env.pendingGet.callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, false);
+    });
+
+    it("keeps the changed value over a stale stored value", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true }, [env.features]: { newValue: { imageDownload: true } } });
+      change(env, { [env.master]: { newValue: false } });
+      env.gets[1].callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, false);
+    });
+
+    it("treats a deleted key as an explicit empty value", async () => {
+      const env = await started();
+      change(env, { [env.master]: { newValue: true }, [env.features]: { newValue: { imageDownload: true } } });
+      change(env, { [env.master]: { newValue: undefined } });
+      env.gets[1].callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, false);
+    });
+
+    it("ignores a read that reports a storage error", async () => {
+      const env = await started();
+      env.chrome.runtime.lastError = { message: "failed" };
+      env.pendingGet.callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, false);
+    });
+
+    it("ignores a read that returns after the context was invalidated", async () => {
+      const env = await started();
+      env.invalidateContext();
+      env.pendingGet.callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, false);
+    });
+  });
+
+  describe("startup", () => {
+    it("reads the master and feature keys right away without a Localizer", async () => {
+      const env = createEnv();
+      await env.flush();
+      assert.deepStrictEqual(env.gets.map((g) => g.keys), [[env.master, env.features]]);
+    });
+
+    it("applies the stored settings from the first read", async () => {
+      const env = createEnv();
+      await env.flush();
+      env.gets[0].callback({ [env.master]: true, [env.features]: { imageDownload: true } });
+      assert.equal(env.api.active, true);
+    });
+
+    it("waits for Localizer.ready before the first read", async () => {
+      let release;
+      const ready = new Promise((resolve) => { release = resolve; });
+      const env = createEnv({ localizer: { ready } });
+      await env.flush();
+      const before = env.gets.length;
+      release();
+      await env.flush();
+      assert.deepStrictEqual({ before, after: env.gets.length }, { before: 0, after: 1 });
+    });
+
+    it("still reads when Localizer.ready rejects", async () => {
+      const env = createEnv({ localizer: { ready: Promise.reject(new Error("locale failed")) } });
+      await env.flush();
+      assert.equal(env.gets.length, 1);
+    });
+
+    it("registers its listeners once in the top frame", () => {
+      const env = createEnv();
+      assert.deepStrictEqual(
+        { running: env.window.__cpaImageDownloaderRunning, changes: env.changeListeners.length, messages: env.messageListeners.length, pagehide: env.windowListeners.map((l) => l.type) },
+        { running: true, changes: 1, messages: 1, pagehide: ["pagehide"] }
+      );
+    });
+
+    it("does nothing when another instance is already running in the frame", () => {
+      const env = createEnv({ running: true });
+      assert.deepStrictEqual({ changes: env.changeListeners.length, api: Object.keys(env.api) }, { changes: 0, api: [] });
+    });
+
+    it("does nothing inside an iframe", () => {
+      const env = createEnv({ topFrame: false });
+      assert.deepStrictEqual({ changes: env.changeListeners.length, api: Object.keys(env.api) }, { changes: 0, api: [] });
+    });
+
+    it("does nothing on an unsupported site", () => {
+      const env = createEnv({ site: "unsupported" });
+      assert.deepStrictEqual({ changes: env.changeListeners.length, api: Object.keys(env.api) }, { changes: 0, api: [] });
+    });
+  });
 });

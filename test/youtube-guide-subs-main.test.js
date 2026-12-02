@@ -1,6 +1,8 @@
 "use strict";
 // 登録チャンネル一覧リーダー（MAIN world）を、guide データを模した fake の document で検証する。
-const test = require("node:test");
+// リーダーは IIFE で何も公開しないため、判断ロジック（avatarOf / toEntry / collect / read）も
+// postMessage の要求と応答を通して確かめる（公開面を広げて直接呼ばない）。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -10,6 +12,7 @@ const SOURCE = fs.readFileSync(path.join(__dirname, "../src/content/youtube-guid
 const CHANNEL = "__cpa_youtube_guide_subs_v1";
 const ORIGIN = "https://www.youtube.com";
 const ID = "123e4567-e89b-42d3-a456-426614174000";
+const NEW_CONTENT = "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT";
 
 const channel = (id, extra = {}) => ({
   guideEntryRenderer: {
@@ -20,13 +23,21 @@ const channel = (id, extra = {}) => ({
   },
 });
 const feChannels = { guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "FEchannels" } } } };
+const section = (items, sort = "CHANNEL_ACTIVITY") => ({ data: { sort, items } });
+// 見た目に出る項目（id と名前だけで足りる最小の guideEntryRenderer）
+const bare = (id, extra = {}) => ({ guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: id } }, ...extra } });
 
-const load = ({ sections = [], top = true } = {}) => {
+const load = ({ sections = [], top = true, queryThrows = false, times = 1 } = {}) => {
   const listeners = [];
   const posted = [];
   let writes = 0;
   const guard = (value) => new Proxy(value, { set() { writes++; return true; } });
-  const document = { querySelectorAll: (selector) => (selector === "ytd-guide-section-renderer" ? sections.map(guard) : []) };
+  const document = {
+    querySelectorAll: (selector) => {
+      if (queryThrows) throw new Error("文書破棄中");
+      return selector === "ytd-guide-section-renderer" ? sections.map(guard) : [];
+    },
+  };
   const window = {
     document,
     location: { origin: ORIGIN },
@@ -37,7 +48,7 @@ const load = ({ sections = [], top = true } = {}) => {
   window.window = window;
   window.top = top ? window : {};
   const context = vm.createContext(window);
-  vm.runInContext(SOURCE, context);
+  for (let i = 0; i < times; i++) vm.runInContext(SOURCE, context);
   const self = vm.runInContext("window", context);
   const send = (data, event = {}) => {
     for (const fn of listeners) fn({ source: self, origin: ORIGIN, data: typeof data === "string" ? data : JSON.stringify(data), ...event });
@@ -47,98 +58,308 @@ const load = ({ sections = [], top = true } = {}) => {
 
 const request = (extra = {}) => ({ channel: CHANNEL, type: "request", id: ID, ...extra });
 
-test("読込時に available を1回だけ送る", () => {
-  const { posted } = load();
-  assert.deepEqual(posted, [{ channel: CHANNEL, type: "available" }]);
+/** 読込直後の available を捨て、要求 1 回分の応答を返す。 */
+const replyTo = (options, message = request()) => {
+  const h = load(options);
+  h.posted.length = 0;
+  h.send(message);
+  return h.posted;
+};
+const entriesOf = (sections) => replyTo({ sections })[0].entries;
+const ids = (entries) => entries.map((e) => e.id);
+
+describe("読込", () => {
+  it("top frame で available を 1 回だけ送る", () => {
+    assert.deepEqual(load().posted, [{ channel: CHANNEL, type: "available" }]);
+  });
+
+  it("top frame 以外では available を送らない", () => {
+    assert.deepEqual(load({ top: false }).posted, []);
+  });
+
+  it("top frame 以外では listener を付けない", () => {
+    assert.equal(load({ top: false }).listeners.length, 0);
+  });
+
+  it("2 回読み込んでも listener は 1 つだけ", () => {
+    assert.equal(load({ times: 2 }).listeners.length, 1);
+  });
+
+  it("2 回読み込んでも available は 1 回だけ", () => {
+    assert.equal(load({ times: 2 }).posted.length, 1);
+  });
 });
 
-test("top frame 以外では何もしない", () => {
-  const { posted, listeners } = load({ top: false });
-  assert.equal(posted.length, 0);
-  assert.equal(listeners.length, 0);
-});
-
-test("通常項目と折りたたみ内項目を順に返し、FEchannels と重複を除く", () => {
-  const section = {
-    data: {
-      sort: "CHANNEL_ACTIVITY",
-      items: [
-        { guideSubscriptionsSectionHeading: {} },
-        channel("UCaaa", { badges: { liveBroadcasting: true } }),
-        channel("UCbbb", { presentationStyle: "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT" }),
-        {
-          guideCollapsibleEntryRenderer: {
-            expanderItem: feChannels,
-            expandableItems: [channel("UCccc"), channel("UCaaa"), feChannels],
-            collapserItem: feChannels,
-          },
-        },
-      ],
-    },
+describe("onMessage（要求の検証）", () => {
+  const ignored = (message, event) => {
+    const h = load({ sections: [section([])] });
+    h.posted.length = 0;
+    h.send(message, event);
+    return h.posted;
   };
-  const { posted, send } = load({ sections: [{ data: { sort: "OTHER" } }, section] });
-  posted.length = 0;
-  send(request());
-  assert.equal(posted.length, 1);
-  const reply = posted[0];
-  assert.equal(reply.type, "guide-subs");
-  assert.equal(reply.id, ID);
-  assert.equal(reply.sectionIndex, 1);
-  assert.equal(reply.sort, "CHANNEL_ACTIVITY");
-  assert.deepEqual(reply.entries.map((e) => e.id), ["UCaaa", "UCbbb", "UCccc"]);
-  assert.deepEqual(reply.entries.map((e) => [e.live, e.fresh]), [[true, false], [false, true], [false, false]]);
-  assert.deepEqual(reply.entries[0], { id: "UCaaa", url: "/@UCaaa", name: "name-UCaaa", avatar: "large", live: true, fresh: false });
+
+  it("JSON でない文字列は無視する", () => {
+    assert.deepEqual(ignored("not json"), []);
+  });
+
+  it("別チャンネルの要求は無視する", () => {
+    assert.deepEqual(ignored(request({ channel: "other" })), []);
+  });
+
+  it("type が request でない要求は無視する", () => {
+    assert.deepEqual(ignored(request({ type: "guide-subs" })), []);
+  });
+
+  it("UUID でない id は無視する", () => {
+    assert.deepEqual(ignored(request({ id: "not-a-uuid" })), []);
+  });
+
+  it("id が無い要求は無視する", () => {
+    assert.deepEqual(ignored(request({ id: undefined })), []);
+  });
+
+  it("文字列でない id は無視する", () => {
+    assert.deepEqual(ignored({ channel: CHANNEL, type: "request", id: 5 }), []);
+  });
+
+  it("送信元が window でないメッセージは無視する", () => {
+    assert.deepEqual(ignored(request(), { source: {} }), []);
+  });
+
+  it("別オリジンのメッセージは無視する", () => {
+    assert.deepEqual(ignored(request(), { origin: "https://evil.example" }), []);
+  });
+
+  it("文字列でない data は無視する", () => {
+    assert.deepEqual(ignored(request(), { data: request() }), []);
+  });
+
+  it("512 文字ちょうどの要求は受理する", () => {
+    const base = JSON.stringify(request({ pad: "" }));
+    const padded = JSON.stringify(request({ pad: "x".repeat(512 - base.length) }));
+    assert.equal(padded.length, 512);
+    assert.equal(ignored(padded).length, 1);
+  });
+
+  it("513 文字の要求は無視する", () => {
+    const base = JSON.stringify(request({ pad: "" }));
+    const padded = JSON.stringify(request({ pad: "x".repeat(513 - base.length) }));
+    assert.equal(padded.length, 513);
+    assert.deepEqual(ignored(padded), []);
+  });
 });
 
-test("名前は runs 連結・title に、url は commandMetadata にフォールバックする", () => {
-  const section = {
-    data: {
-      sort: "CHANNEL_RELEVANCE",
-      items: [
-        { guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "UCrun" }, commandMetadata: { webCommandMetadata: { url: "/channel/UCrun" } } }, formattedTitle: { runs: [{ text: "a" }, { text: "b" }] } } },
-        { guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "UCtit" } }, title: "plain" } },
-      ],
-    },
+describe("read（登録チャンネル section の選択）", () => {
+  it("該当 section が無いときは null を返す", () => {
+    const [reply] = replyTo({ sections: [{ data: { sort: "OTHER" } }, { data: {} }] });
+    assert.deepEqual(reply, { channel: CHANNEL, type: "guide-subs", id: ID, sectionIndex: null, sort: null, entries: null });
+  });
+
+  it("section が 1 つも無いときは null を返す", () => {
+    const [reply] = replyTo({ sections: [] });
+    assert.deepEqual(reply, { channel: CHANNEL, type: "guide-subs", id: ID, sectionIndex: null, sort: null, entries: null });
+  });
+
+  it("CHANNEL_ で始まる最初の section の添字と sort を返す", () => {
+    const [reply] = replyTo({ sections: [{ data: { sort: "OTHER" } }, section([], "CHANNEL_RELEVANCE"), section([], "CHANNEL_ACTIVITY")] });
+    assert.deepEqual([reply.sectionIndex, reply.sort], [1, "CHANNEL_RELEVANCE"]);
+  });
+
+  it("CHANNEL_ で始まらない sort は読み飛ばす", () => {
+    const [reply] = replyTo({ sections: [section([], "XCHANNEL_ACTIVITY"), section([], "CHANNEL_ALPHABETICAL")] });
+    assert.equal(reply.sectionIndex, 1);
+  });
+
+  it("文字列でない sort は読み飛ばす", () => {
+    const [reply] = replyTo({ sections: [section([], 5), section([], "CHANNEL_ALPHABETICAL")] });
+    assert.equal(reply.sectionIndex, 1);
+  });
+
+  it("data を持たない section は読み飛ばす", () => {
+    const [reply] = replyTo({ sections: [{}, section([], "CHANNEL_ALPHABETICAL")] });
+    assert.equal(reply.sectionIndex, 1);
+  });
+
+  it("section の取得が例外でも null を返す", () => {
+    const [reply] = replyTo({ queryThrows: true });
+    assert.deepEqual([reply.sectionIndex, reply.sort, reply.entries], [null, null, null]);
+  });
+
+  it("項目の走査が例外でも null を返す", () => {
+    const data = { sort: "CHANNEL_ACTIVITY", get items() { throw new Error("壊れた guide データ"); } };
+    const [reply] = replyTo({ sections: [{ data }] });
+    assert.deepEqual([reply.sectionIndex, reply.sort, reply.entries], [null, null, null]);
+  });
+
+  it("要求の id をそのまま返す", () => {
+    const [reply] = replyTo({ sections: [section([])] });
+    assert.deepEqual([reply.type, reply.id], ["guide-subs", ID]);
+  });
+});
+
+describe("collect（項目の収集）", () => {
+  const nested = (depth, leaf) => {
+    let node = leaf;
+    for (let i = 0; i < depth; i++) node = { wrap: node };
+    return node;
   };
-  const { posted, send } = load({ sections: [section] });
-  posted.length = 0;
-  send(request());
-  assert.equal(posted[0].sectionIndex, 0);
-  assert.deepEqual(posted[0].entries.map((e) => [e.url, e.name, e.avatar]), [["/channel/UCrun", "ab", ""], ["", "plain", ""]]);
+
+  it("通常項目と折りたたみ内項目を出現順に返す", () => {
+    const items = [
+      { guideSubscriptionsSectionHeading: {} },
+      channel("UCaaa"),
+      { guideCollapsibleEntryRenderer: { expanderItem: feChannels, expandableItems: [channel("UCbbb"), feChannels], collapserItem: feChannels } },
+      channel("UCccc"),
+    ];
+    assert.deepEqual(ids(entriesOf([section(items)])), ["UCaaa", "UCbbb", "UCccc"]);
+  });
+
+  it("expanderItem と collapserItem の中身は走査しない", () => {
+    const items = [{ guideCollapsibleEntryRenderer: { expanderItem: channel("UCexp"), collapserItem: channel("UCcol") } }];
+    assert.deepEqual(entriesOf([section(items)]), []);
+  });
+
+  it("FEchannels は登録チャンネルとして数えない", () => {
+    assert.deepEqual(entriesOf([section([feChannels])]), []);
+  });
+
+  it("UC で始まらない browseId は除く", () => {
+    assert.deepEqual(entriesOf([section([bare("PLabc"), bare("UCok")])]).map((e) => e.id), ["UCok"]);
+  });
+
+  it("文字列でない browseId は除く", () => {
+    const items = [bare(5), bare("UCok")];
+    assert.deepEqual(ids(entriesOf([section(items)])), ["UCok"]);
+  });
+
+  it("重複した id は最初の 1 件だけ残す", () => {
+    const items = [channel("UCaaa"), channel("UCbbb"), channel("UCaaa")];
+    assert.deepEqual(ids(entriesOf([section(items)])), ["UCaaa", "UCbbb"]);
+  });
+
+  it("空の items は空配列", () => {
+    assert.deepEqual(entriesOf([section([])]), []);
+  });
+
+  it("500 件ちょうどはすべて返す", () => {
+    const items = Array.from({ length: 500 }, (_, i) => channel(`UC${i}`));
+    assert.equal(entriesOf([section(items)]).length, 500);
+  });
+
+  it("501 件目以降は切り捨てて 500 件にする", () => {
+    const items = Array.from({ length: 501 }, (_, i) => channel(`UC${i}`));
+    assert.deepEqual(ids(entriesOf([section(items)])).slice(-1), ["UC499"]);
+  });
+
+  it("深さ 10 の項目は拾う", () => {
+    assert.deepEqual(ids(entriesOf([{ data: { sort: "CHANNEL_ACTIVITY", ...nested(10, channel("UCdeep")) } }])), ["UCdeep"]);
+  });
+
+  it("深さ 11 の項目は拾わない", () => {
+    assert.deepEqual(entriesOf([{ data: { sort: "CHANNEL_ACTIVITY", ...nested(11, channel("UCdeep")) } }]), []);
+  });
+
+  it("走査数が上限（20000）以内の項目は拾う", () => {
+    const items = [...new Array(19996).fill(null), channel("UClast")];
+    assert.deepEqual(ids(entriesOf([section(items)])), ["UClast"]);
+  });
+
+  it("走査数が上限を超えた後の項目は拾わない", () => {
+    const items = [...new Array(19997).fill(null), channel("UClast")];
+    assert.deepEqual(entriesOf([section(items)]), []);
+  });
 });
 
-test("500 件を上限にする", () => {
-  const items = Array.from({ length: 600 }, (_, i) => channel(`UC${i}`));
-  const { posted, send } = load({ sections: [{ data: { sort: "CHANNEL_ALPHABETICAL", items } }] });
-  posted.length = 0;
-  send(request());
-  assert.equal(posted[0].entries.length, 500);
+describe("toEntry（項目の変換）", () => {
+  it("名前・url・avatar・live・fresh を全部埋めた項目を変換する", () => {
+    const items = [channel("UCaaa", { badges: { liveBroadcasting: true }, presentationStyle: NEW_CONTENT })];
+    assert.deepEqual(entriesOf([section(items)])[0], { id: "UCaaa", url: "/@UCaaa", name: "name-UCaaa", avatar: "large", live: true, fresh: true });
+  });
+
+  it("live と fresh が無ければどちらも false", () => {
+    const [entry] = entriesOf([section([channel("UCaaa")])]);
+    assert.deepEqual([entry.live, entry.fresh], [false, false]);
+  });
+
+  it("liveBroadcasting が true 以外（文字列 \"true\"）なら live は false", () => {
+    const [entry] = entriesOf([section([channel("UCaaa", { badges: { liveBroadcasting: "true" } })])]);
+    assert.equal(entry.live, false);
+  });
+
+  it("presentationStyle が NEW_CONTENT 以外なら fresh は false", () => {
+    const [entry] = entriesOf([section([channel("UCaaa", { presentationStyle: "OTHER" })])]);
+    assert.equal(entry.fresh, false);
+  });
+
+  it("名前は formattedTitle の runs を連結する", () => {
+    const items = [bare("UCrun", { formattedTitle: { runs: [{ text: "a" }, { text: "b" }] } })];
+    assert.equal(entriesOf([section(items)])[0].name, "ab");
+  });
+
+  it("runs の text が文字列でない要素は空として連結する", () => {
+    const items = [bare("UCrun", { formattedTitle: { runs: [{ text: "a" }, { text: 5 }, null] } })];
+    assert.equal(entriesOf([section(items)])[0].name, "a");
+  });
+
+  it("formattedTitle が無ければ title の文字列を名前にする", () => {
+    const items = [bare("UCtit", { title: "plain" })];
+    assert.equal(entriesOf([section(items)])[0].name, "plain");
+  });
+
+  it("名前の情報が何も無ければ空文字", () => {
+    assert.equal(entriesOf([section([bare("UCnone")])])[0].name, "");
+  });
+
+  it("canonicalBaseUrl が無ければ commandMetadata の url を使う", () => {
+    const items = [{ guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "UCrun" }, commandMetadata: { webCommandMetadata: { url: "/channel/UCrun" } } } } }];
+    assert.equal(entriesOf([section(items)])[0].url, "/channel/UCrun");
+  });
+
+  it("url の情報が何も無ければ空文字", () => {
+    assert.equal(entriesOf([section([bare("UCnone")])])[0].url, "");
+  });
 });
 
-test("該当 section が無いときは entries が null", () => {
-  const { posted, send } = load({ sections: [{ data: { sort: "OTHER" } }, { data: {} }] });
-  posted.length = 0;
-  send(request());
-  assert.deepEqual(posted[0], { channel: CHANNEL, type: "guide-subs", id: ID, sectionIndex: null, sort: null, entries: null });
+describe("avatarOf（最大幅のサムネイル）", () => {
+  const avatarFor = (thumbnails) => entriesOf([section([bare("UCa", { thumbnail: { thumbnails } })])])[0].avatar;
+
+  it("幅が最大のものを選ぶ", () => {
+    assert.equal(avatarFor([{ url: "a", width: 88 }, { url: "b", width: 24 }, { url: "c", width: 176 }]), "c");
+  });
+
+  it("幅が同じなら先のものを残す", () => {
+    assert.equal(avatarFor([{ url: "first", width: 88 }, { url: "second", width: 88 }]), "first");
+  });
+
+  it("幅が無いものは 0 として扱い、先の 1 件でも選ぶ", () => {
+    assert.equal(avatarFor([{ url: "nowidth" }]), "nowidth");
+  });
+
+  it("幅が無いものより幅のあるものを優先する", () => {
+    assert.equal(avatarFor([{ url: "nowidth" }, { url: "wide", width: 10 }]), "wide");
+  });
+
+  it("url が空のものは飛ばす", () => {
+    assert.equal(avatarFor([{ url: "", width: 500 }, { url: "ok", width: 10 }]), "ok");
+  });
+
+  it("thumbnails が配列でなければ空文字", () => {
+    assert.equal(avatarFor("x"), "");
+  });
+
+  it("thumbnails が空なら空文字", () => {
+    assert.equal(avatarFor([]), "");
+  });
+
+  it("thumbnail 自体が無ければ空文字", () => {
+    assert.equal(entriesOf([section([bare("UCa")])])[0].avatar, "");
+  });
 });
 
-test("不正な要求は無視する", () => {
-  const { posted, send } = load({ sections: [{ data: { sort: "CHANNEL_ACTIVITY", items: [] } }] });
-  posted.length = 0;
-  send("not json");
-  send(request({ channel: "other" }));
-  send(request({ id: "not-a-uuid" }));
-  send(request({ id: undefined }));
-  send(request({ type: "guide-subs" }));
-  send(JSON.stringify(request({ pad: "x".repeat(600) })));
-  send(request(), { source: {} });
-  send(request(), { origin: "https://evil.example" });
-  send({ channel: CHANNEL, type: "request", id: 5 });
-  assert.equal(posted.length, 0);
-});
-
-test("DOM・データを書き換えない", () => {
-  const { send, writes } = load({ sections: [{ data: { sort: "CHANNEL_ACTIVITY", items: [channel("UCaaa")] } }] });
-  send(request());
-  assert.equal(writes(), 0);
+describe("副作用", () => {
+  it("要求への応答で DOM・データを書き換えない", () => {
+    const { send, writes } = load({ sections: [section([channel("UCaaa")])] });
+    send(request());
+    assert.equal(writes(), 0);
+  });
 });

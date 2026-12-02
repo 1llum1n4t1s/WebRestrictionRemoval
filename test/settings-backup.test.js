@@ -1,99 +1,548 @@
 "use strict";
-const test = require("node:test");
+// 手動バックアップ（src/lib/settings-backup.js）の parse / stringify を、公開 API だけで確かめる。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const G = require("./_load-actions");
 require("../src/lib/settings-backup");
 const B = globalThis.SettingsBackup;
 const file = (settings) => JSON.stringify({ format: "vuora-settings", version: 1, settings });
+const rejected = { message: "invalid-settings-file" };
 
-test("履歴の日時は旧形式の有限非負値を保ちDate範囲外でも往復できる", () => {
-  for (const ts of [0, 1234, Date.now(), 8640000000000000, 8640000000000001, Number.MAX_VALUE]) {
-    const history = [{ hex: "#123456", ts }];
-    assert.deepEqual(B.parse(file({ colorPickerHistory: history })).colorPickerHistory, history);
-    assert.deepEqual(B.parse(B.stringify({ colorPickerHistory: history }, "test")).colorPickerHistory, history);
-  }
-  for (const ts of [-1, null, "1234"]) {
-    assert.throws(() => B.parse(file({ colorPickerHistory: [{ hex: "#123456", ts }] })));
-  }
+describe("parse", () => {
+  describe("the text itself", () => {
+    for (const [name, input] of [["null", null], ["a number", 5], ["undefined", undefined], ["an object", {}]]) {
+      it(`${name} instead of text`, () => {
+        assert.throws(() => B.parse(input), rejected);
+      });
+    }
+
+    it("text exactly at the size limit", () => {
+      const body = file({ searchFixerEnabled: true });
+      const padded = body + " ".repeat(B.MAX_BYTES - Buffer.byteLength(body));
+
+      assert.deepEqual(B.parse(padded), { searchFixerEnabled: true });
+    });
+
+    it("text one byte over the size limit", () => {
+      const body = file({ searchFixerEnabled: true });
+      const padded = body + " ".repeat(B.MAX_BYTES - Buffer.byteLength(body) + 1);
+
+      assert.throws(() => B.parse(padded), rejected);
+    });
+
+    it("multi-byte text under the character limit but over the byte limit", () => {
+      const text = "あ".repeat(Math.floor(B.MAX_BYTES / 3) + 1);
+
+      assert.throws(() => B.parse(text), rejected);
+    });
+
+    it("broken JSON", () => {
+      assert.throws(() => B.parse("{"), SyntaxError);
+    });
+  });
+
+  describe("the file envelope", () => {
+    for (const [name, text] of [
+      ["JSON null", "null"], ["a JSON array", "[]"], ["a JSON number", "5"],
+      ["another product's format", file({ searchFixerEnabled: true }).replace("vuora-settings", "other")],
+      ["an unknown version", file({ searchFixerEnabled: true }).replace('"version":1', '"version":2')],
+      ["a missing format", JSON.stringify({ version: 1, settings: { searchFixerEnabled: true } })],
+      ["a missing version", JSON.stringify({ format: "vuora-settings", settings: { searchFixerEnabled: true } })],
+      ["a missing settings object", JSON.stringify({ format: "vuora-settings", version: 1 })],
+      ["a settings array", JSON.stringify({ format: "vuora-settings", version: 1, settings: [] })],
+      ["an empty settings object", file({})],
+    ]) {
+      it(name, () => {
+        assert.throws(() => B.parse(text), rejected);
+      });
+    }
+  });
+
+  describe("the setting keys", () => {
+    for (const key of ["settingsSyncEnabled", "_settingsSyncState", "notebookLmAccountIndex", "notebookLmAccountsCache", "unknownKey"]) {
+      it(`${key} is not part of the backup`, () => {
+        assert.throws(() => B.parse(file({ [key]: true })), rejected);
+      });
+    }
+
+    it("a prototype key", () => {
+      const text = '{"format":"vuora-settings","version":1,"settings":{"__proto__":{"polluted":true}}}';
+
+      assert.throws(() => B.parse(text), rejected);
+      assert.equal({}.polluted, undefined);
+    });
+
+    it("one bad key among good ones", () => {
+      assert.throws(() => B.parse(file({ searchFixerEnabled: true, unknownKey: 1 })), rejected);
+    });
+  });
+
+  describe("an on/off setting", () => {
+    it("true", () => {
+      assert.deepEqual(B.parse(file({ searchFixerEnabled: true })), { searchFixerEnabled: true });
+    });
+
+    it("false", () => {
+      assert.deepEqual(B.parse(file({ volumeBoosterEnabled: false })), { volumeBoosterEnabled: false });
+    });
+
+    for (const [name, value] of [["a string", "true"], ["a number", 1], ["null", null]]) {
+      it(`${name} instead of a boolean`, () => {
+        assert.throws(() => B.parse(file({ searchFixerEnabled: value })), rejected);
+      });
+    }
+
+    it("the picker hash flag", () => {
+      assert.deepEqual(B.parse(file({ colorPickerHexHash: false })), { colorPickerHexHash: false });
+    });
+
+    it("the picker hash flag as a string", () => {
+      assert.throws(() => B.parse(file({ colorPickerHexHash: "false" })), rejected);
+    });
+  });
+
+  describe("a feature group", () => {
+    it("a partial group is completed with the defaults", () => {
+      const result = B.parse(file({ xCleanerFeatures: { imageDownload: true } }));
+
+      assert.deepEqual(result.xCleanerFeatures, G.XCleaner.mergeFeatures({ imageDownload: true }));
+    });
+
+    it("a non-boolean flag", () => {
+      assert.throws(() => B.parse(file({ searchFixerFeatures: { hideComments: "false" } })), rejected);
+    });
+
+    it("an unknown feature name", () => {
+      assert.throws(() => B.parse(file({ searchFixerFeatures: { unknown: true } })), rejected);
+    });
+
+    it("an array instead of an object", () => {
+      assert.throws(() => B.parse(file({ tiktokCleanerFeatures: [] })), rejected);
+    });
+
+    it("null instead of an object", () => {
+      assert.throws(() => B.parse(file({ instagramCleanerFeatures: null })), rejected);
+    });
+
+    it("the retired connection monitor is dropped and the rest is kept", () => {
+      const result = B.parse(file({ searchFixerFeatures: { connectionMonitor: true, hideComments: true, broadcastClock: true } }));
+
+      assert.equal(Object.hasOwn(result.searchFixerFeatures, "connectionMonitor"), false);
+      assert.equal(result.searchFixerFeatures.hideComments, true);
+      assert.equal(result.searchFixerFeatures.broadcastClock, true);
+    });
+
+    it("the retired connection monitor with a non-boolean value", () => {
+      assert.throws(() => B.parse(file({ searchFixerFeatures: { connectionMonitor: "true" } })), rejected);
+    });
+
+    it("the retired connection monitor in another group", () => {
+      assert.throws(() => B.parse(file({ xCleanerFeatures: { connectionMonitor: true } })), rejected);
+    });
+
+    it("Wikipedia's panel and width features are independent", () => {
+      const result = B.parse(file({ wikipediaFeatures: { hideAppearance: true, narrowContent: true } }));
+
+      assert.equal(result.wikipediaFeatures.hideAppearance, true);
+      assert.equal(result.wikipediaFeatures.narrowContent, true);
+      assert.equal(result.wikipediaFeatures.readableLayout, true);
+    });
+  });
+
+  describe("a numeric setting", () => {
+    for (const value of [0, 4, 5, 6]) {
+      it(`grid items ${value}`, () => {
+        assert.deepEqual(B.parse(file({ searchFixerGridItems: value })), { searchFixerGridItems: value });
+      });
+    }
+
+    it("grid items that are not an allowed count", () => {
+      assert.throws(() => B.parse(file({ searchFixerGridItems: 8 })), rejected);
+    });
+
+    it("gamma at the lower bound", () => {
+      assert.deepEqual(B.parse(file({ videoGammaValue: 0.3 })), { videoGammaValue: 0.3 });
+    });
+
+    it("gamma at the upper bound", () => {
+      assert.deepEqual(B.parse(file({ videoGammaValue: 3 })), { videoGammaValue: 3 });
+    });
+
+    it("gamma above the upper bound", () => {
+      assert.throws(() => B.parse(file({ videoGammaValue: 999 })), rejected);
+    });
+
+    it("gamma below the lower bound", () => {
+      assert.throws(() => B.parse(file({ videoGammaValue: 0.2 })), rejected);
+    });
+
+    it("a gain at the maximum", () => {
+      assert.deepEqual(B.parse(file({ volumeBoosterLastGain: 300 })), { volumeBoosterLastGain: 300 });
+    });
+
+    it("a gain over the maximum", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterLastGain: 301 })), rejected);
+    });
+
+    it("a loupe size under the minimum", () => {
+      assert.throws(() => B.parse(file({ loupeSize: 50 })), rejected);
+    });
+
+    it("a loupe zoom outside the range", () => {
+      assert.throws(() => B.parse(file({ loupeZoom: 99 })), rejected);
+    });
+
+    it("a number as a string", () => {
+      assert.throws(() => B.parse(file({ loupeSize: "220" })), rejected);
+    });
+
+    it("null instead of a number", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterEqPreamp: null })), rejected);
+    });
+  });
+
+  describe("a choice setting", () => {
+    it("a known fill mode", () => {
+      assert.deepEqual(B.parse(file({ videoFillMode: "stretch" })), { videoFillMode: "stretch" });
+    });
+
+    it("an unknown fill mode", () => {
+      assert.throws(() => B.parse(file({ videoFillMode: "bogus" })), rejected);
+    });
+
+    it("an unknown fill target", () => {
+      assert.throws(() => B.parse(file({ videoFillTarget: "bogus" })), rejected);
+    });
+
+    it("an unknown equalizer preset", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterEqPreset: "bogus" })), rejected);
+    });
+
+    it("an unknown picker format", () => {
+      assert.throws(() => B.parse(file({ colorPickerDefaultFormat: "cmyk" })), rejected);
+    });
+
+    it("an unknown popup tab", () => {
+      assert.throws(() => B.parse(file({ popupLastTab: "bogus" })), rejected);
+    });
+
+    it("a choice that is not a string", () => {
+      assert.throws(() => B.parse(file({ videoFillMode: 1 })), rejected);
+    });
+  });
+
+  describe("the equalizer gains", () => {
+    it("ten gains within range", () => {
+      const gains = [1, 2, 3, 4, 5, -1, -2, -3, -4, -5];
+
+      assert.deepEqual(B.parse(file({ volumeBoosterEqGains: gains })).volumeBoosterEqGains, gains);
+    });
+
+    it("too few bands", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterEqGains: [1] })), rejected);
+    });
+
+    it("a gain outside the range", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterEqGains: [99, 0, 0, 0, 0, 0, 0, 0, 0, 0] })), rejected);
+    });
+
+    it("a gain that is not a number", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterEqGains: ["1", 0, 0, 0, 0, 0, 0, 0, 0, 0] })), rejected);
+    });
+  });
+
+  describe("the excluded channel list", () => {
+    it("a list of valid entries", () => {
+      const list = [{ key: "@example", name: "Example" }];
+
+      assert.deepEqual(B.parse(file({ searchFixerBlockedChannels: list })).searchFixerBlockedChannels, list);
+    });
+
+    it("an empty list", () => {
+      assert.deepEqual(B.parse(file({ searchFixerBlockedChannels: [] })), { searchFixerBlockedChannels: [] });
+    });
+
+    it("an entry without a name", () => {
+      assert.throws(() => B.parse(file({ searchFixerBlockedChannels: [{ key: "@example" }] })), rejected);
+    });
+
+    it("an entry that is not an object", () => {
+      assert.throws(() => B.parse(file({ searchFixerBlockedChannels: ["@example"] })), rejected);
+    });
+
+    it("an entry whose key is not a channel", () => {
+      assert.throws(() => B.parse(file({ searchFixerBlockedChannels: [{ key: "", name: "Empty" }] })), rejected);
+    });
+  });
+
+  describe("the color history", () => {
+    it("entries are normalized to lower-case six-digit colors", () => {
+      const result = B.parse(file({ colorPickerHistory: [{ hex: "#ABC", ts: 5 }] }));
+
+      assert.deepEqual(result.colorPickerHistory, [{ hex: "#aabbcc", ts: 5 }]);
+    });
+
+    for (const ts of [0, 1234, 8640000000000000, 8640000000000001, Number.MAX_VALUE]) {
+      it(`a legacy timestamp ${ts} is kept`, () => {
+        assert.deepEqual(B.parse(file({ colorPickerHistory: [{ hex: "#123456", ts }] })).colorPickerHistory, [{ hex: "#123456", ts }]);
+      });
+    }
+
+    for (const [name, ts] of [["a negative number", -1], ["null", null], ["a string", "1234"], ["a missing value", undefined]]) {
+      it(`a timestamp that is ${name}`, () => {
+        assert.throws(() => B.parse(file({ colorPickerHistory: [{ hex: "#123456", ts }] })), rejected);
+      });
+    }
+
+    it("an invalid color", () => {
+      assert.throws(() => B.parse(file({ colorPickerHistory: [{ hex: "oops", ts: 1 }] })), rejected);
+    });
+
+    it("a color that is not a string", () => {
+      assert.throws(() => B.parse(file({ colorPickerHistory: [{ hex: 123456, ts: 1 }] })), rejected);
+    });
+
+    it("exactly the history limit", () => {
+      const list = Array.from({ length: G.ColorPicker.HISTORY_LIMIT }, (_, i) => ({ hex: "#" + i.toString(16).padStart(6, "0"), ts: i }));
+
+      assert.equal(B.parse(file({ colorPickerHistory: list })).colorPickerHistory.length, G.ColorPicker.HISTORY_LIMIT);
+    });
+
+    it("one more than the history limit", () => {
+      const list = Array.from({ length: G.ColorPicker.HISTORY_LIMIT + 1 }, (_, i) => ({ hex: "#" + i.toString(16).padStart(6, "0"), ts: i }));
+
+      assert.throws(() => B.parse(file({ colorPickerHistory: list })), rejected);
+    });
+  });
+
+  describe("the remembered sub-tabs", () => {
+    it("a known tab with a sub-tab id", () => {
+      assert.deepEqual(B.parse(file({ popupLastSubTab: { tune: "video" } })), { popupLastSubTab: { tune: "video" } });
+    });
+
+    it("an unknown tab name", () => {
+      assert.throws(() => B.parse(file({ popupLastSubTab: { __bad: "video" } })), rejected);
+    });
+
+    it("an empty sub-tab id", () => {
+      assert.throws(() => B.parse(file({ popupLastSubTab: { tune: "" } })), rejected);
+    });
+
+    it("a sub-tab id of exactly 100 characters", () => {
+      const id = "a".repeat(100);
+
+      assert.deepEqual(B.parse(file({ popupLastSubTab: { tune: id } })), { popupLastSubTab: { tune: id } });
+    });
+
+    it("a sub-tab id of 101 characters", () => {
+      assert.throws(() => B.parse(file({ popupLastSubTab: { tune: "a".repeat(101) } })), rejected);
+    });
+
+    it("a sub-tab id that is not a string", () => {
+      assert.throws(() => B.parse(file({ popupLastSubTab: { tune: 1 } })), rejected);
+    });
+  });
+
+  describe("the YouTube player settings", () => {
+    const defaults = () => JSON.parse(JSON.stringify(G.SearchFixer.PLAYER_CONTROLS.DEFAULT_SETTINGS));
+
+    it("the default settings", () => {
+      assert.deepEqual(B.parse(file({ youtubePlayerSettings: defaults() })).youtubePlayerSettings, defaults());
+    });
+
+    it("a partial object that normalization would complete", () => {
+      assert.throws(() => B.parse(file({ youtubePlayerSettings: { latency: { enabled: true } } })), rejected);
+    });
+
+    it("a value that normalization would change", () => {
+      const settings = defaults();
+      settings.latency.enabled = "yes";
+
+      assert.throws(() => B.parse(file({ youtubePlayerSettings: settings })), rejected);
+    });
+
+    it("an array instead of an object", () => {
+      assert.throws(() => B.parse(file({ youtubePlayerSettings: [] })), rejected);
+    });
+  });
+
+  describe("the Wikipedia appearance", () => {
+    const appearance = { theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 };
+
+    it("a partial appearance is completed with the defaults", () => {
+      const result = B.parse(file({ wikipediaAppearance: appearance }));
+
+      assert.deepEqual(result.wikipediaAppearance, { ...G.WikipediaReader.DEFAULT_APPEARANCE, ...appearance });
+    });
+
+    it("the line height and editor theme", () => {
+      const result = B.parse(file({ wikipediaAppearance: { ...G.WikipediaReader.DEFAULT_APPEARANCE, theme: "one-dark", lineHeight: 1.55 } }));
+
+      assert.equal(result.wikipediaAppearance.theme, "one-dark");
+      assert.equal(result.wikipediaAppearance.lineHeight, 1.55);
+    });
+
+    for (const patch of [{ theme: "unknown" }, { font: "unknown" }, { fontSize: 13 }, { contentWidth: 1201 }, { tracking: true },
+      { headingFont: "unknown" }, { linkStyle: "unknown" }, { coverImage: "unknown" }, { borderRadius: "unknown" }, { articleStyle: "unknown" }]) {
+      it(`an invalid appearance ${JSON.stringify(patch)}`, () => {
+        assert.throws(() => B.parse(file({ wikipediaAppearance: { ...appearance, ...patch } })), rejected);
+      });
+    }
+  });
+
+  describe("a partial file", () => {
+    it("returns only the given keys", () => {
+      assert.deepEqual(B.parse(file({ searchFixerEnabled: false })), { searchFixerEnabled: false });
+    });
+  });
 });
 
-test("全設定を既定値込みで往復し、端末の同期情報や認証情報を持ち出さない", () => {
-  const stored = { searchFixerEnabled: true, searchFixerFeatures: { hideComments: true }, xCleanerFeatures: { imageDownload: true },
-    volumeBoosterEqGains: [1, 2, 3, 4, 5, -1, -2, -3, -4, -5],
-    searchFixerBlockedChannels: [{ key: "@example", name: "Example" }],
-    colorPickerHistory: [{ hex: "#123456", ts: 1234 }], popupLastTab: "settings",
-    settingsSyncEnabled: true, _settingsSyncState: { secret: true }, notebookLmAccountIndex: 2,
-    notebookLmAccountsCache: { token: "private" } };
-  const result = B.parse(B.stringify(stored, "test"));
-  for (const key of ["searchFixerEnabled", "volumeBoosterEqGains", "searchFixerBlockedChannels", "colorPickerHistory", "popupLastTab"])
-    assert.deepEqual(result[key], stored[key]);
-  assert.equal(result.searchFixerFeatures.hideComments, true);
-  assert.equal(result.xCleanerFeatures.imageDownload, true);
-  assert.equal(result.xCleanerEnabled, false);
-  assert.equal(result.volumeBoosterEnabled, false);
-  for (const { storageKey } of G.SettingsSchema) assert.ok(Object.hasOwn(result, storageKey));
-  for (const key of ["settingsSyncEnabled", "_settingsSyncState", "notebookLmAccountIndex", "notebookLmAccountsCache"])
-    assert.equal(Object.hasOwn(result, key), false);
-  assert.deepEqual(B.parse(B.stringify(result, "test")), result);
-});
+describe("stringify", () => {
+  const exported = (stored = {}, version = "1.2.3") => JSON.parse(B.stringify(stored, version));
 
-test("破損・他製品・未知版・容量超過・不正値を保存前に拒否する", () => {
-  for (const text of ["{", "null", "[]", file({}), file({ settingsSyncEnabled: true }),
-    file({ searchFixerEnabled: "true" }), file({ videoGammaValue: 999 }),
-    file({ searchFixerFeatures: { hideComments: "false" } }),
-    file({ volumeBoosterEqGains: [1] }), file({ colorPickerHistory: [{ hex: "oops", ts: 1 }] }),
-    file({ popupLastSubTab: { __bad: "video" } }),
-    file({ searchFixerEnabled: true }).replace('"version":1', '"version":2'),
-    file({ searchFixerEnabled: true }).replace('vuora-settings', 'other'),
-    '{"format":"vuora-settings","version":1,"settings":{"__proto__":{"polluted":true}}}',
-    " ".repeat(B.MAX_BYTES + 1)]) assert.throws(() => B.parse(text));
-  assert.equal({}.polluted, undefined);
-});
+  describe("the envelope", () => {
+    it("format, version, and extension version", () => {
+      const data = exported({}, "9.8.7");
 
-test("部分ファイルは指定項目だけ返し、欠落項目を初期化しない", () => {
-  assert.deepEqual(B.parse(file({ searchFixerEnabled: false })), { searchFixerEnabled: false });
-});
+      assert.equal(data.format, "vuora-settings");
+      assert.equal(data.version, 1);
+      assert.equal(data.extensionVersion, "9.8.7");
+    });
 
-test("廃止された接続モニターだけを旧バックアップから除き、残る設定を復元する", () => {
-  const stored = { searchFixerFeatures: { connectionMonitor: true, hideComments: true, broadcastClock: true } };
-  for (const result of [B.parse(file(stored)), B.parse(B.stringify(stored, "test"))]) {
-    assert.equal(Object.hasOwn(result.searchFixerFeatures, "connectionMonitor"), false);
-    assert.equal(result.searchFixerFeatures.hideComments, true);
-    assert.equal(result.searchFixerFeatures.broadcastClock, true);
-  }
-  assert.throws(() => B.parse(file({ searchFixerFeatures: { connectionMonitor: "true" } })));
-  assert.throws(() => B.parse(file({ searchFixerFeatures: { unknown: true } })));
-});
+    it("an ISO export time", () => {
+      const data = exported();
 
+      assert.equal(new Date(data.exportedAt).toISOString(), data.exportedAt);
+    });
 
-test("Wikipedia のオプトイン設定と外観は往復し、不明な配色や寸法を拒否する", () => {
-  const settings = { wikipediaEnabled: true, wikipediaFeatures: { imageViewer: false },
-    wikipediaAppearance: { theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 } };
-  const result = B.parse(B.stringify(settings, "test"));
-  assert.equal(result.wikipediaEnabled, true);
-  assert.equal(result.wikipediaFeatures.imageViewer, false);
-  assert.equal(result.wikipediaFeatures.readableLayout, true);
-  assert.equal(result.wikipediaFeatures.hideAppearance, false);
-  assert.deepEqual(result.wikipediaAppearance, { ...G.WikipediaReader.DEFAULT_APPEARANCE, ...settings.wikipediaAppearance });
-  for (const patch of [{ theme: "unknown" }, { font: "unknown" }, { fontSize: 13 }, { contentWidth: 1201 }, { tracking: true }])
-    assert.throws(() => B.parse(file({ wikipediaAppearance: { ...settings.wikipediaAppearance, ...patch } })));
-});
+    it("indented with two spaces", () => {
+      assert.match(B.stringify({}, "1"), /^\{\n {2}"format": "vuora-settings"/);
+    });
+  });
 
-test("Wikipedia の本文幅・行間とエディターテーマをバックアップできる", () => {
-  const settings = { wikipediaFeatures: { hideAppearance: true, narrowContent: true },
-    wikipediaAppearance: { ...G.WikipediaReader.DEFAULT_APPEARANCE, theme: "one-dark", lineHeight: 1.55 } };
-  const restored = B.parse(B.stringify(settings, "test"));
-  assert.equal(restored.wikipediaFeatures.hideAppearance, true);
-  assert.equal(restored.wikipediaFeatures.narrowContent, true);
-  assert.equal(restored.wikipediaAppearance.lineHeight, 1.55);
-  assert.equal(restored.wikipediaAppearance.theme, "one-dark");
-});
+  describe("the settings it includes", () => {
+    it("every backup key even when nothing is stored", () => {
+      assert.deepEqual(Object.keys(exported().settings), [...B.keys]);
+    });
 
+    it("every settings schema entry", () => {
+      const keys = Object.keys(exported().settings);
 
-test("Wikipedia の外観9項目はバックアップで保持し、未知の追加値を拒否する", () => {
-  const appearance = { theme: "light", font: "line-seed-jp", fontSize: 19, contentWidth: 973,
-    headingFont: "noto-sans-jp", linkStyle: "underline", coverImage: "show", borderRadius: "square", articleStyle: "pictures" };
-  assert.deepEqual(B.parse(B.stringify({ wikipediaAppearance: appearance }, "test")).wikipediaAppearance, { ...appearance, lineHeight: 1.85 });
-  for (const key of ["headingFont", "linkStyle", "coverImage", "borderRadius", "articleStyle"])
-    assert.throws(() => B.parse(file({ wikipediaAppearance: { ...appearance, [key]: "unknown" } })));
+      for (const { storageKey } of G.SettingsSchema) assert.ok(keys.includes(storageKey), storageKey);
+    });
+
+    for (const key of ["settingsSyncEnabled", "_settingsSyncState", "notebookLmAccountIndex", "notebookLmAccountsCache"]) {
+      it(`${key} stays out`, () => {
+        const data = exported({ [key]: { secret: true } });
+
+        assert.equal(Object.hasOwn(data.settings, key), false);
+        assert.equal(JSON.stringify(data).includes("secret"), false);
+      });
+    }
+
+    it("a stored value wins over the fallback", () => {
+      assert.equal(exported({ searchFixerEnabled: true }).settings.searchFixerEnabled, true);
+    });
+
+    it("a missing master toggle falls back to off", () => {
+      assert.equal(exported().settings.xCleanerEnabled, false);
+    });
+
+    it("a missing picker hash flag falls back to on", () => {
+      assert.equal(exported().settings.colorPickerHexHash, true);
+    });
+
+    it("a missing feature group falls back to its defaults", () => {
+      assert.deepEqual(exported().settings.searchFixerFeatures, G.SearchFixer.DEFAULT_FEATURES);
+    });
+
+    it("a missing gain falls back to the default gain", () => {
+      assert.equal(exported().settings.volumeBoosterLastGain, G.VolumeBooster.DEFAULT);
+    });
+
+    it("a missing equalizer falls back to ten flat bands", () => {
+      assert.deepEqual(exported().settings.volumeBoosterEqGains, Array(10).fill(0));
+    });
+  });
+
+  describe("normalization on export", () => {
+    it("a partial feature group is completed", () => {
+      const data = exported({ xCleanerFeatures: { imageDownload: true } });
+
+      assert.deepEqual(data.settings.xCleanerFeatures, G.XCleaner.mergeFeatures({ imageDownload: true }));
+    });
+
+    it("the retired connection monitor is dropped", () => {
+      const data = exported({ searchFixerFeatures: { connectionMonitor: true, hideComments: true } });
+
+      assert.equal(Object.hasOwn(data.settings.searchFixerFeatures, "connectionMonitor"), false);
+      assert.equal(data.settings.searchFixerFeatures.hideComments, true);
+    });
+
+    it("a legacy timestamp outside the Date range survives", () => {
+      const history = [{ hex: "#123456", ts: 8640000000000001 }];
+
+      assert.deepEqual(exported({ colorPickerHistory: history }).settings.colorPickerHistory, history);
+    });
+
+    it("a partial Wikipedia appearance is completed", () => {
+      const data = exported({ wikipediaAppearance: { theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 } });
+
+      assert.deepEqual(data.settings.wikipediaAppearance,
+        { ...G.WikipediaReader.DEFAULT_APPEARANCE, theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 });
+    });
+  });
+
+  describe("a stored value that must be refused", () => {
+    for (const [name, stored] of [
+      ["a string for a toggle", { searchFixerEnabled: "true" }],
+      ["a gamma out of range", { videoGammaValue: 999 }],
+      ["a feature flag that is not a boolean", { searchFixerFeatures: { hideComments: "false" } }],
+      ["too few equalizer bands", { volumeBoosterEqGains: [1] }],
+      ["a history color that is not a color", { colorPickerHistory: [{ hex: "oops", ts: 1 }] }],
+      ["a negative history timestamp", { colorPickerHistory: [{ hex: "#123456", ts: -1 }] }],
+      ["a sub-tab entry for an unknown tab", { popupLastSubTab: { __bad: "video" } }],
+      ["an invalid appearance value", { wikipediaAppearance: { theme: "unknown" } }],
+    ]) {
+      it(name, () => {
+        assert.throws(() => B.stringify(stored, "1.2.3"), rejected);
+      });
+    }
+  });
+
+  describe("the round trip", () => {
+    const stored = {
+      searchFixerEnabled: true, searchFixerFeatures: { hideComments: true }, xCleanerFeatures: { imageDownload: true },
+      volumeBoosterEqGains: [1, 2, 3, 4, 5, -1, -2, -3, -4, -5],
+      searchFixerBlockedChannels: [{ key: "@example", name: "Example" }],
+      colorPickerHistory: [{ hex: "#123456", ts: 1234 }], popupLastTab: "settings",
+      wikipediaEnabled: true, wikipediaFeatures: { imageViewer: false },
+      wikipediaAppearance: { theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 },
+    };
+
+    it("what was stored comes back", () => {
+      const result = B.parse(B.stringify(stored, "1.2.3"));
+
+      for (const key of ["searchFixerEnabled", "volumeBoosterEqGains", "searchFixerBlockedChannels", "colorPickerHistory", "popupLastTab", "wikipediaEnabled"]) {
+        assert.deepEqual(result[key], stored[key], key);
+      }
+      assert.equal(result.searchFixerFeatures.hideComments, true);
+      assert.equal(result.xCleanerFeatures.imageDownload, true);
+      assert.equal(result.wikipediaFeatures.imageViewer, false);
+      assert.equal(result.wikipediaFeatures.readableLayout, true);
+    });
+
+    it("everything missing returns as its default", () => {
+      const result = B.parse(B.stringify(stored, "1.2.3"));
+
+      assert.equal(result.xCleanerEnabled, false);
+      assert.equal(result.volumeBoosterEnabled, false);
+    });
+
+    it("exporting the parsed result again changes nothing", () => {
+      const result = B.parse(B.stringify(stored, "1.2.3"));
+
+      assert.deepEqual(B.parse(B.stringify(result, "1.2.3")), result);
+    });
+  });
 });

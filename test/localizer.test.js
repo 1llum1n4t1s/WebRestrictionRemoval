@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/shared/ui-localizer.js"), "utf8");
 
-function load({ stored = {}, native = {} } = {}) {
+const load = ({ stored = {}, native = {} } = {}) => {
   const listeners = [];
   const data = { ...stored };
   const chrome = {
@@ -27,7 +27,7 @@ function load({ stored = {}, native = {} } = {}) {
     chrome, context, Localizer: context.Localizer, StorageKeys: context.StorageKeys,
     async change(patch) { Object.assign(data, patch); for (const fn of listeners) fn(Object.fromEntries(Object.keys(patch).map((k) => [k, {}])), "local"); await new Promise(setImmediate); },
   };
-}
+};
 
 const messages = (Localizer) => Localizer.compact({
   hello: { message: "Hallo", description: "x" },

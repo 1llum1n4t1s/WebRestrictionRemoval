@@ -1,130 +1,261 @@
 "use strict";
-// offscreen.js の createAudioState が、AudioContext 生成後の失敗で資源を残さないことを検証する。
-// release の順序契約は「track stop → ctx.close」。state 登録前の失敗では 30 秒のアイドル close まで
+// offscreen.js の音量ブースター初期化（SET_GAIN → volumeSetGain → createAudioState）を検証する。
+// 解放の順序契約は「track stop → ctx.close」。state 登録前の失敗では 30 秒のアイドル close まで
 // AudioContext が生き続けるため、失敗経路でも同じ順序で解放する。
-const test = require("node:test");
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const G = require("./_load-actions");
+const { G, loadOffscreen, settle, STREAM_ID } = require("./_offscreen-harness");
 
-const read = (name) => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
-const STREAM_ID = "stream-id-for-test";
+const ENDED = { action: G.Offscreen.ACTION_VOLUME_STREAM_ENDED, tabId: 5 };
 
-/** 任意のプロパティ参照・呼び出しを受け流す AudioNode / AudioParam の代用品。 */
-const anyNode = () => {
-  const props = { value: 0, connect: (next) => next, disconnect() {} };
-  return new Proxy(function node() {}, {
-    // 未定義のプロパティは入れ子の代用品を返す（gain.setValueAtTime など）。
-    // then は thenable と誤認されないよう undefined にする。
-    get: (t, key) => {
-      if (key === "then" || typeof key === "symbol") return undefined;
-      if (!(key in props)) props[key] = anyNode();
-      return props[key];
-    },
-    set: (t, key, value) => { props[key] = value; return true; },
-    apply: () => undefined,
+describe("createAudioState", () => {
+  it("a capture request in the mandatory format", async () => {
+    const h = loadOffscreen();
+    await h.setGain();
+    assert.deepStrictEqual(h.constraints, [
+      { audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: STREAM_ID } }, video: false },
+    ]);
   });
-};
 
-/**
- * offscreen.js を vm 上で評価する。
- * log には "track.stop" / "ctx.close" を発生順に記録する。
- * failOn は ctx の指定メソッドを失敗させる（AudioContext 生成後の構築失敗を再現）。
- */
-const loadOffscreen = ({ failOn = null, deferStream = false } = {}) => {
-  const log = [];
-  const windowListeners = new Map();
-  let releaseStream;
-  const makeStream = () => {
-    const track = { readyState: "live", stop() { log.push("track.stop"); }, addEventListener() {} };
-    return { active: true, getTracks: () => [track], getAudioTracks: () => [track], addEventListener() {} };
-  };
-  class FakeAudioContext {
-    constructor() {
-      this.state = "running";
-      this.currentTime = 0;
-      this.destination = anyNode();
-      return new Proxy(this, {
-        get: (t, key) => {
-          if (key in t) return t[key];
-          if (typeof key === "string" && key.startsWith("create")) {
-            return () => {
-              if (key === failOn) throw new Error(`${key} failed`);
-              return anyNode();
-            };
-          }
-          return undefined;
-        },
-        set: (t, key, value) => { t[key] = value; return true; },
-      });
-    }
-    async close() {
-      log.push("ctx.close");
-      this.state = "closed";
-    }
-  }
-  const context = vm.createContext({
-    ...Object.fromEntries(["StorageKeys", "Actions", "Offscreen", "SenderCheck", "VolumeBooster", "ExtensionPaths"]
-      .map((key) => [key, G[key]])),
-    console: { ...console, warn() {} },
-    window: { addEventListener: (type, fn) => windowListeners.set(type, fn) },
-    navigator: {
-      mediaDevices: {
-        getUserMedia: () => (deferStream
-          ? new Promise((resolve) => { releaseStream = () => resolve(makeStream()); })
-          : Promise.resolve(makeStream())),
-      },
-    },
-    AudioContext: FakeAudioContext,
-    chrome: {
-      runtime: {
-        id: "test-extension",
-        getURL: (p) => `chrome-extension://test-extension/${p}`,
-        onMessage: { addListener() {} },
-        sendMessage: () => Promise.resolve(),
-      },
-    },
-  });
-  vm.runInContext(read("lib/audio-pipeline.js"), context);
-  vm.runInContext(read("offscreen/offscreen.js"), context);
-  return {
-    log,
-    setGain: () => vm.runInContext(
-      `volumeSetGain(5, ${JSON.stringify(STREAM_ID)}, 100, false, false, false, false, false, [], 0)`, context),
-    pagehide: () => windowListeners.get("pagehide")({}),
-    resolveStream: () => releaseStream(),
-    activeCount: () => vm.runInContext("volumeQueryActive().activeCount", context),
-  };
-};
-
-for (const failOn of ["createMediaStreamSource", "createDynamicsCompressor"]) {
-  test(`offscreen: AudioContext 生成後に ${failOn} が失敗したら track stop → ctx.close の順で解放する`, async () => {
-    const h = loadOffscreen({ failOn });
+  it("a mandatory format that is rejected falls back to the flat format", async () => {
+    const h = loadOffscreen({ mandatoryFails: true });
     const result = await h.setGain();
-    assert.equal(result.ok, false);
-    assert.deepEqual(h.log, ["track.stop", "ctx.close"]);
+    assert.deepStrictEqual(result, { ok: true, gain: 100 });
+    assert.deepStrictEqual(h.constraints[1], { audio: { chromeMediaSourceId: STREAM_ID }, video: false });
+    assert.deepStrictEqual(h.warnings, [
+      "[WebViewingAssist] getUserMedia mandatory failed, falling back to flat: getUserMedia 1 failed",
+    ]);
+  });
+
+  it("both capture formats rejected", async () => {
+    const h = loadOffscreen({ streamFails: true });
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: false, error: "getUserMedia 2 failed" });
+    assert.deepStrictEqual(h.log, []);
+    assert.equal(h.contexts.length, 0);
     assert.equal(h.activeCount(), 0);
   });
-}
 
-test("offscreen: 初期化中に pagehide が走った場合の既存解放は ctx.close を二重に呼ばない", async () => {
-  const h = loadOffscreen({ deferStream: true });
-  const pending = h.setGain();
-  h.pagehide();
-  h.resolveStream();
-  const result = await pending;
-  assert.equal(result.ok, false);
-  assert.equal(h.log.filter((entry) => entry === "ctx.close").length, 1);
-  assert.ok(h.log.indexOf("track.stop") < h.log.indexOf("ctx.close"));
+  it("a running context is used as it is", async () => {
+    const h = loadOffscreen();
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: true, gain: 100 });
+    assert.deepStrictEqual(h.log, []);
+    assert.equal(h.activeCount(), 1);
+  });
+
+  it("a suspended context is resumed", async () => {
+    const h = loadOffscreen({ suspended: true });
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: true, gain: 100 });
+    assert.deepStrictEqual(h.log, ["ctx.resume"]);
+  });
+
+  it("a suspended context whose resume fails still registers the state", async () => {
+    const h = loadOffscreen({ suspended: true, resumeFails: true });
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: true, gain: 100 });
+    assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] AudioContext.resume() failed: resume failed"]);
+    assert.equal(h.activeCount(), 1);
+  });
+
+  for (const failOn of ["createMediaStreamSource", "createDynamicsCompressor"]) {
+    it(`${failOn} failing after the context exists releases track stop then ctx.close`, async () => {
+      const h = loadOffscreen({ failOn });
+      const result = await h.setGain();
+      assert.deepStrictEqual(result, { ok: false, error: `${failOn} failed` });
+      assert.deepStrictEqual(h.log, ["track.stop", "ctx.close"]);
+      assert.equal(h.activeCount(), 0);
+    });
+  }
+
+  it("a failing ctx.close does not hide the original error", async () => {
+    const h = loadOffscreen({ failOn: "createGain", closeFails: true });
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: false, error: "createGain failed" });
+    assert.deepStrictEqual(h.log, ["track.stop", "ctx.close"]);
+  });
+
+  // 失敗経路は throw 前の解放に加え、外側の catch でも track.stop を呼ぶ（stop は冪等）。
+  // 契約は「ctx.close は 1 回だけ、その前に track.stop」なので、そこだけを確かめる。
+  const closedOnceAfterStop = (log) => ({
+    closes: log.filter((entry) => entry === "ctx.close").length,
+    stoppedBeforeClose: log.indexOf("track.stop") < log.indexOf("ctx.close"),
+  });
+
+  it("a pagehide during init closes the context once", async () => {
+    const h = loadOffscreen({ deferStream: true });
+    const pending = h.setGainPending();
+    h.pagehide();
+    h.resolveStream();
+    const result = await pending;
+    assert.deepStrictEqual(result, { ok: false, error: "cleanup-during-init" });
+    assert.deepStrictEqual(closedOnceAfterStop(h.log), { closes: 1, stoppedBeforeClose: true });
+    assert.equal(h.activeCount(), 0);
+  });
+
+  it("a release-all during init closes the context once", async () => {
+    const h = loadOffscreen({ deferStream: true });
+    const pending = h.setGainPending();
+    // RELEASE_ALL は初期化の完了を待つので、stream を渡してから両方の完了を待つ。
+    const releasing = h.command(G.Offscreen.ACTION_VOLUME_RELEASE_ALL);
+    h.resolveStream();
+    const result = await pending;
+    await releasing;
+    assert.deepStrictEqual(result, { ok: false, error: "release-all-during-init" });
+    assert.deepStrictEqual(closedOnceAfterStop(h.log), { closes: 1, stoppedBeforeClose: true });
+    assert.equal(h.activeCount(), 0);
+  });
+
+  it("a capture stream that is already inactive is disposed and reported", async () => {
+    const h = loadOffscreen({ streamInactive: true });
+    const result = await h.setGain();
+    assert.deepStrictEqual(result, { ok: false, error: "capture-stream-ended-during-init" });
+    assert.deepStrictEqual(closedOnceAfterStop(h.log), { closes: 1, stoppedBeforeClose: true });
+    assert.deepStrictEqual(h.sentToBackground, [ENDED]);
+    assert.equal(h.activeCount(), 0);
+  });
+
+  it("an ended track after init disposes the state and reports to the background", async () => {
+    const h = loadOffscreen();
+    await h.setGain();
+    h.streams[0].endTrack();
+    await settle();
+    assert.deepStrictEqual(h.log, ["track.stop", "ctx.close"]);
+    assert.deepStrictEqual(h.sentToBackground, [ENDED]);
+    assert.equal(h.activeCount(), 0);
+  });
+
+  it("an inactive stream after init disposes the state and reports to the background", async () => {
+    const h = loadOffscreen();
+    await h.setGain();
+    h.streams[0].endStream();
+    await settle();
+    assert.deepStrictEqual(h.log, ["track.stop", "ctx.close"]);
+    assert.deepStrictEqual(h.sentToBackground, [ENDED]);
+    assert.equal(h.activeCount(), 0);
+  });
 });
 
-test("offscreen: 正常な初期化では ctx を閉じず state を登録する", async () => {
-  const h = loadOffscreen();
-  const result = await h.setGain();
-  assert.equal(result.error, undefined);
-  assert.equal(result.ok, true);
-  assert.deepEqual(h.log, []);
-  assert.equal(h.activeCount(), 1);
+describe("volumeSetGain", () => {
+  const rejected = (error) => ({ ok: false, error });
+
+  describe("tab id", () => {
+    it("tab id 0", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ tabId: 0 }), rejected("invalid-tab-id"));
+    });
+
+    it("a fractional tab id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ tabId: 1.5 }), rejected("invalid-tab-id"));
+    });
+
+    it("tab id 1, the smallest valid id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ tabId: 1 }), { ok: true, gain: 100 });
+    });
+  });
+
+  describe("stream id for a new capture", () => {
+    it("a missing stream id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: undefined }), rejected("invalid-stream-id"));
+      assert.deepStrictEqual(h.constraints, []);
+    });
+
+    it("a stream id that is not a string", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: 12345 }), rejected("invalid-stream-id"));
+    });
+
+    it("a 3-character stream id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "abc" }), rejected("invalid-stream-id"));
+    });
+
+    it("a 4-character stream id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "abcd" }), { ok: true, gain: 100 });
+    });
+
+    it("a 1024-character stream id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "a".repeat(1024) }), { ok: true, gain: 100 });
+    });
+
+    it("a 1025-character stream id", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "a".repeat(1025) }), rejected("invalid-stream-id"));
+    });
+
+    it("a stream id with a space", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "abcd efgh" }), rejected("invalid-stream-id"));
+    });
+
+    it("a stream id with a non-ASCII character", async () => {
+      const h = loadOffscreen();
+      assert.deepStrictEqual(await h.setGain({ streamId: "stream-あい" }), rejected("invalid-stream-id"));
+    });
+  });
+
+  it("a release-all that is still running", async () => {
+    const h = loadOffscreen();
+    const releasing = h.command(G.Offscreen.ACTION_VOLUME_RELEASE_ALL);
+    assert.deepStrictEqual(await h.setGain(), rejected("release-all-in-progress"));
+    await releasing;
+    assert.deepStrictEqual(h.constraints, []);
+  });
+
+  it("a second request for a tab that already has a state needs no stream id", async () => {
+    const h = loadOffscreen();
+    await h.setGain({ gain: 100 });
+    const second = await h.setGain({ streamId: undefined, gain: 200 });
+    assert.deepStrictEqual(second, { ok: true, gain: 200 });
+    assert.equal(h.constraints.length, 1);
+  });
+
+  it("a request that arrives while the first init is pending shares it", async () => {
+    const h = loadOffscreen({ deferStream: true });
+    const first = h.setGainPending({ gain: 100 });
+    const second = h.setGainPending({ streamId: undefined, gain: 150 });
+    h.resolveStream();
+    assert.deepStrictEqual(await first, { ok: true, gain: 100 });
+    assert.deepStrictEqual(await second, { ok: true, gain: 150 });
+    assert.equal(h.constraints.length, 1);
+  });
+
+  it("a request that arrives while the first init fails has no state to reuse", async () => {
+    const h = loadOffscreen({ streamFails: true });
+    const first = h.setGainPending();
+    const second = h.setGainPending({ streamId: undefined });
+    assert.deepStrictEqual(await first, { ok: false, error: "getUserMedia 2 failed" });
+    assert.deepStrictEqual(await second, rejected("invalid-stream-id"));
+  });
+
+  it("a state whose stream went inactive without an event is replaced by a new capture", async () => {
+    const h = loadOffscreen();
+    await h.setGain();
+    h.streams[0].stream.active = false;
+    const result = await h.setGain({ streamId: "second-stream-id" });
+    assert.deepStrictEqual(result, { ok: true, gain: 100 });
+    assert.deepStrictEqual(h.sentToBackground, [ENDED]);
+    assert.deepStrictEqual(h.log, ["track.stop", "ctx.close"]);
+    assert.equal(h.contexts.length, 2);
+    assert.equal(h.activeCount(), 1);
+  });
+
+  it("a state whose stream went inactive without an event and no new stream id", async () => {
+    const h = loadOffscreen();
+    await h.setGain();
+    h.streams[0].stream.active = false;
+    assert.deepStrictEqual(await h.setGain({ streamId: undefined }), rejected("invalid-stream-id"));
+    assert.equal(h.activeCount(), 0);
+  });
+
+  it("a gain above the maximum is clamped", async () => {
+    const h = loadOffscreen();
+    assert.deepStrictEqual(await h.setGain({ gain: 9999 }), { ok: true, gain: 300 });
+  });
 });

@@ -1,10 +1,14 @@
 "use strict";
-const test = require("node:test");
+// 判定: 残す。storage の初期取得・通知を受けてカードを除去する流れは、search-fixer.js を vm で動かす層でしか証明できない
+// （純粋な正規化・照合の境界値は search-fixer-channels.test.js などが持つ）。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { SearchFixer, StorageKeys, Actions, SenderCheck } = require("./_load-actions");
+
+const source = fs.readFileSync(path.join(__dirname, "../src/content/search-fixer.js"), "utf8");
 
 const fixture = (pathname) => {
   const cards = [];
@@ -40,7 +44,7 @@ const fixture = (pathname) => {
         onChanged: { addListener: (fn) => { changed = fn; } } } },
     MutationObserver: class { observe() {} disconnect() {} },
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, clearTimeout() {}, clearInterval() {} });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/content/search-fixer.js"), "utf8"), context);
+  vm.runInContext(source, context);
   const settings = { [StorageKeys.SEARCH_FIXER_ENABLED]: true,
     [StorageKeys.SEARCH_FIXER_FEATURES]: { channelBlocklist: true } };
   return { card,
@@ -49,35 +53,74 @@ const fixture = (pathname) => {
     navigate() { events["yt-navigate-finish"](); } };
 };
 
-for (const pathname of ["/results", "/feed/subscriptions"]) {
-  test(`チャンネル除外 ${pathname}: 未登録・登録・解除をstorage通知から反映`, async () => {
-    const f = fixture(pathname);
-    const unknown = f.card("@unknown");
-    const blocked = f.card("@blocked");
-    await f.initial([{ key: "@BLOCKED", name: "blocked" }]);
-    assert.equal(unknown.isConnected, true);
-    assert.equal(blocked.isConnected, false);
-    if (pathname === "/results") assert.ok(unknown.button, "未登録カードに登録ボタン");
-    f.change([{ key: "@unknown" }]);
-    assert.equal(unknown.isConnected, false, "追加通知で既存カードを除外");
-    f.change([]);
-    const restored = f.card("@unknown");
-    f.navigate();
-    assert.equal(restored.isConnected, true, "解除後に新たに描画したカードは保持");
-    if (pathname === "/results") assert.ok(restored.button, "空一覧でも登録ボタン");
-  });
+const connected = (...cards) => cards.map((card) => card.isConnected);
 
-  test(`チャンネル除外 ${pathname}: 500件上限と初期取得より新しい通知を優先`, async () => {
-    const f = fixture(pathname);
-    const first = f.card("@channel0");
-    const last = f.card("@channel499");
-    const overflow = f.card("@channel500");
-    const stale = f.card("@stale");
-    f.change(Array.from({ length: 501 }, (_, i) => ({ key: `@channel${i}` })));
-    await f.initial([{ key: "@stale" }]);
-    assert.equal(first.isConnected, false);
-    assert.equal(last.isConnected, false);
-    assert.equal(overflow.isConnected, true);
-    assert.equal(stale.isConnected, true, "古い初期値で巻き戻さない");
+describe("channel blocklist", () => {
+  for (const pathname of ["/results", "/feed/subscriptions"]) {
+    describe(pathname, () => {
+      it("the stored list removes a listed channel and keeps an unlisted one", async () => {
+        const f = fixture(pathname);
+        const unknown = f.card("@unknown");
+        const blocked = f.card("@blocked");
+        await f.initial([{ key: "@BLOCKED", name: "blocked" }]);
+        assert.deepStrictEqual(connected(unknown, blocked), [true, false]);
+      });
+
+      it("an added entry removes the card already on screen", async () => {
+        const f = fixture(pathname);
+        const unknown = f.card("@unknown");
+        await f.initial([]);
+        f.change([{ key: "@unknown" }]);
+        assert.deepStrictEqual(connected(unknown), [false]);
+      });
+
+      it("a card rendered after the entry was cleared is kept", async () => {
+        const f = fixture(pathname);
+        f.card("@unknown");
+        await f.initial([]);
+        f.change([{ key: "@unknown" }]);
+        f.change([]);
+        const restored = f.card("@unknown");
+        f.navigate();
+        assert.deepStrictEqual(connected(restored), [true]);
+      });
+
+      it("the first 500 entries are applied and the 501st is ignored", async () => {
+        const f = fixture(pathname);
+        const first = f.card("@channel0");
+        const last = f.card("@channel499");
+        const overflow = f.card("@channel500");
+        f.change(Array.from({ length: 501 }, (_, i) => ({ key: `@channel${i}` })));
+        await f.initial([]);
+        assert.deepStrictEqual(connected(first, last, overflow), [false, false, true]);
+      });
+
+      it("a notification that arrived before the initial read is not rolled back by it", async () => {
+        const f = fixture(pathname);
+        const stale = f.card("@stale");
+        f.change([{ key: "@other" }]);
+        await f.initial([{ key: "@stale" }]);
+        assert.deepStrictEqual(connected(stale), [true]);
+      });
+    });
+  }
+
+  describe("/results", () => {
+    it("an unlisted card gets a block button", async () => {
+      const f = fixture("/results");
+      const unknown = f.card("@unknown");
+      await f.initial([{ key: "@blocked" }]);
+      assert.ok(unknown.button);
+    });
+
+    it("a card rendered when the list is empty gets a block button", async () => {
+      const f = fixture("/results");
+      f.card("@unknown");
+      await f.initial([{ key: "@unknown" }]);
+      f.change([]);
+      const restored = f.card("@unknown");
+      f.navigate();
+      assert.ok(restored.button);
+    });
   });
-}
+});

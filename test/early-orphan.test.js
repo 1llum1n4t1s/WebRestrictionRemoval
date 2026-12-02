@@ -2,7 +2,9 @@
 // document_start の early script が付けた pre クラスは、拡張機能の無効化・更新で context が失効した後も
 // ページに残る。失効後は chrome.* のイベントが届かないため、early-framework は chrome に依存しない
 // DOM 側の契機（visibilitychange / focus / pageshow）で失効を検知して撤去する必要がある。
-const test = require("node:test");
+// 判定: 残す。DOM の復帰イベントでの撤去は early-framework.test.js（chrome イベント側）と別の経路で、
+// 実スクリプトを vm で動かす層でしか証明できない。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -23,6 +25,7 @@ const CASES = [
     classes: ["__cpa-x-right-pane", "__cpa-x-trends"],
   },
 ];
+const EVENTS = [["document", "visibilitychange"], ["window", "focus"], ["window", "pageshow"]];
 
 class FakeClassList {
   constructor() { this.values = new Set(); }
@@ -70,33 +73,37 @@ const load = async (file, stored) => {
     fire(kind, type) { (kind === "document" ? documentListeners : windowListeners).get(type)?.({}); },
     orphan() { chrome.runtime.id = undefined; },
     applied: () => [...root.classList.values].sort(),
+    listeners: () => documentListeners.size + windowListeners.size,
   };
 };
 
 for (const { name, stored, classes } of CASES) {
-  for (const [kind, type] of [["document", "visibilitychange"], ["window", "focus"], ["window", "pageshow"]]) {
-    test(`${name}: context 失効後に ${type} で pre クラスを撤去する（chrome イベントなし）`, async () => {
+  describe(name, () => {
+    it("applies the pre classes on load", async () => {
       const h = await load(name, stored);
-      assert.deepEqual(h.applied(), [...classes].sort());
-      h.orphan();
-      h.fire(kind, type);
-      assert.deepEqual(h.applied(), []);
-      // 撤去後は監視を残さない。
-      assert.equal(h.documentListeners.size + h.windowListeners.size, 0);
+      assert.deepStrictEqual(h.applied(), [...classes].sort());
     });
-  }
 
-  test(`${name}: context が有効な間は DOM イベントで pre クラスを外さない`, async () => {
-    const h = await load(name, stored);
-    h.fire("document", "visibilitychange");
-    h.fire("window", "focus");
-    h.fire("window", "pageshow");
-    assert.deepEqual(h.applied(), [...classes].sort());
-  });
+    for (const [kind, type] of EVENTS) {
+      it(`${type} after the context is gone removes the pre classes and every DOM listener`, async () => {
+        const h = await load(name, stored);
+        h.orphan();
+        h.fire(kind, type);
+        assert.deepStrictEqual({ classes: h.applied(), listeners: h.listeners() }, { classes: [], listeners: 0 });
+      });
+    }
 
-  test(`${name}: pre クラスを付けていない（OFF）間は DOM 側の監視を張らない`, async () => {
-    const h = await load(name, {});
-    assert.deepEqual(h.applied(), []);
-    assert.equal(h.documentListeners.size + h.windowListeners.size, 0);
+    it("DOM events while the context is valid keep the pre classes", async () => {
+      const h = await load(name, stored);
+      h.fire("document", "visibilitychange");
+      h.fire("window", "focus");
+      h.fire("window", "pageshow");
+      assert.deepStrictEqual(h.applied(), [...classes].sort());
+    });
+
+    it("no pre classes (feature off) means no DOM listeners", async () => {
+      const h = await load(name, {});
+      assert.deepStrictEqual({ classes: h.applied(), listeners: h.listeners() }, { classes: [], listeners: 0 });
+    });
   });
 }
