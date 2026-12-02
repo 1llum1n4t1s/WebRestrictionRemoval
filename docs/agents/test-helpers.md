@@ -14,4 +14,4 @@
 
 ## C# の検証（対象外）
 
-`tests/R2Transfer/Run.ps1`（`TransferTests.cs` / `PureFunctionTests.cs`）/ `tests/Publishers/Run.ps1`（`PublisherPureTests.cs`）/ `tests/Common/CaseRunner.cs`: C# の検証（`bun --bun run test` の対象外）。R2 の転送・安全確認と純粋関数、CwsPublisher / Publish-Amo の通信なし純粋関数。`pwsh -NoProfile -File tests/R2Transfer/Run.ps1 -WorkRoot <未使用の絶対パス>` と `pwsh -NoProfile -File tests/Publishers/Run.ps1`。共通の実行器 CaseRunner を各自 Add-Type するため、2 つを同じ pwsh で続けて実行しない（型が重複する）。既知の不具合は SKIP で記録
+`tests/R2Transfer/Run.ps1`（`TransferTests.cs` / `PureFunctionTests.cs`）/ `tests/Publishers/Run.ps1`（`PublisherPureTests.cs`）/ `tests/Common/CaseRunner.cs`: C# の検証（`bun --bun run test` の対象外）。R2 の転送・安全確認と純粋関数、CwsPublisher / Publish-Amo の通信なし純粋関数。`pwsh -NoProfile -File tests/R2Transfer/Run.ps1 -WorkRoot <未使用の絶対パス>` と `pwsh -NoProfile -File tests/Publishers/Run.ps1`。共通の実行器 CaseRunner を各自 Add-Type するため、2 つを同じ pwsh で続けて実行しない（型が重複する）。CI では `dependency-validation.yml` が別々のステップで両方を実行する。既知の不具合は SKIP で記録
