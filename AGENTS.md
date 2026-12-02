@@ -25,6 +25,7 @@ Vuora は Chrome / Firefox 拡張機能 (Manifest V3)。Web ブラウジング�
 - 外部通信・privacy-policy を変更する前に [docs/agents/privacy-exceptions.md](docs/agents/privacy-exceptions.md) を読む。
 - ビルド・デバッグ・Chrome 起動スクリプトを変更する前に [docs/agents/build-commands.md](docs/agents/build-commands.md) を読む。
 - テストを追加・変更する前に [docs/agents/test-files.md](docs/agents/test-files.md) を読む。
+  - 共通部品・設定・popup・background のテストは [docs/agents/test-core-files.md](docs/agents/test-core-files.md)、YouTube は [docs/agents/test-youtube-files.md](docs/agents/test-youtube-files.md)、search-fixer は [docs/agents/test-search-fixer-files.md](docs/agents/test-search-fixer-files.md)、サイト別・メディア機能は [docs/agents/test-site-files.md](docs/agents/test-site-files.md)、共有ヘルパー・テスト外の検証は [docs/agents/test-helpers.md](docs/agents/test-helpers.md) を読む。
 - 依存・overrides・Dependabot を変更する前に [docs/agents/dependency-policy.md](docs/agents/dependency-policy.md) を読む。
 - ストア提出・公開 workflow・CWS 申請を変更する前に [docs/agents/store-publishing.md](docs/agents/store-publishing.md) を読む。
 - CI の中間成果物（R2）を変更する前に [docs/agents/ci-artifacts.md](docs/agents/ci-artifacts.md) を読む。
