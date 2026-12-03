@@ -1074,10 +1074,10 @@
     "message": "왼쪽 사이드바의 \"Shorts\" 항목을 제거합니다(펼친 형태와 접은 형태 모두)."
   },
   "feat_sf_subsLeftnavInjectAll_label": {
-    "message": "왼쪽 메뉴에 전체 구독 표시"
+    "message": "왼쪽 메뉴의 구독 목록을 Vuora 버전으로 사용"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "왼쪽 사이드바의 구독 목록을 전체 채널로 바꿔 표시합니다. YouTube에서 선택한 정렬을 따르며 라이브 중인 채널이 맨 위에 옵니다."
+    "message": "꺼져 있으면 이 설정은 왼쪽 메뉴의 구독 섹션을 변경하지 않습니다. 켜면 YouTube에서 선택한 정렬 순서대로 모든 구독을 표시하고 라이브 중인 채널을 맨 위에 둡니다(라이브 채널을 판별하기 위해 구독 피드의 첫 페이지를 읽습니다)."
   },
   "subsLeftnavLiveLabel": {
     "message": "라이브 중"

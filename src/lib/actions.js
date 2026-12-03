@@ -534,15 +534,85 @@ const SearchFixer = Object.freeze({
   },
 
   /**
+   * /feed/subscriptions の ytInitialData（1 ページ目）から配信中チャンネルを拾う（純粋関数）。
+   * lockupViewModel のサムネ下端バッジが THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE のものだけを配信中とする
+   * （タイトル文字列の "LIVE" では判定しない）。走査は深さ・ノード数に上限を設け、配信中は最大 500 件。
+   *
+   * @param {*} data ytInitialData
+   * @returns {{ids:Set<string>, handles:Set<string>}} ids は UC… の ID、handles は小文字の "@handle"
+   */
+  parseSubsFeedLive(data) {
+    const ids = new Set();
+    const handles = new Set();
+    const result = { ids, handles };
+    if (!data || typeof data !== "object") return result;
+    const MAX_DEPTH = 40;
+    const MAX_NODES = 200000;
+    const MAX_LIVE = 500;
+    const isLive = (lockup) => {
+      const overlays = lockup?.contentImage?.thumbnailViewModel?.overlays;
+      if (!Array.isArray(overlays)) return false;
+      return overlays.some((o) => {
+        const badges = o?.thumbnailBottomOverlayViewModel?.badges;
+        return Array.isArray(badges)
+          && badges.some((b) => b?.thumbnailBadgeViewModel?.badgeStyle === "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE");
+      });
+    };
+    const browseOf = (lockup) => {
+      const direct = lockup?.metadata?.lockupMetadataViewModel?.image?.decoratedAvatarViewModel
+        ?.rendererContext?.commandContext?.onTap?.innertubeCommand?.browseEndpoint;
+      if (typeof direct?.browseId === "string" && /^UC[\w-]{22}$/.test(direct.browseId)) return direct;
+      const rows = lockup?.metadata?.contentMetadataViewModel?.metadataRows;
+      if (!Array.isArray(rows)) return null;
+      for (const row of rows) {
+        for (const part of Array.isArray(row?.metadataParts) ? row.metadataParts : []) {
+          for (const run of Array.isArray(part?.text?.commandRuns) ? part.text.commandRuns : []) {
+            const be = run?.onTap?.innertubeCommand?.browseEndpoint;
+            if (typeof be?.browseId === "string" && /^UC[\w-]{22}$/.test(be.browseId)) return be;
+          }
+        }
+      }
+      return null;
+    };
+    const stack = [[data, 0]];
+    let nodes = 0;
+    while (stack.length > 0 && nodes < MAX_NODES && ids.size < MAX_LIVE) {
+      const [node, depth] = stack.pop();
+      nodes++;
+      if (!node || typeof node !== "object") continue;
+      const lockup = node.lockupViewModel;
+      if (lockup && typeof lockup === "object") {
+        const be = isLive(lockup) ? browseOf(lockup) : null;
+        if (be) {
+          ids.add(be.browseId);
+          const h = SearchFixer.extractHandleFromHref(be.canonicalBaseUrl);
+          if (h) handles.add(h.toLowerCase());
+        }
+        continue;
+      }
+      if (depth >= MAX_DEPTH) continue;
+      const children = Array.isArray(node) ? node : Object.values(node);
+      // 後ろから積んで、先頭の項目から処理する
+      for (let i = children.length - 1; i >= 0; i--) {
+        if (children[i] && typeof children[i] === "object") stack.push([children[i], depth + 1]);
+      }
+    }
+    return result;
+  },
+
+  /**
    * leftnav に描画する登録チャンネルの並びを決める（純粋関数）。
-   * 配信中の guide 項目 → 配信中でない guide 項目 → guide に無い feed 項目（最後の棚を先、他の棚を後）。
+   * 配信中の guide 項目 → 配信中の追加分（guide 外）→ 配信中でない guide 項目 → 追加分の残り
+   * （追加分は最後の棚を先、他の棚を後）。
    * 要素は buildSubsLeftnavEntry の入力 {handle, name, href, avatarUrl} に key/live/fresh を足した形。
    *
    * @param {Array|null|undefined} guideEntries normalizeGuideSubsPayload の entries
    * @param {Array|null|undefined} feedList {channelId?, handle?, name, href, avatarUrl, shelf?} の配列（feed 順）
+   * @param {{ids?:Iterable<string>, handles?:Iterable<string>}|null} [feedLive] parseSubsFeedLive の結果。
+   *   省略時は追加分をすべて非配信として扱う（従来と同じ結果）。
    * @returns {Array<{key:string,handle:string,name:string,href:string,avatarUrl:string,live:boolean,fresh:boolean}>}
    */
-  planSubsLeftnav(guideEntries, feedList) {
+  planSubsLeftnav(guideEntries, feedList, feedLive) {
     if (!Array.isArray(guideEntries) || guideEntries.length === 0) return [];
     const normHandle = (h) => (typeof h === "string" && h ? (h.startsWith("@") ? h : "@" + h).toLowerCase() : "");
     const guideIds = new Set();
@@ -558,7 +628,9 @@ const SearchFixer = Object.freeze({
         live: g.live === true, fresh: g.fresh === true,
       });
     }
-    const out = guide.filter((g) => g.live).concat(guide.filter((g) => !g.live));
+    const toSet = (v) => new Set(Array.isArray(v) || v instanceof Set ? [...v].filter((x) => typeof x === "string") : []);
+    const liveIds = toSet(feedLive?.ids);
+    const liveHandles = new Set([...toSet(feedLive?.handles)].map(normHandle));
     // sessionStorage は同一オリジンのページから書き換え得るため、文字列でない項目は捨てる（欠落は許可）。
     const okStr = (v) => v === undefined || typeof v === "string";
     const feed = Array.isArray(feedList)
@@ -579,14 +651,15 @@ const SearchFixer = Object.freeze({
       if (id && h) seen.add(h);
       extras.push({
         key, handle: f.handle || id, name: f.name || "", href: f.href || "", avatarUrl: f.avatarUrl || "",
-        live: false, fresh: false, last: f.shelf === maxShelf,
+        live: Boolean((id && liveIds.has(id)) || (h && liveHandles.has(h))), fresh: false, last: f.shelf === maxShelf,
       });
     }
-    for (const e of extras.filter((x) => x.last).concat(extras.filter((x) => !x.last))) {
-      delete e.last;
-      out.push(e);
-    }
-    return out;
+    const orderedExtras = extras.filter((x) => x.last).concat(extras.filter((x) => !x.last));
+    for (const e of orderedExtras) delete e.last;
+    const liveGuide = guide.filter((g) => g.live);
+    const restGuide = guide.filter((g) => !g.live);
+    return liveGuide
+      .concat(orderedExtras.filter((e) => e.live), restGuide, orderedExtras.filter((e) => !e.live));
   },
 
   /** チャンネルブロックリストの登録上限。storage 肥大と検索ページの照合コストの上限を兼ねる。 */
@@ -666,6 +739,10 @@ const SearchFixer = Object.freeze({
   SUBS_FETCH_TIMEOUT_MS: 15000,
   /** 登録チャンネルカードのサムネ取得同時実行数。 */
   SUBS_THUMB_FETCH_CONCURRENCY: 2,
+  /** /feed/subscriptions 1 ページ目から拾った配信中情報を新鮮とみなす期間（3 分）。 */
+  SUBS_LIVE_TTL_MS: 180000,
+  /** 配信中情報の再取得に失敗しても古い値を使い続ける上限（10 分）。 */
+  SUBS_LIVE_STALE_MS: 600000,
 
   /**
    * タイトル / チャンネル名の文字種から、そのカードが自国コンテンツか判定する（純粋関数）。

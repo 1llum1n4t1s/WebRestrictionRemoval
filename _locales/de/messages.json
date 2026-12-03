@@ -1074,10 +1074,10 @@
     "message": "Den Eintrag „Shorts“ aus der linken Seitenleiste entfernen (ausgeklappt und eingeklappt)."
   },
   "feat_sf_subsLeftnavInjectAll_label": {
-    "message": "Alle Abos im linken Menü anzeigen"
+    "message": "Vuora-Abo-Liste im linken Menü verwenden"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Die Liste „Abos“ in der linken Seitenleiste durch alle Kanäle ersetzen, in der bei YouTube gewählten Sortierung und mit Live-Kanälen zuerst."
+    "message": "Wenn AUS, nimmt diese Einstellung keine Änderungen am Bereich „Abos“ im linken Menü vor. Wenn AN, werden alle Abos in der bei YouTube gewählten Sortierung aufgelistet, Live-Kanäle zuerst (liest die erste Seite deines Abo-Feeds, um Live-Kanäle zu erkennen)."
   },
   "subsLeftnavLiveLabel": {
     "message": "Jetzt live"

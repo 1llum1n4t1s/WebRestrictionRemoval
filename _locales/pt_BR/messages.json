@@ -1074,10 +1074,10 @@
     "message": "Remove o item \"Shorts\" da barra lateral esquerda (nas formas expandida e recolhida)."
   },
   "feat_sf_subsLeftnavInjectAll_label": {
-    "message": "Mostrar todas as inscrições no menu esquerdo"
+    "message": "Usar a lista de inscrições do Vuora no menu esquerdo"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "Substitui a lista de Inscrições da barra lateral esquerda por todos os seus canais, na ordem escolhida no YouTube e com os canais ao vivo primeiro."
+    "message": "Desativado, esta configuração não faz nenhuma alteração na seção Inscrições do menu esquerdo. Ativado, todas as inscrições são listadas na ordem escolhida no YouTube, com os canais ao vivo primeiro (lê a primeira página do seu feed de inscrições para detectar canais ao vivo)."
   },
   "subsLeftnavLiveLabel": {
     "message": "Ao vivo"

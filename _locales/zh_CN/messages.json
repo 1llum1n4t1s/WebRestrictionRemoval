@@ -1074,10 +1074,10 @@
     "message": "移除左侧边栏中的“Shorts”条目（展开和收起两种形态）。"
   },
   "feat_sf_subsLeftnavInjectAll_label": {
-    "message": "在左侧菜单显示全部订阅"
+    "message": "在左侧菜单使用 Vuora 版订阅列表"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "将左侧边栏的“订阅”列表替换为全部频道，按你在 YouTube 中选择的排序显示，正在直播的频道排在最前。"
+    "message": "关闭时，此设置不会更改左侧菜单的“订阅”栏。开启后，按你在 YouTube 中选择的排序列出全部订阅，正在直播的频道排在最前（为判断直播状态，会读取订阅动态的第一页）。"
   },
   "subsLeftnavLiveLabel": {
     "message": "正在直播"

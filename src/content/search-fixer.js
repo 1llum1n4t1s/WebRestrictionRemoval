@@ -2103,6 +2103,16 @@
   let subsGuideSectionIndex = -1;
   /** @type {number} 非同期の描画結果を、OFF・遷移・新しい応答の後に捨てるための世代番号 */
   let subsRenderGen = 0;
+  /** 配信中取得（/feed/subscriptions の 1 ページ目）の結果。ページ内メモリだけに持ち、storage へは書かない。 */
+  /** @type {{at:number, accountId:string|null, ids:Set<string>, handles:Set<string>}|null} */
+  let subsLiveCache = null;
+  /** @type {Promise<object|null>|null} 同時に走らせる配信中取得は 1 本だけ */
+  let subsLiveInFlight = null;
+  let subsLiveAbort = null;
+  /** 最後に /feed/subscriptions へ GET を出した時刻（成功・失敗を問わない）と、連続の失敗回数 */
+  let subsLiveLastGetAt = 0;
+  let subsLiveFailures = 0;
+  const SUBS_LIVE_MAX_BODY_CHARS = 8 * 1024 * 1024;
 
   /** 中央ディスパッチャ: onSettingsChanged から呼ばれる。各機能内で OFF 時 cleanup を実施。 */
   function applySubsFeatures() {
@@ -2379,6 +2389,7 @@
     subsGuideSectionIndex = -1;
     removeSubsGuideListeners();
     abortSubsListFetch();
+    resetSubsLive();
     removeSubsList();
   }
 
@@ -2419,15 +2430,137 @@
     // OFF・遷移・新しい応答の後に届いた結果は捨てる。
     if (gen !== subsRenderGen || !f("subsLeftnavInjectAll")) return;
     if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
-    paintSubsLeftnav(payload.entries, feed || []);
+    const list = feed || [];
+    // まずキャッシュ（無ければ guide だけ）で描き、配信中の取得が済んだら描き直す。
+    const cached = readSubsLiveCache(true);
+    paintSubsLeftnav(payload.entries, list, cached);
+    if (!shouldScanSubsLive(payload, list)) return;
+    const live = await scanSubsLiveChannels();
+    if (gen !== subsRenderGen || !f("subsLeftnavInjectAll")) return;
+    if (!chrome.runtime?.id) { cleanupAllSearchFixerStateForOrphan(); return; }
+    if (live && live !== cached) paintSubsLeftnav(payload.entries, list, live);
+  }
+
+  /** 配信中の取得が要るか: タブ表示中・並べ替えが五十音順以外・guide に無い登録チャンネルがある。 */
+  function shouldScanSubsLive(payload, feed) {
+    if (!f("subsLeftnavInjectAll") || document.hidden) return false;
+    if (payload.sort === "CHANNEL_ALPHABETICAL") return false;
+    const guideIds = new Set(payload.entries.map((e) => e.id));
+    return SearchFixer.planSubsLeftnav(payload.entries, feed).some((p) => !guideIds.has(p.key));
+  }
+
+  /** 保持中の配信中取得結果。アカウントが違えば捨てる。stale=true なら SUBS_LIVE_STALE_MS 以内まで使う。 */
+  function readSubsLiveCache(stale) {
+    const c = subsLiveCache;
+    if (!c) return null;
+    const age = Date.now() - c.at;
+    if (c.accountId !== getCurrentYouTubeAccountId() || age >= SearchFixer.SUBS_LIVE_STALE_MS) {
+      subsLiveCache = null;
+      return null;
+    }
+    return age < (stale ? SearchFixer.SUBS_LIVE_STALE_MS : SearchFixer.SUBS_LIVE_TTL_MS) ? c : null;
+  }
+
+  /** 進行中の配信中取得を中止し、結果・待ち時間を破棄する。 */
+  function resetSubsLive() {
+    try { subsLiveAbort?.abort(); } catch {}
+    subsLiveAbort = null;
+    subsLiveInFlight = null;
+    subsLiveCache = null;
+    subsLiveLastGetAt = 0;
+    subsLiveFailures = 0;
+  }
+
+  /** 次の GET を出せるまでの待ち時間。成功後は TTL、失敗が続くと TTL から倍々で、上限は STALE。 */
+  function subsLiveGetWaitMs() {
+    const n = Math.max(0, subsLiveFailures - 1);
+    return Math.min(SearchFixer.SUBS_LIVE_STALE_MS, SearchFixer.SUBS_LIVE_TTL_MS * 2 ** n);
+  }
+
+  /**
+   * /feed/subscriptions の 1 ページ目だけから配信中チャンネルを得る（続きのページ・POST・Cookie の読み取りはしない）。
+   * 同時に 1 本だけ。GET は成功・失敗を問わず「最後に GET を出した時刻から待ち時間以内」には出さない
+   * （document から読む経路は GET ではないので対象外）。出せないときは STALE 以内の前回結果を返す。
+   */
+  function scanSubsLiveChannels() {
+    const fresh = readSubsLiveCache(false);
+    if (fresh) return Promise.resolve(fresh);
+    if (subsLiveInFlight) return subsLiveInFlight;
+    const stale = () => readSubsLiveCache(true);
+    const fromDocument = readSubsFeedFromDocument();
+    if (!fromDocument && subsLiveLastGetAt > 0 && Date.now() - subsLiveLastGetAt < subsLiveGetWaitMs()) {
+      return Promise.resolve(stale());
+    }
+    const abort = new AbortController();
+    subsLiveAbort = abort;
+    const run = (async () => {
+      await null; // document 経路でも finally が subsLiveInFlight の代入より後に走るようにする
+      try {
+        const json = fromDocument || await fetchSubsFeedFirstPage(abort.signal);
+        if (abort.signal.aborted) return null;
+        if (!json) throw new Error("no-data");
+        const live = SearchFixer.parseSubsFeedLive(json);
+        subsLiveCache = { at: Date.now(), accountId: getCurrentYouTubeAccountId(), ids: live.ids, handles: live.handles };
+        subsLiveFailures = 0;
+        return subsLiveCache;
+      } catch {
+        if (abort.signal.aborted) return null;
+        subsLiveFailures++;
+        return stale();
+      } finally {
+        if (subsLiveInFlight === run) {
+          subsLiveInFlight = null;
+          subsLiveAbort = null;
+        }
+      }
+    })();
+    subsLiveInFlight = run;
+    return run;
+  }
+
+  /**
+   * 表示中の /feed/subscriptions の ytInitialData。読込後に SPA 遷移が無く、読込から TTL 以内のときだけ使う
+   * （document の中身は読込時のままで、古くなるため）。使えなければ null。
+   */
+  function readSubsFeedFromDocument() {
+    if (location.pathname !== "/feed/subscriptions" || subsSpaNavigated) return null;
+    if (typeof performance === "undefined" || performance.now() >= SearchFixer.SUBS_LIVE_TTL_MS) return null;
+    for (const s of document.querySelectorAll("script")) {
+      const t = s.textContent || "";
+      if (t.indexOf("ytInitialData") === -1) continue;
+      const raw = extractVarAssignmentJson(t, "ytInitialData");
+      if (!raw) continue;
+      try { return JSON.parse(raw); } catch { /* 次の script を試す */ }
+    }
+    return null;
+  }
+
+  /** 同一オリジン GET で /feed/subscriptions の 1 ページ目の ytInitialData を取る。 */
+  async function fetchSubsFeedFirstPage(signal) {
+    subsLiveLastGetAt = Date.now();
+    const res = await fetch("/feed/subscriptions", {
+      credentials: "same-origin",
+      redirect: "manual",
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SearchFixer.SUBS_FETCH_TIMEOUT_MS)]),
+    });
+    if (!res.ok) return null;
+    // Content-Length が上限超えなら本文を読まずに失敗扱いにする。
+    const declared = Number(res.headers?.get?.("content-length"));
+    if (Number.isFinite(declared) && declared > SUBS_LIVE_MAX_BODY_CHARS) return null;
+    const html = await res.text();
+    // parse 前の上限（Content-Length が無い・偽りのときの保険。読み込み後の文字数で判定する）。
+    if (typeof html !== "string" || html.length > SUBS_LIVE_MAX_BODY_CHARS) return null;
+    const raw = extractVarAssignmentJson(html, "ytInitialData");
+    return raw ? JSON.parse(raw) : null;
   }
 
   /** guide の並び（配信中が先頭）＋ feed の追加分を、登録欄 #items の自前コンテナへ冪等に描画する。 */
-  function paintSubsLeftnav(entries, feed) {
+  function paintSubsLeftnav(entries, feed, live) {
     const section = findSubsSection();
     const items = section?.querySelector("#items");
     if (!items) return;
-    const plan = SearchFixer.planSubsLeftnav(entries, feed)
+    const plan = SearchFixer.planSubsLeftnav(entries, feed, live)
       .map((p) => ({ ...p, href: SearchFixer.normalizeChannelHref(p.href) }))
       .filter((p) => p.href !== "/" && p.name);
     if (plan.length === 0) {
@@ -4243,6 +4376,7 @@
     try { removeAllBlockButtons(); } catch {} // chrome API 非依存、orphan 後も安全
     try { abortForeignCountryFetch(); } catch {} // 同上（待ち行列破棄 + in-flight 中断）
     try { abortSubsListFetch(); } catch {}
+    try { resetSubsLive(); } catch {} // 配信中取得の中止とキャッシュ破棄
     try { teardownSubsLeftnav(); } catch {}
     try { abortSubsThumbnailFetches(); } catch {}
   }

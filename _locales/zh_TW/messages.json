@@ -1074,10 +1074,10 @@
     "message": "移除左側邊欄中的「Shorts」項目（展開與收合兩種形式皆移除）。"
   },
   "feat_sf_subsLeftnavInjectAll_label": {
-    "message": "在左側選單顯示所有訂閱內容"
+    "message": "在左側選單使用 Vuora 版訂閱內容清單"
   },
   "feat_sf_subsLeftnavInjectAll_desc": {
-    "message": "將左側邊欄的「訂閱內容」清單替換為全部頻道，依你在 YouTube 選擇的排序顯示，直播中的頻道排在最前。"
+    "message": "關閉時，此設定不會變更左側選單的「訂閱內容」區塊。開啟後，依你在 YouTube 選擇的排序列出所有訂閱，直播中的頻道排在最前（為判斷直播狀態，會讀取訂閱動態的第一頁）。"
   },
   "subsLeftnavLiveLabel": {
     "message": "直播中"

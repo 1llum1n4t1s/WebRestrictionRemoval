@@ -475,3 +475,87 @@ describe("planSubsLeftnav", () => {
     });
   });
 });
+
+describe("planSubsLeftnav の feed 配信中情報（第 3 引数）", () => {
+  const feed = [feedItem({ channelId: uc(5) }), feedItem({ channelId: uc(6), handle: "@Six" }), feedItem({ channelId: uc(7) })];
+  const guide = [g(1), g(2, { live: true })];
+
+  it("第 3 引数がなければ従来と同じ並びで追加分は非配信", () => {
+    const out = plan(guide, feed);
+    assert.deepEqual(keys(out), [uc(2), uc(1), uc(5), uc(6), uc(7)]);
+    assert.deepEqual(out.map((x) => x.live), [true, false, false, false, false]);
+    assert.deepEqual(plan(guide, feed, null), out);
+    assert.deepEqual(plan(guide, feed, {}), out);
+  });
+
+  it("配信中の guide → 配信中の追加分 → guide の残り → 追加分の残り", () => {
+    const out = plan(guide, feed, { ids: new Set([uc(7)]), handles: new Set() });
+    assert.deepEqual(keys(out), [uc(2), uc(7), uc(1), uc(5), uc(6)]);
+    assert.equal(out[1].live, true);
+    assert.equal(out[3].live, false);
+  });
+
+  it("handle だけの一致（大文字小文字違い）でも配信中にし、配列も受け付ける", () => {
+    const out = plan(guide, feed, { ids: [], handles: ["@six"] });
+    assert.deepEqual(keys(out), [uc(2), uc(6), uc(1), uc(5), uc(7)]);
+    assert.equal(out[1].live, true);
+  });
+
+  it("guide にある項目は第 3 引数で配信中にならない", () => {
+    assert.deepEqual(keys(plan([g(1), g(2)], [], { ids: new Set([uc(2)]) })), [uc(1), uc(2)]);
+  });
+
+  it("配信中の追加分の中では最後の棚を先にする", () => {
+    const f = [feedItem({ channelId: uc(5), shelf: 1 }), feedItem({ channelId: uc(6), shelf: 2 })];
+    assert.deepEqual(keys(plan([g(1)], f, { ids: new Set([uc(5), uc(6)]) })), [uc(6), uc(5), uc(1)]);
+  });
+});
+
+describe("parseSubsFeedLive", () => {
+  const { parseSubsFeedLive: parse } = globalThis.SearchFixer;
+  const badge = (style) => ({ thumbnailBottomOverlayViewModel: { badges: [{ thumbnailBadgeViewModel: { badgeStyle: style, text: "LIVE" } }] } });
+  const lockup = (id, { style = "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE", base } = {}) => ({
+    lockupViewModel: {
+      contentImage: { thumbnailViewModel: { overlays: [badge(style)] } },
+      metadata: { lockupMetadataViewModel: { image: { decoratedAvatarViewModel: { rendererContext: { commandContext: { onTap: { innertubeCommand: {
+        browseEndpoint: { browseId: id, ...(base ? { canonicalBaseUrl: base } : {}) },
+      } } } } } } } },
+    },
+  });
+  const item = (l) => ({ richItemRenderer: { content: l } });
+
+  it("グリッド直下と棚の中の配信中だけを拾い、handle も取る", () => {
+    const data = { contents: { richGridRenderer: { contents: [
+      item(lockup(uc(1), { base: "/@Alpha" })),
+      item(lockup(uc(2), { style: "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT" })),
+      { richSectionRenderer: { content: { richShelfRenderer: { contents: [item(lockup(uc(3)))] } } } },
+      item({ shortsLockupViewModel: {} }),
+    ] } } };
+    const r = parse(data);
+    assert.deepEqual([...r.ids], [uc(1), uc(3)]);
+    assert.deepEqual([...r.handles], ["@alpha"]);
+  });
+
+  it("不正な ID は採用せず、予備経路の browseId を使う", () => {
+    const bad = lockup("UCshort");
+    const fallback = lockup(uc(4));
+    fallback.lockupViewModel.metadata = { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ text: { commandRuns: [{ onTap: { innertubeCommand: { browseEndpoint: { browseId: uc(4) } } } }] } }] }] } };
+    assert.deepEqual([...parse([bad, fallback]).ids], [uc(4)]);
+  });
+
+  it("null・文字列は空の結果", () => {
+    assert.deepEqual([...parse(null).ids], []);
+    assert.deepEqual([...parse("x").handles], []);
+  });
+
+  it("配信中は最大 500 件", () => {
+    const many = Array.from({ length: 600 }, (_, i) => lockup(uc(i)));
+    assert.equal(parse(many).ids.size, 500);
+  });
+
+  it("深すぎる入れ子は走査しない", () => {
+    let deep = lockup(uc(1));
+    for (let i = 0; i < 60; i++) deep = { a: deep };
+    assert.equal(parse(deep).ids.size, 0);
+  });
+});
