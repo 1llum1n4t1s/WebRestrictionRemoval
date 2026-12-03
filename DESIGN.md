@@ -22,7 +22,7 @@ popup（設定 UI）、background（sender 検証・設定配布・権限処理�
 
 ### メモ帳
 
-popup の常時利用できるタブで、メモは 1 つです。本文は端末内で AES-256-GCM の暗号文だけを保存し、設定同期が ON のときは暗号文と鍵も別系統で `storage.sync` へ載せます。鍵も同期するため、Google アカウントにアクセスできる人には読めます。詳細は [メモ帳](docs/design/memo.md)。
+popup の常時利用できるタブで、メモは 1 つです。本文は端末内で AES-256-GCM の暗号文だけを保存し、設定同期が ON のときは暗号文と鍵も別系統で `storage.sync` へ載せます。鍵も同期するため、Google アカウントにアクセスできる人には読めます。詳細は [メモ帳](docs/design/memo.md)、同期の詳細は [メモ帳の同期](docs/design/memo-sync.md)。
 
 ### 手動の設定バックアップ
 
