@@ -1,4 +1,4 @@
-Vuora est une extension qui réunit dans une seule fenêtre contextuelle 13 fonctions pour rendre la navigation web de tous les jours plus confortable. À l’exception de la Pipette, les 12 fonctions peuvent être activées ou désactivées séparément, et toutes sont désactivées par défaut. Vous pouvez n’activer que celles que vous souhaitez utiliser.
+Vuora est une extension qui réunit dans une seule fenêtre contextuelle 14 fonctions pour rendre la navigation web de tous les jours plus confortable. À l’exception de la Pipette et du Bloc-notes, les 12 fonctions peuvent être activées ou désactivées séparément, et toutes sont désactivées par défaut. Vous pouvez n’activer que celles que vous souhaitez utiliser.
 
 ■ Fonctions principales
 
@@ -61,6 +61,9 @@ Vuora est une extension qui réunit dans une seule fenêtre contextuelle 13 fonc
 ・🎨 Pipette (toujours disponible)
   Prélevez une couleur à l’écran avec la pipette et copiez-la dans le presse-papiers en HEX, RGB ou HSL. Vous pouvez aussi coller un code couleur pour l’enregistrer. Les couleurs prélevées sont conservées sur votre appareil sous forme d’historique, jusqu’à 20 au maximum.
 
+・📝 Bloc-notes (toujours disponible)
+  Conservez une note de plusieurs lignes dans la fenêtre contextuelle. Elle est enregistrée chiffrée sur votre appareil. Si vous activez la synchronisation des réglages, la note est aussi synchronisée ; si elle est modifiée en même temps sur deux appareils, vous choisissez d’ajouter l’autre version à la fin ou de l’abandonner.
+
 ■ Utilisation
 
 1. Cliquez sur l’icône de la barre d’outils pour ouvrir la fenêtre contextuelle
@@ -74,7 +77,7 @@ Dans « Paramètres », vous pouvez synchroniser les réglages entre plusieurs
 
 ■ Confidentialité
 
-・Les réglages sont normalement enregistrés sur votre appareil. Ce n’est que si vous activez la synchronisation facultative des réglages que les réglages concernés sont partagés via le service de synchronisation du navigateur. La zone d’agrandissement de l’écran de jeu et la langue d’affichage choisie ne sont enregistrées que sur l’appareil et ne sont pas synchronisées
+・Les réglages sont normalement enregistrés sur votre appareil. Ce n’est que si vous activez la synchronisation facultative des réglages que les réglages concernés sont partagés via le service de synchronisation du navigateur. La zone d’agrandissement de l’écran de jeu et la langue d’affichage choisie ne sont enregistrées que sur l’appareil et ne sont pas synchronisées. La note du Bloc-notes est enregistrée chiffrée sur votre appareil. Lorsque la synchronisation des réglages est activée, la note chiffrée et sa clé sont aussi partagées via le service de synchronisation du navigateur ; toute personne ayant accès à votre compte de navigateur peut donc la lire
 ・Le contenu des pages consultées et l’audio des onglets ne sont ni collectés ni envoyés à des fins publicitaires, d’analyse ou de télémétrie. L’Amplificateur de volume se contente d’amplifier et de lire le son ; il n’enregistre, ne conserve ni n’envoie rien
 ・Les communications externes se limitent à ce qui est nécessaire aux fonctions suivantes que vous utilisez ou activez
   - Enregistrement d’images Instagram / TikTok / X : ce n’est que lorsque vous cliquez sur le bouton d’enregistrement que l’image est récupérée sur les serveurs de distribution d’images de chaque service (aucun cookie ni référent n’est envoyé)

@@ -1,4 +1,4 @@
-Vuora es una extensión que reúne en una sola ventana emergente 13 funciones para que la navegación web diaria resulte más cómoda. Las 12 funciones, salvo el Selector de color, se pueden activar y desactivar por separado, y todas están desactivadas de forma predeterminada. Puede activar solo las que quiera usar.
+Vuora es una extensión que reúne en una sola ventana emergente 14 funciones para que la navegación web diaria resulte más cómoda. Las 12 funciones, salvo el Selector de color y el Bloc de notas, se pueden activar y desactivar por separado, y todas están desactivadas de forma predeterminada. Puede activar solo las que quiera usar.
 
 ■ Funciones principales
 
@@ -61,6 +61,9 @@ Vuora es una extensión que reúne en una sola ventana emergente 13 funciones pa
 ・🎨 Selector de color (siempre disponible)
   Capture con el cuentagotas un color de la pantalla y cópielo al portapapeles en HEX, RGB o HSL. También puede pegar un código de color para registrarlo. Los colores capturados se guardan en su dispositivo como historial, hasta un máximo de 20.
 
+・📝 Bloc de notas (siempre disponible)
+  Guarde una nota de varias líneas en la ventana emergente. Se almacena cifrada en su dispositivo. Si activa la sincronización de ajustes, la nota también se sincroniza; si se edita a la vez en dos dispositivos, usted elige si la otra versión se añade al final o se descarta.
+
 ■ Cómo usar
 
 1. Haga clic en el icono de la barra de herramientas para abrir la ventana emergente
@@ -74,7 +77,7 @@ En «Ajustes» puede sincronizar la configuración entre varios equipos mediante
 
 ■ Privacidad
 
-・Los ajustes se guardan normalmente en su dispositivo. Solo si activa la sincronización opcional de ajustes, los ajustes correspondientes se comparten a través del servicio de sincronización del navegador. El área de ampliación de la pantalla de juego y el idioma de la interfaz elegido se guardan únicamente en el dispositivo y no se sincronizan
+・Los ajustes se guardan normalmente en su dispositivo. Solo si activa la sincronización opcional de ajustes, los ajustes correspondientes se comparten a través del servicio de sincronización del navegador. El área de ampliación de la pantalla de juego y el idioma de la interfaz elegido se guardan únicamente en el dispositivo y no se sincronizan. La nota del Bloc de notas se almacena cifrada en su dispositivo. Con la sincronización de ajustes activada, la nota cifrada y su clave también se comparten mediante el servicio de sincronización del navegador, por lo que quien pueda acceder a su cuenta del navegador puede leerla
 ・No se recopila ni se envía el contenido de las páginas que visita ni el audio de las pestañas con fines publicitarios, analíticos o de telemetría. El Amplificador de volumen solo amplifica y reproduce el audio; no graba, guarda ni envía nada
 ・Las comunicaciones externas se limitan a las necesarias para las siguientes funciones que usted utilice o active
   - Guardado de imágenes de Instagram / TikTok / X: solo cuando pulsa el botón de guardado, se obtiene la imagen de los servidores de distribución de imágenes de cada servicio (no se envían cookies ni referer)

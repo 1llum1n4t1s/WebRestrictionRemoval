@@ -2,17 +2,17 @@
 Firefox AMO Listing (English)
 ※ For Chrome Web Store, see webstore/store-listing.en.txt
 ※ For Japanese, see webstore/store-listing.firefox.ja.txt
-※ All 13 categories work on Firefox. The Volume Booster runs on a Firefox-only in-page audio pipeline (MediaElementSource), except on DRM-protected video sites.
+※ All 14 categories work on Firefox. The Volume Booster runs on a Firefox-only in-page audio pipeline (MediaElementSource), except on DRM-protected video sites.
 ============================================================
 
 ■ Name
 Vuora (Firefox)
 
 ■ Summary (250 chars max)
-Local tools: YouTube Enhancements, X Cleaner, Amazon totals/ranking/seller, Instagram/TikTok Cleaners, Volume Booster (non-DRM), Video Gamma, black-bar removal, Loupe, Wikipedia, Color Picker. 13 categories; 12 default OFF; Picker always available.
+Local tools: YouTube Enhancements, X Cleaner, Amazon totals/ranking/seller, Instagram/TikTok Cleaners, Volume Booster (non-DRM), Video Gamma, black-bar removal, Loupe, Wikipedia, Color Picker, Notepad. 14 categories; 12 default OFF.
 
 ■ Description (16,000 chars max)
-A productivity helper that bundles 13 categories of features into a single popup.
+A productivity helper that bundles 14 categories of features into a single popup.
 
 📖 Wikipedia reading settings (opt-in, default OFF)
 Adjust article width, typeface, text size, and colors on Wikipedia. Includes sticky contents, enlargement of loaded images, and in-page reference previews. Styles Wikipedia’s standard article previews when enabled on Wikipedia. Article text, editing links, and attribution remain available. No external viewer, redirects, or new article fetches.
@@ -55,6 +55,9 @@ Mouse-following circular magnifier. 3-step zoom / variable lens size. Uses `tabs
 🔹 Color Picker (popup tab)
 EyeDropper API based. HEX / RGB / HSL formats with up to 20 history entries stored in `browser.storage.local` only (no external transmission).
 
+🔹 Notepad (popup tab)
+Keep one multi-line memo in the popup. It is stored encrypted in `browser.storage.local` on your device. If you turn on settings sync, the memo is synced too; if it is edited on two devices at the same time, you choose whether to append the other version to the end or discard it.
+
 🔹 Volume Booster
 0–300% amplification, auto distortion guard, night mode, wall-thump guard (bass cut), mute, and a 10-band graphic equalizer with presets. The Firefox edition runs on a Firefox-only in-page audio pipeline (MediaElementSource): settings apply to all tabs automatically without opening the popup, and no tab-sharing banner appears. Limitation: it cannot work on DRM-protected video sites (Netflix, Prime Video, DAZN, Disney+, etc.) — those videos still play normally. Audio is processed inside the page; nothing is recorded, stored, or transmitted.
 
@@ -62,7 +65,7 @@ EyeDropper API based. HEX / RGB / HSL formats with up to 20 history entries stor
 The "07 Settings" tab brings together browser settings sync and JSON export/import. Save all feature settings, EQ, blocked channels, color history and selected tabs, and transfer them to another PC or between Chrome and Firefox. Sync on/off, destination accounts, authentication, caches and on-site overlay positions remain device-specific. Imported feature settings also sync when sync is on. The interface is available in 9 languages (English, Japanese, Simplified and Traditional Chinese, Korean, Spanish, French, German and Brazilian Portuguese). It follows your browser's language, and you can also choose one next to the popup title. Light and dark themes are supported.
 
 ■ Privacy
-Settings are stored in `browser.storage.local`; optional settings sync shares eligible settings through the browser's sync service. Game-screen zoom areas and the chosen display language stay on your device and are not synced. Browsing-assistance data is not sent for advertising, analytics, or telemetry. Contact details are sent to Kagayoi Support only when you submit the optional form; image retrieval, subscription channel thumbnails, Gemini Notebook, and Amazon Subscribe & Save price retrieval use only the network requests required by the features you explicitly operate or enable. Amazon retrieval runs only while ON, using read-only requests with Amazon authentication cookies to the same https://www.amazon.co.jp origin. Amazon receives delivery, subscription, history, and order identifiers, product URLs, and your IP address. Orders and deliveries are not changed, and nothing is sent to the developer's server. Results stay only in page memory; turning the feature OFF or navigating away cancels requests and discards results. See docs/privacy-policy.en.md for details.
+Settings are stored in `browser.storage.local`; optional settings sync shares eligible settings through the browser's sync service. Game-screen zoom areas and the chosen display language stay on your device and are not synced. The Notepad memo is stored encrypted on your device; with sync on, the encrypted memo and its key are also shared through the browser's sync service, so anyone who can access your browser account can read it. Browsing-assistance data is not sent for advertising, analytics, or telemetry. Contact details are sent to Kagayoi Support only when you submit the optional form; image retrieval, subscription channel thumbnails, Gemini Notebook, and Amazon Subscribe & Save price retrieval use only the network requests required by the features you explicitly operate or enable. Amazon retrieval runs only while ON, using read-only requests with Amazon authentication cookies to the same https://www.amazon.co.jp origin. Amazon receives delivery, subscription, history, and order identifiers, product URLs, and your IP address. Orders and deliveries are not changed, and nothing is sent to the developer's server. Results stay only in page memory; turning the feature OFF or navigating away cancels requests and discards results. See docs/privacy-policy.en.md for details.
 
 ■ Requirements
 Firefox 142 or later.

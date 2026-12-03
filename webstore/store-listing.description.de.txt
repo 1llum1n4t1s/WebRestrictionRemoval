@@ -1,4 +1,4 @@
-Vuora ist eine Erweiterung, die 13 Funktionen für ein angenehmeres tägliches Surfen in einem einzigen Popup bündelt. Außer dem Farbwähler lassen sich die 12 Funktionen jeweils einzeln ein- und ausschalten; im Ausgangszustand sind alle ausgeschaltet. Sie können nur die Funktionen aktivieren, die Sie nutzen möchten.
+Vuora ist eine Erweiterung, die 14 Funktionen für ein angenehmeres tägliches Surfen in einem einzigen Popup bündelt. Außer dem Farbwähler und dem Notizblock lassen sich die 12 Funktionen jeweils einzeln ein- und ausschalten; im Ausgangszustand sind alle ausgeschaltet. Sie können nur die Funktionen aktivieren, die Sie nutzen möchten.
 
 ■ Hauptfunktionen
 
@@ -61,6 +61,9 @@ Vuora ist eine Erweiterung, die 13 Funktionen für ein angenehmeres tägliches S
 ・🎨 Farbwähler (immer verfügbar)
   Nehmen Sie mit der Pipette eine Farbe vom Bildschirm auf und kopieren Sie sie als HEX, RGB oder HSL in die Zwischenablage. Sie können auch einen Farbcode einfügen und so eine Farbe hinzufügen. Aufgenommene Farben werden als Verlauf mit bis zu 20 Einträgen auf Ihrem Gerät gespeichert.
 
+・📝 Notizblock (immer verfügbar)
+  Halten Sie eine mehrzeilige Notiz im Popup fest. Sie wird verschlüsselt auf Ihrem Gerät gespeichert. Wenn Sie die Einstellungssynchronisierung aktivieren, wird auch die Notiz synchronisiert; wird sie auf zwei Geräten gleichzeitig bearbeitet, wählen Sie, ob die andere Fassung am Ende angehängt oder verworfen wird.
+
 ■ Verwendung
 
 1. Klicken Sie auf das Symbol in der Symbolleiste, um das Popup zu öffnen
@@ -74,7 +77,7 @@ Unter „Einstellungen“ können Sie die Einstellungen über die Synchronisieru
 
 ■ Datenschutz
 
-・Einstellungen werden normalerweise auf Ihrem Gerät gespeichert. Nur wenn Sie die optionale Einstellungssynchronisierung aktivieren, werden die betreffenden Einstellungen über den Synchronisierungsdienst des Browsers geteilt. Der Bereich des Spielbild-Zooms und die gewählte Anzeigesprache werden nur auf dem Gerät gespeichert und nicht synchronisiert
+・Einstellungen werden normalerweise auf Ihrem Gerät gespeichert. Nur wenn Sie die optionale Einstellungssynchronisierung aktivieren, werden die betreffenden Einstellungen über den Synchronisierungsdienst des Browsers geteilt. Der Bereich des Spielbild-Zooms und die gewählte Anzeigesprache werden nur auf dem Gerät gespeichert und nicht synchronisiert. Die Notiz des Notizblocks wird verschlüsselt auf Ihrem Gerät gespeichert. Bei aktivierter Einstellungssynchronisierung werden die verschlüsselte Notiz und ihr Schlüssel ebenfalls über den Synchronisierungsdienst des Browsers geteilt; wer Zugriff auf Ihr Browserkonto hat, kann sie daher lesen
 ・Der Inhalt der angesehenen Seiten und der Ton der Tabs werden nicht für Werbe-, Analyse- oder Telemetriezwecke erfasst oder gesendet. Der Lautstärkeverstärker verstärkt und gibt den Ton lediglich wieder; es wird nichts aufgenommen, gespeichert oder gesendet
 ・Externe Verbindungen beschränken sich auf das, was die folgenden von Ihnen bedienten oder aktivierten Funktionen benötigen
   - Bildspeicherung bei Instagram / TikTok / X: Nur wenn Sie auf die Speichern-Schaltfläche klicken, wird das Bild von den Bildservern des jeweiligen Dienstes abgerufen (es werden weder Cookies noch Referrer gesendet)

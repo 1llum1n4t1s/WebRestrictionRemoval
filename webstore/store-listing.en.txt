@@ -12,7 +12,7 @@ Vuora
 A Chrome extension that locally tunes the readability, audio, and continuity of the page you are viewing.
 
 ■ Description (under 16,000 chars)
-Vuora brings 13 everyday browsing aids together in one popup. Twelve of them can be switched on and off individually, and all twelve start OFF, so only the features you choose ever touch a page. The Color Picker is always available.
+Vuora brings 14 everyday browsing aids together in one popup. Twelve of them can be switched on and off individually, and all twelve start OFF, so only the features you choose ever touch a page. The Color Picker and the Notepad are always available.
 
 ■ Main features
 
@@ -75,6 +75,9 @@ Vuora brings 13 everyday browsing aids together in one popup. Twelve of them can
 · 🎨 Color Picker (always available)
   Pick any color on screen with the eyedropper and copy it to the clipboard as HEX, RGB or HSL. You can also paste a color code to add it. Up to 20 picked colors are kept as history on your device.
 
+· 📝 Notepad (always available)
+  Keep one multi-line memo in the popup. It is stored encrypted on your device. If you turn on settings sync, the memo is synced too; if it is edited on two devices at the same time, you choose whether to append the other version to the end or discard it.
+
 ■ How to use
 
 1. Click the toolbar icon to open the popup.
@@ -89,6 +92,7 @@ Under Settings you can sync settings across PCs through your browser's sync serv
 ■ Privacy
 
 · Settings are normally stored on your device. Only if you turn on settings sync are eligible settings shared through your browser's sync service. Game-screen zoom areas and the chosen display language stay on your device and are not synced.
+· The Notepad memo is stored encrypted on your device. With settings sync on, the encrypted memo and its key are also shared through your browser's sync service, so anyone who can access your browser account can read it.
 · Page content and tab audio are not collected or sent for advertising, analytics or telemetry. Volume Booster only amplifies and plays back audio; nothing is recorded, saved or sent.
 · Network access is limited to what the features you use or enable need:
   - Instagram / TikTok / X image saving: images are fetched from each service's image servers only when you click the save button (no cookies or referrer are sent)
@@ -155,7 +159,7 @@ To tune the readability, audio, and ease of work of the page you are viewing, ac
   To apply settings to the current tab from the popup, and to determine the target tab for the Volume Booster.
 
   storage:
-  To save feature on/off states, slider settings, and the color-picker history on the device (chrome.storage.local). Only when the optional "Sync settings across PCs" is turned on, the eligible settings are also saved to chrome.storage.sync. The color-picker history and sign-in details are not synced.
+  To save feature on/off states, slider settings, the color-picker history, and the Notepad memo (encrypted) on the device (chrome.storage.local). Only when the optional "Sync settings across PCs" is turned on, the eligible settings and the encrypted Notepad memo with its key are also saved to chrome.storage.sync. The color-picker history and sign-in details are not synced.
 
   offscreen:
   To keep the Volume Booster's audio processing (amplification, 10-band equalizer, and compression with an AudioContext) running outside the Service Worker. Tab audio captured with tabCapture is only processed in this offscreen document and played back again; nothing is recorded, saved, or sent externally.

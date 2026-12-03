@@ -1,4 +1,4 @@
-O Vuora é uma extensão que reúne em um único pop-up 13 funções para tornar a navegação diária na web mais confortável. Com exceção do Seletor de cor, as 12 funções podem ser ativadas e desativadas separadamente, e todas começam desativadas. Você pode ativar só as que quiser usar.
+O Vuora é uma extensão que reúne em um único pop-up 14 funções para tornar a navegação diária na web mais confortável. Com exceção do Seletor de cor e do Bloco de notas, as 12 funções podem ser ativadas e desativadas separadamente, e todas começam desativadas. Você pode ativar só as que quiser usar.
 
 ■ Principais funções
 
@@ -61,6 +61,9 @@ O Vuora é uma extensão que reúne em um único pop-up 13 funções para tornar
 ・🎨 Seletor de cor (sempre disponível)
   Capture com o conta-gotas uma cor da tela e copie-a para a área de transferência em HEX, RGB ou HSL. Você também pode colar um código de cor para registrá-lo. As cores capturadas ficam salvas no seu dispositivo como histórico, até no máximo 20.
 
+・📝 Bloco de notas (sempre disponível)
+  Guarde uma nota de várias linhas no pop-up. Ela fica salva criptografada no seu dispositivo. Se você ativar a sincronização de configurações, a nota também é sincronizada; se for editada ao mesmo tempo em dois dispositivos, você escolhe se a outra versão é adicionada ao final ou descartada.
+
 ■ Como usar
 
 1. Clique no ícone da barra de ferramentas para abrir o pop-up
@@ -74,7 +77,7 @@ Em «Configurações», você pode sincronizar as configurações entre vários 
 
 ■ Privacidade
 
-・As configurações normalmente ficam salvas no seu dispositivo. Somente se você ativar a sincronização opcional de configurações, as configurações correspondentes são compartilhadas pelo serviço de sincronização do navegador. A área de ampliação da tela do jogo e o idioma de exibição escolhido ficam apenas no dispositivo e não são sincronizados
+・As configurações normalmente ficam salvas no seu dispositivo. Somente se você ativar a sincronização opcional de configurações, as configurações correspondentes são compartilhadas pelo serviço de sincronização do navegador. A área de ampliação da tela do jogo e o idioma de exibição escolhido ficam apenas no dispositivo e não são sincronizados. A nota do Bloco de notas fica salva criptografada no seu dispositivo. Com a sincronização de configurações ativada, a nota criptografada e a sua chave também são compartilhadas pelo serviço de sincronização do navegador, de modo que quem tiver acesso à sua conta do navegador pode lê-la
 ・O conteúdo das páginas que você visita e o áudio das abas não são coletados nem enviados para fins de publicidade, análise ou telemetria. O Amplificador de volume apenas amplifica e reproduz o áudio; nada é gravado, salvo ou enviado
 ・As comunicações externas se limitam ao necessário para as seguintes funções que você usa ou ativa
   - Salvamento de imagens do Instagram / TikTok / X: somente quando você clica no botão de salvar, a imagem é obtida dos servidores de distribuição de imagens de cada serviço (cookies e referenciador não são enviados)
