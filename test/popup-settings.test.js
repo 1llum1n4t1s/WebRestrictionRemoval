@@ -182,6 +182,30 @@ describe("apply", () => {
       assert.deepEqual(log.statuses, [["applyError", "error"]]);
     });
 
+    it("background gives no answer at all", async () => {
+      const { context, log } = setup({ send: async () => undefined, get: async () => ({ loupeEnabled: false }) });
+
+      const result = await context.apply({ loupeEnabled: true });
+
+      assert.equal(result, false);
+      assert.deepEqual(log.restored, [["loupeEnabled", false, null]]);
+      assert.deepEqual(log.statuses, [["applyError", "error"]]);
+    });
+
+    it("a not-ok answer for an operation replaced by a newer one is silent", async () => {
+      const first = deferred();
+      const { context, log } = setup({ send: (message, n) => (n === 1 ? first.promise : { ok: true }) });
+      const older = context.apply({ loupeEnabled: true });
+      await context.apply({ loupeEnabled: false });
+      log.statuses.length = 0;
+      first.resolve({ ok: false });
+
+      assert.equal(await older, false);
+      assert.deepEqual(log.restored, []);
+      assert.deepEqual(log.statuses, []);
+      assert.equal(context.applyErrorSeq, 0);
+    });
+
     it("a failure of an operation replaced by a newer one is silent", async () => {
       const first = deferred();
       const { context, log } = setup({ send: (message, n) => (n === 1 ? first.promise : { ok: true }) });

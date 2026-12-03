@@ -38,6 +38,14 @@ describe("rgbToHsl", () => {
     assert.deepEqual(hsl(255, 0, 128), { h: 330, s: 100, l: 50 });
   });
 
+  it("yellow (red-dominant with green above blue) does not wrap the hue", () => {
+    assert.deepEqual(hsl(255, 255, 0), { h: 60, s: 100, l: 50 });
+  });
+
+  it("cyan (green-dominant tie with blue)", () => {
+    assert.deepEqual(hsl(0, 255, 255), { h: 180, s: 100, l: 50 });
+  });
+
   it("a light color uses the lightness above one half for saturation", () => {
     assert.deepEqual(hsl(255, 200, 200), { h: 0, s: 100, l: 89 });
   });
@@ -103,6 +111,16 @@ describe("sanitizeHistory", () => {
 
   it("a non-numeric timestamp becomes null", () => {
     assert.deepEqual(clean([{ hex: "#112233", ts: "soon" }]), [{ hex: "#112233", ts: null }]);
+  });
+
+  it("exactly the history limit of entries are all kept", () => {
+    const raw = Array.from({ length: 20 }, (_, i) => ({ hex: "#" + i.toString(16).padStart(6, "0"), ts: i }));
+
+    assert.deepEqual(clean(raw), raw);
+  });
+
+  it("an entry without a color", () => {
+    assert.deepEqual(clean([{ ts: 1 }, { hex: "#112233", ts: 2 }]), [{ hex: "#112233", ts: 2 }]);
   });
 
   it("more entries than the history limit are cut after the limit", () => {

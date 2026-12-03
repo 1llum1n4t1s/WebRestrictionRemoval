@@ -1,4 +1,7 @@
 "use strict";
+// 押し下げ判定: 折りたたみ本体を本番ソースの該当区間だけ vm で動かしており、タイマー・observer の通知順が入力のため全テスト「残す」。
+// Cases 対応表: 試行の間隔 [50, 200, 800]・数え直し・iframe load の 50 ms・二重 listener・observer の対象（document/frame/force/切替）・
+// mutation の契機を、同名の describe が覆う（欠落 0）。タイマーは fake で実時間待ちなし。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -69,7 +72,7 @@ const createChatPage = () => {
   const run = (code) => vm.runInContext(code, context);
   const flush = (queue) => {
     for (let steps = 0; queue.size; steps++) {
-      assert.ok(steps < 100, "処理が有限回で止まる");
+      if (steps >= 100) assert.fail("処理が有限回で止まる");
       const [id, callback] = queue.entries().next().value;
       queue.delete(id);
       callback();
@@ -188,8 +191,8 @@ describe("close button の探索", () => {
     it("展開中の panel だけを探す", () => {
       const page = withoutOthers();
       attempt(page);
-      assert.ok(page.selectors.includes(
-        'ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]'));
+      assert.deepEqual(page.selectors.filter((s) => s.includes("EXPANDED")),
+        ['ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]']);
     });
 
     it("target-id に chat を含む panel の閉じるボタンを押す", () => {
@@ -443,7 +446,7 @@ describe("iframe の load", () => {
     page.iframe.contentDocument.readyState = "loading";
     page.run("attachLiveChatIframeLoadListener(); attachLiveChatIframeLoadListener()");
     page.iframe.dispatchEvent(new Event("load"));
-    assert.equal(page.timerDelays.length, 1);
+    assert.deepEqual(page.timerDelays, [50]);
   });
 
   it("load の通知から 50 ms 後に折りたたみを試す", () => {
@@ -459,7 +462,8 @@ describe("iframe の load", () => {
   it("contentDocument が読めなくても例外にしない", () => {
     const page = createChatPage();
     Object.defineProperty(page.iframe, "contentDocument", { get() { throw new Error("cross-origin"); } });
-    assert.doesNotThrow(() => page.run("attachLiveChatIframeLoadListener()"));
+    page.run("attachLiveChatIframeLoadListener()");
+    assert.deepEqual(page.timerDelays, []);
   });
 });
 
@@ -555,21 +559,21 @@ describe("observer の観察対象", () => {
   it("同期の処理で監視を始め、次フレームを待たない", () => {
     const page = createChatPage();
     page.run("syncLiveChatCollapse()");
-    assert.equal(page.observed.length, 1);
+    assert.deepEqual(page.observed.map((o) => o.target), [page.frame]);
   });
 
   it("同じ対象への再 observe は省く", () => {
     const page = createChatPage();
     page.run("syncLiveChatCollapse()");
     page.run("reAttachLiveChatObserver()");
-    assert.equal(page.observed.length, 1);
+    assert.deepEqual(page.observed.map((o) => o.target), [page.frame]);
   });
 
   it("force を付ければ同じ対象でも observe し直す", () => {
     const page = createChatPage();
     page.run("syncLiveChatCollapse()");
     page.run("reAttachLiveChatObserver(true)");
-    assert.equal(page.observed.length, 2);
+    assert.deepEqual(page.observed.map((o) => o.target), [page.frame, page.frame]);
   });
 
   it("後から frame が現れたら document の監視から frame の監視へ切り替える", () => {

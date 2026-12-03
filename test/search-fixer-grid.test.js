@@ -14,7 +14,150 @@ const SEAM = `{
 const HOME_STYLE_ID = "__cpa-sfx-home-grid-style";
 const SEARCH_STYLE_ID = "__cpa-sfx-search-grid-style";
 const AUTO_COLUMNS = "repeat(var(--ytd-rich-grid-items-per-row, 3), minmax(0, 1fr))";
-const columnsRule = (columns) => `grid-template-columns: ${columns} !important;`;
+const fixedColumns = (columns) => `repeat(${columns}, minmax(0, 1fr))`;
+
+/** applyHomeGridStyle が注入する CSS の全文（列数の宣言だけが可変）。 */
+const homeCss = (columnsDecl) => `
+      ytd-rich-grid-renderer > #contents {
+        display: grid !important;
+        grid-template-columns: ${columnsDecl} !important;
+        grid-auto-flow: row dense !important;
+        column-gap: 16px !important;
+        row-gap: 24px !important;
+        align-items: start !important;
+      }
+      ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer {
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+      }
+      /* 全幅の棚 (Shorts 等) と infinite scroll トリガ (continuation) は 1 行全幅。
+       * continuation は display:none にすると IntersectionObserver が発火せず追加読み込みが
+       * 止まるため、隠さず grid-column span のみでレイアウト維持する。 */
+      ytd-rich-grid-renderer > #contents > ytd-rich-section-renderer,
+      ytd-rich-grid-renderer > #contents > ytd-continuation-item-renderer {
+        grid-column: 1 / -1 !important;
+      }
+    `;
+
+/** buildSearchGridCss が返す CSS の全文（列数の宣言だけが可変）。 */
+const searchCss = (columnsDecl) => `
+      ytd-search ytd-two-column-search-results-renderer {
+        width: 100% !important;
+        max-width: 98% !important;
+        margin: 0 auto !important;
+      }
+      ytd-search ytd-two-column-search-results-renderer #primary {
+        max-width: 100% !important;
+        padding-right: 0 !important;
+      }
+      ytd-search ytd-item-section-renderer { max-width: 100% !important; }
+      /* grid クラスは全 section を束ねる外側コンテナ
+       * (ytd-section-list-renderer > #contents) に付く。これを単一グリッドにする。 */
+      ytd-search #contents.yt-grid-active {
+        display: grid !important;
+        grid-template-columns: ${columnsDecl} !important;
+        /* align-items:start + grid-auto-rows:max-content でカードが行内の最長カードに
+         * 引き伸ばされず、各カードが自身のコンテンツ高さに収まる（subsChannelsGrid と同様）。 */
+        align-items: start !important;
+        grid-auto-rows: max-content !important;
+        column-gap: 16px !important;
+        row-gap: 28px !important;
+        margin-top: 24px !important;
+      }
+      /* 中間ラッパ (各 section と内側 #contents) を display:contents で畳み、全 section の
+       * ytd-video-renderer を外側グリッドの直接アイテムとして連続配置する。これをやらないと
+       * section ごとに独立グリッドになり、追加読み込みの新 section が左端から再配置されて
+       * 境界に隙間ができる。 */
+      ytd-search #contents.yt-grid-active > ytd-item-section-renderer,
+      ytd-search #contents.yt-grid-active ytd-item-section-renderer > #contents {
+        display: contents !important;
+      }
+      /* 空の構造ラッパは hide（mid-stream で 1 セル占有して隙間を作るのを防ぐ）。
+       * section 内の #continuations は旧トリガで通常空。広告も消す。 */
+      ytd-search #contents.yt-grid-active ytd-item-section-renderer > #header,
+      ytd-search #contents.yt-grid-active ytd-item-section-renderer > #spinner-container,
+      ytd-search #contents.yt-grid-active ytd-item-section-renderer > #continuations,
+      ytd-search #contents.yt-grid-active ytd-search-pyv-renderer,
+      ytd-search #contents.yt-grid-active ytd-ad-slot-renderer {
+        display: none !important;
+      }
+      /* infinite scroll の本体トリガ (外側 ytd-continuation-item-renderer) は display:none に
+       * すると IntersectionObserver が発火せず追加読み込みが止まるため、隠さず全幅 span で
+       * レイアウト維持する（末尾に来るので隙間は最下部のみで実害なし）。 */
+      ytd-search #contents.yt-grid-active > ytd-continuation-item-renderer {
+        grid-column: 1 / -1 !important;
+      }
+      /* 動画以外の横長要素（棚 / チャンネル / 横スクロールリスト / プレイリスト lockup 等）は
+       * display:contents で外側グリッドのアイテムに昇格するので 1 行全幅にする。
+       * （shelf/channel/reel 等は対応機能 ON 時は removeDistractions が DOM 削除する。） */
+      ytd-search #contents.yt-grid-active ytd-shelf-renderer,
+      ytd-search #contents.yt-grid-active ytd-reel-shelf-renderer,
+      ytd-search #contents.yt-grid-active grid-shelf-view-model,
+      ytd-search #contents.yt-grid-active ytd-channel-renderer,
+      ytd-search #contents.yt-grid-active ytd-horizontal-card-list-renderer,
+      ytd-search #contents.yt-grid-active yt-lockup-view-model {
+        grid-column: 1 / -1 !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer #dismissible {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer ytd-thumbnail {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 100% !important;
+        aspect-ratio: 16 / 9;
+        margin-right: 0 !important;
+        margin-bottom: 12px !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer ytd-thumbnail a,
+      ytd-search #contents.yt-grid-active ytd-video-renderer ytd-thumbnail img {
+        border-radius: 12px !important;
+      }
+      /* 検索結果の text-wrapper は本来サムネ右の flex カラム（高さ 0 で overflow 前提）。
+       * grid カードでは縦積みにするため display:block にして自然な高さを持たせる。
+       * これをやらないと中の title / channel が height:0 の親に切られて見えなくなる。 */
+      ytd-search #contents.yt-grid-active ytd-video-renderer .text-wrapper {
+        display: block !important;
+        width: 100% !important;
+        padding-top: 4px !important;
+      }
+      /* ホームフィードのグリッドカードに見た目を揃えるため、検索固有のはみ出しノイズを除去。
+       * metadata-snippet-container は通常版と -one-line 版の 2 バリアントあるので部分一致で両対応。 */
+      ytd-search #contents.yt-grid-active ytd-video-renderer #description-text,
+      ytd-search #contents.yt-grid-active ytd-video-renderer [class*="metadata-snippet-container"],
+      ytd-search #contents.yt-grid-active ytd-video-renderer #buttons,
+      ytd-search #contents.yt-grid-active ytd-video-renderer #expandable-metadata,
+      ytd-search #contents.yt-grid-active ytd-video-renderer ytd-badge-supported-renderer {
+        display: none !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer #channel-info {
+        padding: 0 !important;
+        margin-top: 6px !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer #video-title {
+        font-size: 1.4rem !important;
+        line-height: 2.0rem !important;
+        font-weight: 500 !important;
+        max-height: 4.0rem !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2 !important;
+        -webkit-box-orient: vertical !important;
+        overflow: hidden !important;
+      }
+      ytd-search #contents.yt-grid-active ytd-video-renderer .cpa-sfx-demoted {
+        opacity: 0.15;
+      }
+    `;
 
 const setup = ({ pathname = "/", flags = [], gridItems = 0, active = true, document } = {}) => {
   const env = loadSearchFixer({ seam: SEAM, pathname, document });
@@ -58,8 +201,8 @@ describe("applyHomeGridStyle", () => {
         const host = styleHost();
         setup({ gridItems: columns, document: host.document }).fns.applyHomeGridStyle();
         assert.deepEqual(
-          [[...host.styles.keys()], host.styles.get(HOME_STYLE_ID).textContent.includes(columnsRule(`repeat(${columns}, minmax(0, 1fr))`))],
-          [[HOME_STYLE_ID], true],
+          [[...host.styles.keys()], host.styles.get(HOME_STYLE_ID).textContent],
+          [[HOME_STYLE_ID], homeCss(fixedColumns(columns))],
         );
       });
     }
@@ -67,7 +210,7 @@ describe("applyHomeGridStyle", () => {
     it("列数が自動でも homeGrid が ON なら、YouTube 標準の列数の変数で注入する", () => {
       const host = styleHost();
       setup({ flags: ["homeGrid"], document: host.document }).fns.applyHomeGridStyle();
-      assert.equal(host.styles.get(HOME_STYLE_ID).textContent.includes(columnsRule(AUTO_COLUMNS)), true);
+      assert.equal(host.styles.get(HOME_STYLE_ID).textContent, homeCss(AUTO_COLUMNS));
     });
 
     it("登録フィード（/feed/subscriptions）でも注入する", () => {
@@ -76,15 +219,6 @@ describe("applyHomeGridStyle", () => {
       assert.deepEqual([...host.styles.keys()], [HOME_STYLE_ID]);
     });
 
-    it("棚と continuation は 1 行全幅にし、continuation は隠さない", () => {
-      const host = styleHost();
-      setup({ gridItems: 4, document: host.document }).fns.applyHomeGridStyle();
-      const css = host.styles.get(HOME_STYLE_ID).textContent;
-      assert.deepEqual(
-        [css.includes("ytd-rich-section-renderer,\n      ytd-rich-grid-renderer > #contents > ytd-continuation-item-renderer {\n        grid-column: 1 / -1 !important;"), css.includes("display: none")],
-        [true, false],
-      );
-    });
   });
 
   describe("グリッド化しない（注入済みの style は外す）", () => {
@@ -123,7 +257,8 @@ describe("applyHomeGridStyle", () => {
 
     it("対象外で style も無ければ何もしない", () => {
       const host = styleHost();
-      assert.doesNotThrow(() => setup({ pathname: "/watch", gridItems: 5, document: host.document }).fns.applyHomeGridStyle());
+      setup({ pathname: "/watch", gridItems: 5, document: host.document }).fns.applyHomeGridStyle();
+      assert.equal(host.styles.size, 0);
     });
   });
 
@@ -146,8 +281,8 @@ describe("applyHomeGridStyle", () => {
       env.fns.gridItems = 6;
       env.fns.applyHomeGridStyle();
       assert.deepEqual(
-        [host.styles.get(HOME_STYLE_ID) === style, style.textContent.includes(columnsRule("repeat(6, minmax(0, 1fr))"))],
-        [true, true],
+        [host.styles.get(HOME_STYLE_ID) === style, style.textContent],
+        [true, homeCss(fixedColumns(6))],
       );
     });
   });
@@ -224,7 +359,8 @@ describe("applySearchGridStyle", () => {
 
     it("style が無く、掃除する対象も無ければ何もしない", () => {
       const host = styleHost();
-      assert.doesNotThrow(() => setup({ pathname: "/results", document: host.document }).fns.applySearchGridStyle());
+      setup({ pathname: "/results", document: host.document }).fns.applySearchGridStyle();
+      assert.equal(host.styles.size, 0);
     });
   });
 });
@@ -234,47 +370,24 @@ describe("buildSearchGridCss", () => {
 
   for (const columns of [4, 5, 6]) {
     it(`${columns} を渡すと ${columns} 列の固定にする`, () => {
-      assert.equal(css(columns).includes(columnsRule(`repeat(${columns}, minmax(0, 1fr))`)), true);
+      assert.equal(css(columns), searchCss(fixedColumns(columns)));
     });
   }
 
   it("4 を超える値も、その列数の固定にする", () => {
-    assert.equal(css(7).includes(columnsRule("repeat(7, minmax(0, 1fr))")), true);
+    assert.equal(css(7), searchCss(fixedColumns(7)));
   });
 
   it("0（自動）はホームと同じ列数の変数にする", () => {
-    assert.equal(css(0).includes(columnsRule(AUTO_COLUMNS)), true);
+    assert.equal(css(0), searchCss(AUTO_COLUMNS));
   });
 
   it("3 は固定列の下限（4）に届かないので自動にする", () => {
-    assert.equal(css(3).includes(columnsRule(AUTO_COLUMNS)), true);
+    assert.equal(css(3), searchCss(AUTO_COLUMNS));
   });
 
   it("負の値も自動にする", () => {
-    assert.equal(css(-1).includes(columnsRule(AUTO_COLUMNS)), true);
-  });
-
-  it("列数の宣言はグリッド 1 つにだけ入る", () => {
-    assert.equal(css(5).split("grid-template-columns").length - 1, 1);
-  });
-
-  it("外側の #contents.yt-grid-active を grid にし、中間の section と内側の #contents は display:contents に畳む", () => {
-    const text = css(5);
-    assert.deepEqual(
-      [
-        text.includes("ytd-search #contents.yt-grid-active {\n        display: grid !important;"),
-        text.includes("ytd-search #contents.yt-grid-active ytd-item-section-renderer > #contents {\n        display: contents !important;"),
-      ],
-      [true, true],
-    );
-  });
-
-  it("infinite scroll の continuation は隠さず全幅にする", () => {
-    assert.equal(css(5).includes("ytd-search #contents.yt-grid-active > ytd-continuation-item-renderer {\n        grid-column: 1 / -1 !important;"), true);
-  });
-
-  it("後回しにした動画のカードは薄く表示する", () => {
-    assert.equal(css(5).includes("ytd-video-renderer .cpa-sfx-demoted {\n        opacity: 0.15;"), true);
+    assert.equal(css(-1), searchCss(AUTO_COLUMNS));
   });
 });
 
@@ -353,7 +466,7 @@ describe("applyGridCardInlineStyle", () => {
     it("#main-link が無いカードでも例外にせず、名前も href も記録しない", () => {
       const { card, main } = buildCard();
       main.remove();
-      assert.doesNotThrow(() => apply(card));
+      apply(card);
       assert.equal(card.getAttribute("data-cpa-card-href"), null);
     });
 
@@ -406,7 +519,8 @@ describe("applyGridCardInlineStyle", () => {
       const { card, main } = buildCard({ href: "/@a" });
       const env = apply(card);
       main.setAttribute("href", "/@b");
-      assert.doesNotThrow(() => env.fns.applyGridCardInlineStyle(card));
+      env.fns.applyGridCardInlineStyle(card);
+      assert.equal(card.getAttribute("data-cpa-card-href"), "/@b");
     });
   });
 
@@ -459,7 +573,7 @@ describe("applyGridCardInlineStyle", () => {
     it("#info-section が無ければ #avatar も #video-count も動かさず、例外にしない", () => {
       const { card, avatar, avatarSection, count, info } = buildCard();
       info.remove();
-      assert.doesNotThrow(() => apply(card));
+      apply(card);
       assert.deepEqual([avatar.parentElement === avatarSection, count.parentElement.id], [true, "metadata"]);
     });
 
@@ -541,7 +655,7 @@ describe("applyGridCardInlineStyle", () => {
 
     it("対象の要素が 1 つも無いカードは、印だけ付けて例外にしない", () => {
       const card = new FakeElement("ytd-channel-renderer");
-      assert.doesNotThrow(() => apply(card));
+      apply(card);
       assert.equal(card.hasAttribute("data-cpa-subs-styled"), true);
     });
   });

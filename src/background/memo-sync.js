@@ -58,20 +58,13 @@
     return { state: "ok", n: head.n, key, vault };
   }
 
-  // 保管庫の入れ替えは MemoService の保存と同じキューで直列化する。
-  async function reconcile(remote, gen) {
-    const s = await chrome.storage.local.get([K.MEMO_VAULT, K.MEMO_KEY, K.MEMO_SYNC_STATE, K.MEMO_CONFLICT]);
-    if (!enabled || gen !== generation) return { upload: null };
-    const vault = validVault(s[K.MEMO_VAULT]) ? s[K.MEMO_VAULT] : null;
-    const keyRec = s[K.MEMO_KEY];
-    const localRaw = vault && keyRec && keyRec.keyId === vault.keyId ? keyRec.raw : null;
-    const st = s[K.MEMO_SYNC_STATE] || {};
+  // 手元の保管庫 vault と同期先の保管庫 rv（無ければ null）、同期状態 st から、採用・送信・退避の向きだけを決める純粋関数。
+  // loser は退避する側で "local" | "remote" | null。
+  function decideReconcile(vault, rv, st) {
     const dirty = Boolean(vault) && !sameVault(st.base, vault);
-    const rv = remote.state === "ok" ? remote.vault : null;
-    const remoteRaw = rv ? (remote.key ? remote.key.raw : (keyRec && keyRec.keyId === rv.keyId ? keyRec.raw : null)) : null;
     let adopt = false;
     let upload = false;
-    let loser = null; // "local" | "remote"
+    let loser = null;
     if (!rv) upload = Boolean(vault);
     else if (!vault) adopt = true;
     else if (!sameVault(rv, vault)) {
@@ -91,11 +84,37 @@
         // ただし、見たことのない版（base・その元にした版・退避済みの版のどれでもない）は並行の版なので、dirty に関係なく退避する。
         upload = true;
         const seenBefore = sameVault(st.base, rv) || sameVault(st.lastLoser, rv) || sameVault(st.baseParent, rv);
-        if (!seenBefore) {
-          loser = "remote";
-        }
+        if (!seenBefore) loser = "remote";
       }
     }
+    return { adopt, upload, loser };
+  }
+
+  // reconcile 後に保存する同期状態を組み立てる純粋関数。
+  function nextSyncState(st, vault, rv, adopt, upload, lastLoser) {
+    const base = adopt ? ident(rv) : (rv && !upload && sameVault(rv, vault) ? ident(vault) : st.base);
+    const next = { ...st, joined: true, ...(base ? { base } : {}), ...(lastLoser ? { lastLoser } : {}) };
+    if (adopt) {
+      // 採用した版の元にした版も「見た版」に数える。
+      if (rv.p) next.baseParent = rv.p;
+      else delete next.baseParent;
+    }
+    return next;
+  }
+
+  globalThis.MemoSync = { decideReconcile, nextSyncState };
+
+  // 保管庫の入れ替えは MemoService の保存と同じキューで直列化する。
+  async function reconcile(remote, gen) {
+    const s = await chrome.storage.local.get([K.MEMO_VAULT, K.MEMO_KEY, K.MEMO_SYNC_STATE, K.MEMO_CONFLICT]);
+    if (!enabled || gen !== generation) return { upload: null };
+    const vault = validVault(s[K.MEMO_VAULT]) ? s[K.MEMO_VAULT] : null;
+    const keyRec = s[K.MEMO_KEY];
+    const localRaw = vault && keyRec && keyRec.keyId === vault.keyId ? keyRec.raw : null;
+    const st = s[K.MEMO_SYNC_STATE] || {};
+    const rv = remote.state === "ok" ? remote.vault : null;
+    const remoteRaw = rv ? (remote.key ? remote.key.raw : (keyRec && keyRec.keyId === rv.keyId ? keyRec.raw : null)) : null;
+    const { adopt, upload, loser } = decideReconcile(vault, rv, st);
     const out = {};
     if (adopt) {
       if (!remoteRaw || await MS.readText(rv, remoteRaw) === null) throw new Error("memo sync: remote vault unreadable");
@@ -113,14 +132,7 @@
       out[K.MEMO_VAULT] = adopted;
       if (!keyRec || keyRec.keyId !== rv.keyId) out[K.MEMO_KEY] = { keyId: rv.keyId, raw: remoteRaw };
     }
-    const base = adopt ? ident(rv) : (rv && !upload && sameVault(rv, vault) ? ident(vault) : st.base);
-    const next = { ...st, joined: true, ...(base ? { base } : {}), ...(lastLoser ? { lastLoser } : {}) };
-    if (adopt) {
-      // 採用した版の元にした版も「見た版」に数える。
-      if (rv.p) next.baseParent = rv.p;
-      else delete next.baseParent;
-    }
-    out[K.MEMO_SYNC_STATE] = next;
+    out[K.MEMO_SYNC_STATE] = nextSyncState(st, vault, rv, adopt, upload, lastLoser);
     await chrome.storage.local.set(out);
     if (!upload || !localRaw) return { upload: null };
     // 送り直し（base と同じ版）は、前回送ったときの p をそのまま使う。自分自身を p にしない。

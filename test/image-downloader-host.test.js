@@ -441,5 +441,55 @@ describe("image-downloader.js hosts", () => {
     it("a button inside the photo modal is not content", () => {
       assert.equal(check([modal, "button"]), false);
     });
+
+    const contentCases = [
+      ["a video container", [{ tag: "div", classes: "css-DivVideoContainer-x" }]],
+      ["a browser mode container", [{ tag: "div", classes: "css-DivBrowserModeContainer-x" }]],
+      ["a feed item", [{ tag: "div", attrs: { "data-e2e": "recommend-feed-item" } }]],
+      ["a user post item", [{ tag: "div", attrs: { "data-e2e": "user-post-item" } }]],
+      ["a photo link", [{ tag: "a", attrs: { href: "/@u/photo/1" } }]],
+      ["a video link", [{ tag: "a", attrs: { href: "/@u/video/1" } }]],
+      ["the feed video section", [{ tag: "section", attrs: { "data-e2e": "feed-video" } }]],
+    ];
+    for (const [name, specs] of contentCases) {
+      it(`an image in ${name} is content`, () => {
+        assert.equal(check(specs), true);
+      });
+    }
+
+    const excludedCases = [
+      ["an avatar test id", [modal, { tag: "div", attrs: { "data-e2e": "browse-user-avatar" } }]],
+      ["an Avatar class", [modal, { tag: "div", classes: "css-Avatar-x" }]],
+      ["an icon wrapper", [modal, { tag: "div", classes: "css-IconWrapper-x" }]],
+    ];
+    for (const [name, specs] of excludedCases) {
+      it(`an image in ${name} is not content`, () => {
+        assert.equal(check(specs), false);
+      });
+    }
+
+    it("an image outside any post is not content", () => {
+      assert.equal(check(["div"]), false);
+    });
+  });
+
+  describe("X isContentImage", () => {
+    const check = (specs, imgOptions) => {
+      const env = createEnv({ site: "x" });
+      const { img } = nest(env, specs, imgOptions);
+      return env.api.adapter.isContentImage(img);
+    };
+
+    it("an X image inside a tweet photo is content", () => {
+      assert.equal(check([tweetPhoto]), true);
+    });
+
+    it("an image that is not from X's image CDN is not content", () => {
+      assert.equal(check([tweetPhoto], { src: "https://example.com/a.jpg" }), false);
+    });
+
+    it("an X image outside any tweet photo is not content", () => {
+      assert.equal(check(["div"]), false);
+    });
   });
 });

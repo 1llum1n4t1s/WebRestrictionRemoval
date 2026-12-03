@@ -24,7 +24,18 @@ const createHost = (world, { device = "A", local = {}, sources = SOURCES } = {})
   const log = { delays: [], syncSets: [], syncRemoves: [], warnings: [] };
   const fail = { localSet: null, syncSet: null };
   let timerId = 0;
-  const emit = (changes, area) => setImmediate(() => listeners.forEach((fn) => fn(copy(changes), area)));
+  const pending = new Set();
+  const track = (promise) => {
+    const tracked = promise.then(() => {}, () => {}).finally(() => pending.delete(tracked));
+    pending.add(tracked);
+    return promise;
+  };
+  const emit = (changes, area) => {
+    track(new Promise((resolve) => setImmediate(() => {
+      listeners.forEach((fn) => fn(copy(changes), area));
+      resolve();
+    })));
+  };
   const diff = (store, values) => {
     const changes = {};
     for (const [key, value] of Object.entries(values)) {
@@ -91,13 +102,22 @@ const createHost = (world, { device = "A", local = {}, sources = SOURCES } = {})
   let uuid = 0;
   sandbox.crypto = {
     getRandomValues: (array) => nodeCrypto.webcrypto.getRandomValues(array),
-    subtle: nodeCrypto.webcrypto.subtle,
+    subtle: new Proxy(nodeCrypto.webcrypto.subtle, {
+      get: (target, name) => (typeof target[name] === "function"
+        ? (...args) => track(target[name](...args))
+        : target[name]),
+    }),
     randomUUID: () => `${device}-${++uuid}`,
   };
   const context = vm.createContext(sandbox);
   for (const file of sources) vm.runInContext(read(file), context);
 
-  const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 8)); };
+  // 実時間は待たず、未完了の WebCrypto と storage 変更通知がなくなるまで待つ。
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  const settle = async () => {
+    // tick の間にマイクロタスクが出尽くすので、その後に未完了が無ければ静止している。
+    for (await tick(); pending.size; await tick()) await Promise.all([...pending]);
+  };
   const host = {
     data, log, fail, settle, sandbox,
     emitSync: (changes) => emit(changes, "sync"),

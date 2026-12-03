@@ -3,6 +3,9 @@
 // instagram-early.js（document_start）: 先制リダイレクトと、コメント欄 wrapper の先制非表示・復元。
 // 設定の評価は __cpaEarlyFramework の偽物が受け取る onEvaluate を直接呼び、MutationObserver は callback を直接呼ぶ。
 // cccc 基準（max <= 5）の restoreWrapper・forceHideParent・offRevert・onApply などは、observer・onEvaluate の結果として確かめる。
+// 押し下げ判定: 対象は IIFE 内のクロージャで、DOM・storage の非同期応答・MutationObserver に依存するため純粋関数へ移せない。
+// 全 describe を「残す（src は取り出し不可）」とする。取り出し候補は src/content/instagram-early.js の
+// リダイレクト判定の then 内（:94、設定値の検証）と MutationObserver の callback（:161、追加・削除ノードの分岐）。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -68,7 +71,8 @@ const commentWrapper = (display) => {
 const isForced = (wrapper) => wrapper.style.getPropertyValue("display") === "none"
   && wrapper.style.getPropertyPriority("display") === "important"
   && wrapper.getAttribute(FORCE_HIDE_ATTR) === "1";
-const isRestored = (wrapper) => wrapper.style.getPropertyValue("display") === "" &&wrapper.getAttribute(FORCE_HIDE_ATTR) === null;
+const isRestored = (wrapper) => wrapper.style.getPropertyValue("display") === ""
+  && wrapper.getAttribute(FORCE_HIDE_ATTR) === null;
 
 describe("startup guards", () => {
   it("an iframe registers nothing", () => {
@@ -101,7 +105,16 @@ describe("redirect at document start", () => {
     assert.deepStrictEqual([env.removedListeners.length, env.redirects], [0, []]);
   });
 
-  for (const [pathname, key] of [["/reels/SC/", "reels"], ["/reel/SC/", "reels"], ["/explore/", "explore"], ["/stories/a/1/", "storiesAll"]]) {
+  it("a path that only starts with reels reads nothing", async () => {
+    const env = createEnv({ pathname: "/reelsfoo/" });
+    assert.deepStrictEqual([env.removedListeners.length, env.redirects], [0, []]);
+  });
+
+  for (const [pathname, key] of [
+    ["/reels/SC/", "reels"], ["/reel/SC/", "reels"], ["/reels", "reels"],
+    ["/explore/", "explore"], ["/explore", "explore"],
+    ["/stories/a/1/", "storiesAll"], ["/stories", "storiesAll"],
+  ]) {
     it(`${pathname} with ${key} ON`, async () => {
       const env = await settled(pathname, { instagramCleanerEnabled: true, instagramCleanerFeatures: { [key]: true } });
       assert.deepStrictEqual(env.redirects, ["/"]);

@@ -55,6 +55,14 @@ describe("formatVolumeError", () => {
     });
   }
 
+  it("a number zero is treated as no error", () => {
+    assert.equal(setup().context.formatVolumeError(0), "volumeErrorUnsupportedPage");
+  });
+
+  it("a code inside a longer text", () => {
+    assert.equal(setup().context.formatVolumeError("failed: offscreen-unavailable (retry)"), "volumeErrorOffscreenUnavailable");
+  });
+
   it("a permission message", () => {
     assert.equal(setup().context.formatVolumeError("Permission denied"), "volumeErrorPermission");
   });
@@ -199,6 +207,32 @@ describe("pushVolumeNow", () => {
 
     assert.equal(log.saved[0][K.VOLUME_BOOSTER_LAST_GAIN], 300);
     assert.equal(log.messages[0].data.gain, 300);
+  });
+
+  it("a gain below the minimum is clamped in both the record and the message", async () => {
+    const { context, log } = setup();
+
+    await context.pushVolumeNow(-50);
+
+    assert.deepEqual([log.saved[0][K.VOLUME_BOOSTER_LAST_GAIN], log.messages[0].data.gain], [G.VolumeBooster.MIN, G.VolumeBooster.MIN]);
+  });
+
+  it("two pushes in a row save and send each time", async () => {
+    const { context, log } = setup();
+
+    await context.pushVolumeNow(150);
+    await context.pushVolumeNow(200);
+
+    assert.deepEqual([log.saved.map((r) => r[K.VOLUME_BOOSTER_LAST_GAIN]), log.messages.map((m) => m.data.gain), log.hints], [[150, 200], [150, 200], [[""], [""]]]);
+  });
+
+  it("the Firefox path logs a failed record write and still clears the hint", async () => {
+    const { context, log } = setup({ mes: true, save: async () => { throw new Error("quota"); } });
+
+    await context.pushVolumeNow(150);
+    await settle();
+
+    assert.deepEqual([log.logged, log.messages, log.hints], [[["volume-pushVolumeNow", "quota"]], [], [[""]]]);
   });
 
   it("the Firefox path saves the equalizer too and sends no message", async () => {

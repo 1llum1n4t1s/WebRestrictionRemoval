@@ -80,10 +80,10 @@ describe("early-framework setup", () => {
     it("stored values reach onEvaluate", async () => {
       const h = setupFramework();
       h.run({ storageKeys: ["a", "b"] });
-      assert.deepStrictEqual(h.gets.map((g) => g.keys), [["a", "b"]]);
+      const requested = h.gets.map((g) => g.keys);
       h.gets[0].resolve({ a: 1, b: 2 });
       await settle();
-      assert.deepStrictEqual(h.evaluated, [{ a: 1, b: 2 }]);
+      assert.deepStrictEqual({ requested, evaluated: h.evaluated }, { requested: [["a", "b"]], evaluated: [{ a: 1, b: 2 }] });
     });
 
     it("a failed read evaluates with no values", async () => {
@@ -106,31 +106,28 @@ describe("early-framework setup", () => {
       const h = setupFramework();
       h.run({ storageKeys: ["a"] });
       h.changed({ a: { newValue: 1 } }, "sync");
-      assert.deepStrictEqual(h.evaluated, []);
-      assert.equal(h.gets.length, 1);
+      assert.deepStrictEqual({ evaluated: h.evaluated, reads: h.gets.length }, { evaluated: [], reads: 1 });
     });
 
     it("a change to untouched keys is ignored", () => {
       const h = setupFramework();
       h.run({ storageKeys: ["a"] });
       h.changed({ other: { newValue: 1 } });
-      assert.deepStrictEqual(h.evaluated, []);
+      assert.deepStrictEqual({ evaluated: h.evaluated, reads: h.gets.length }, { evaluated: [], reads: 1 });
     });
 
     it("a change to every key evaluates at once without another read", () => {
       const h = setupFramework();
       h.run({ storageKeys: ["a", "b"] });
       h.changed({ a: { newValue: 1 }, b: { newValue: 2 } });
-      assert.deepStrictEqual(h.evaluated, [{ a: 1, b: 2 }]);
-      assert.equal(h.gets.length, 1);
+      assert.deepStrictEqual({ evaluated: h.evaluated, reads: h.gets.length }, { evaluated: [{ a: 1, b: 2 }], reads: 1 });
     });
 
     it("a change to one key evaluates at once and reads the rest", () => {
       const h = setupFramework();
       h.run({ storageKeys: ["a", "b"] });
       h.changed({ a: { newValue: 1 } });
-      assert.deepStrictEqual(h.evaluated, [{ a: 1 }]);
-      assert.equal(h.gets.length, 2);
+      assert.deepStrictEqual({ evaluated: h.evaluated, reads: h.gets.length }, { evaluated: [{ a: 1 }], reads: 2 });
     });
 
     it("a notified value wins over the read result", async () => {
@@ -178,8 +175,7 @@ describe("early-framework setup", () => {
       h.root.classList.add("pre-b");
       h.window.chrome.runtime.id = undefined;
       h.changed({ a: { newValue: 1 } });
-      assert.deepStrictEqual(h.evaluated, [{}]);
-      assert.deepStrictEqual([...h.root.classList.values], []);
+      assert.deepStrictEqual({ evaluated: h.evaluated, classes: [...h.root.classList.values] }, { evaluated: [{}], classes: [] });
     });
 
     it("a read that settles after the context is gone removes the pre classes", async () => {
@@ -189,8 +185,7 @@ describe("early-framework setup", () => {
       h.window.chrome.runtime.id = undefined;
       h.gets[0].resolve({ a: 1 });
       await settle();
-      assert.deepStrictEqual(h.evaluated, [{}]);
-      assert.deepStrictEqual([...h.root.classList.values], []);
+      assert.deepStrictEqual({ evaluated: h.evaluated, classes: [...h.root.classList.values] }, { evaluated: [{}], classes: [] });
     });
   });
 });

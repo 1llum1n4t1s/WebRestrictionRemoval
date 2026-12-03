@@ -89,6 +89,13 @@ describe("setActiveTab", () => {
     assert.deepEqual(s.saved, []);
   });
 
+  it("choosing the same tab twice saves twice and leaves the same state", () => {
+    const s = setup();
+    s.context.setActiveTab(G.PopupTabs.YOUTUBE);
+    s.context.setActiveTab(G.PopupTabs.YOUTUBE);
+    assert.deepEqual([s.saved, s.registry.map(({ panel }) => panel.hidden)], [[{ [K.POPUP_LAST_TAB]: G.PopupTabs.YOUTUBE }, { [K.POPUP_LAST_TAB]: G.PopupTabs.YOUTUBE }], [true, false, true]]);
+  });
+
   it("a save that fails is logged with its label", async () => {
     const s = setup({ save: () => Promise.reject(new Error("storage-failed")) });
     s.context.setActiveTab(G.PopupTabs.PICKER);
@@ -305,6 +312,24 @@ describe("onPaletteKeydown", () => {
     assert.deepEqual(s.applied, [{ h: 200, s: 60, v: 60 }]);
   });
 
+  it("Shift with ArrowUp raises the brightness by ten", () => {
+    const s = setup();
+    s.press("ArrowUp", true);
+    assert.deepEqual(s.applied, [{ h: 200, s: 50, v: 70 }]);
+  });
+
+  it("Shift with ArrowLeft lowers the saturation by ten", () => {
+    const s = setup();
+    s.press("ArrowLeft", true);
+    assert.deepEqual(s.applied, [{ h: 200, s: 40, v: 60 }]);
+  });
+
+  it("Shift with ArrowDown lowers the brightness by ten", () => {
+    const s = setup();
+    s.press("ArrowDown", true);
+    assert.deepEqual(s.applied, [{ h: 200, s: 50, v: 50 }]);
+  });
+
   it("another key does nothing", () => {
     const s = setup();
     assert.deepEqual([s.press("a"), s.applied], [0, []]);
@@ -396,6 +421,18 @@ describe("renderCurrentHistory", () => {
   it("a time that is not a number", () => {
     const s = setup();
     s.context.renderCurrentHistory(Number.NaN);
+    assert.equal(s.time.textContent, "specimenTimeEmpty");
+  });
+
+  it("the last time inside the date range", () => {
+    const s = setup();
+    s.context.renderCurrentHistory(8.64e15);
+    assert.equal(s.time.textContent, "specimenTimeSaved(T8640000000000000)");
+  });
+
+  it("an infinite time", () => {
+    const s = setup();
+    s.context.renderCurrentHistory(Number.POSITIVE_INFINITY);
     assert.equal(s.time.textContent, "specimenTimeEmpty");
   });
 

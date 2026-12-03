@@ -110,9 +110,9 @@ describe("ScanRunner.create", () => {
       let renders = 0;
       const runner = t.ScanRunner.create({ render: () => { renders++; } });
       runner.start();
-      assert.equal(renders, 0);
+      const beforeFrame = renders;
       t.flushFrame();
-      assert.equal(renders, 1);
+      assert.deepEqual({ beforeFrame, afterFrame: renders, observes: t.kinds().filter((k) => k === "observe").length }, { beforeFrame: 0, afterFrame: 1, observes: 2 });
     });
 
     it("observe の既定は document.body と { childList, subtree }", () => {
@@ -127,7 +127,8 @@ describe("ScanRunner.create", () => {
       const t = setup();
       t.document.body = null;
       t.ScanRunner.create({ render() {} }).start();
-      assert.equal(t.log.find((e) => e[0] === "observe")[1], t.documentElement);
+      const [kind, target, options] = t.log.find((e) => e[0] === "observe");
+      assert.deepEqual({ kind, target, options: JSON.parse(JSON.stringify(options)) }, { kind: "observe", target: t.documentElement, options: { childList: true, subtree: true } });
     });
 
     it("observeTarget と observeOptions を指定できる", () => {

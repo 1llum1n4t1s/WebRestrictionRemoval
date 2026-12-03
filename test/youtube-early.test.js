@@ -1,4 +1,6 @@
 "use strict";
+// 押し下げ判定: onEvaluate・observer は IIFE 非公開で vm 経由でしか呼べないため全テスト「残す」。
+// Cases 対応表: 起動条件=top/二重/パス、onEvaluate=ON/OFF/未設定/折りたたみ済み/復元/属性のみ、observer=直接/内包/復元/非要素/失効。
 // youtube-early.js（ライブチャット枠の先制非表示）。document_start の注入スクリプトを vm で動かし、
 // early-framework は setup の引数を受け取るだけの代役にして onEvaluate を直接呼ぶ。
 const { describe, it } = require("node:test");
@@ -8,7 +10,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { FakeElement, createDocument, createObserverClass } = require("./_fake-dom");
 
-const source = fs.readFileSync(path.join(__dirname, "../src/content/youtube-early.js"), "utf8");
+const SCRIPT = new vm.Script(fs.readFileSync(path.join(__dirname, "../src/content/youtube-early.js"), "utf8"), { filename: "youtube-early.js" });
+const STYLE_ID = "__cpa-sfx-early-hide-live-chat";
 const PRE_CLASS = "__cpa-sfx-hide-live-chat-pre";
 const FORCE = "data-cpa-force-hide";
 
@@ -24,7 +27,7 @@ const load = ({ pathname = "/watch", top = true, running = false, runtimeId = "i
     MutationObserver: createObserverClass(observers),
     __cpaEarlyFramework: { setup: (config) => setups.push(config) },
   });
-  vm.runInContext(source, context);
+  SCRIPT.runInContext(context);
   const frame = (inlineDisplay) => {
     const el = new FakeElement("ytd-live-chat-frame");
     if (inlineDisplay) el.style.setProperty("display", inlineDisplay, "");
@@ -54,12 +57,12 @@ describe("youtube-early の起動条件", () => {
 
   it("/watch は登録する", () => {
     const env = load({ pathname: "/watch" });
-    assert.equal(env.setups.length, 1);
+    assert.deepEqual(env.setups.map((s) => s.styleId), [STYLE_ID]);
   });
 
   it("/@channel/live は登録する", () => {
     const env = load({ pathname: "/@channel/live" });
-    assert.equal(env.setups.length, 1);
+    assert.deepEqual(env.setups.map((s) => s.styleId), [STYLE_ID]);
   });
 
   it("登録内容は pre クラスと監視する 2 つの設定キー", () => {
@@ -75,6 +78,15 @@ describe("youtube-early の起動条件", () => {
 });
 
 describe("onEvaluate（ON / OFF の切り替えと復元）", () => {
+  it("__cpaRestoreLiveChatFrame は inline の display を元に戻して印を外す", () => {
+    const env = load();
+    const frame = env.frame("flex");
+    env.document.body.append(frame);
+    env.evaluate(env.stored(true, true));
+    env.window.__cpaRestoreLiveChatFrame(frame);
+    assert.deepEqual([frame.style.getPropertyValue("display"), frame.style.getPropertyValue("visibility"), frame.getAttribute(FORCE)], ["flex", "", null]);
+  });
+
   it("ON にすると pre クラスを付け、既存の枠を inline で隠して監視を始める", () => {
     const env = load();
     const frame = env.frame();
@@ -199,7 +211,18 @@ describe("枠の追加を監視する observer", () => {
   it("要素ではないノードは無視する", () => {
     const env = load();
     env.evaluate(env.stored(true, true));
-    assert.doesNotThrow(() => env.mutate({ nodeType: 3 }));
+    const text = { nodeType: 3 };
+    env.mutate(text);
+    assert.deepEqual([env.document.documentElement.classList.contains(PRE_CLASS), env.observers[0].connected], [true, true]);
+  });
+
+  it("隠していないとき、印のない枠は触らない", () => {
+    const env = load();
+    env.evaluate(env.stored(true, true));
+    env.document.documentElement.classList.remove(PRE_CLASS);
+    const frame = env.frame("flex");
+    env.mutate(frame);
+    assert.deepEqual([frame.getAttribute(FORCE), frame.style.getPropertyValue("display")], [null, "flex"]);
   });
 
   it("拡張が失効していたら、隠した枠を戻して監視を止める", () => {

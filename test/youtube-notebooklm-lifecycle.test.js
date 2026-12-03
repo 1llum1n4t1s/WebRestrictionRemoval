@@ -57,6 +57,22 @@ describe("onStored", () => {
     assert.deepEqual([env.fns.active, env.fns.rootEl], [false, null]);
   });
 
+  it("turning the feature off drops the cached notebooks and accounts", () => {
+    const env = loadNotebookLm();
+    env.onStored(on());
+    env.fns.notebooks = [NB];
+    env.fns.accounts = [{ index: 0, email: "a@example.com" }];
+    env.onStored({});
+    assert.deepEqual([env.fns.notebooks, env.fns.accounts], [null, null]);
+  });
+
+  it("an account change while the feature is off is adopted without any request", async () => {
+    const env = loadNotebookLm();
+    env.onStored({ [ACCOUNT]: 2 });
+    await env.settle();
+    assert.deepEqual([env.fns.accountIndex, env.messages], [2, []]);
+  });
+
   it("repeated activation observes the page once", () => {
     const env = loadNotebookLm();
     env.onStored(on());
@@ -144,9 +160,9 @@ describe("module start-up", () => {
     assert.equal(env.subscription, null);
   });
 
-  it("a normal top frame subscribes", () => {
+  it("a normal top frame subscribes with its settings and handler", () => {
     const env = loadNotebookLm();
-    assert.notEqual(env.subscription, null);
+    assert.deepEqual(Object.keys(env.subscription), ["keys", "changeKeys", "applyAction", "onStored"]);
   });
 
   it("it subscribes to the master, sub-feature and account keys", () => {

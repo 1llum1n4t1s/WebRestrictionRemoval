@@ -47,6 +47,13 @@
     } catch { return null; }
   }
 
+  // 既存の退避の出所と今回の出所から、退避全体の出所 merged と、本文の先頭へ区切りを付けるときの出所 headOrigin（不要なら null）を決める純粋関数。
+  function mergeOrigin(existingOrigin, origin) {
+    const prior = existingOrigin || "local";
+    const merged = prior === origin ? origin : "mixed";
+    return { merged, headOrigin: merged === "mixed" && prior !== "mixed" ? prior : null };
+  }
+
   // 負けた側の暗号文を memoConflict の形へ。同じ平文なら不要、既存の退避があれば平文を連結して残す。origin は "local" | "remote"。
   async function buildConflict(loserVault, loserRaw, winnerVault, winnerRaw, existing, origin) {
     if (!loserVault || !loserRaw) return existing || null;
@@ -58,9 +65,8 @@
     if (old === null || loserText === null) return existing;
     // 区切りは各部分の出所ごとに入れ、全体の origin は出所が混在すれば "mixed" にする。
     // 単独出所から混在に変わるときは、先頭の部分にも自分の出所の区切りを付けて保存する（mixed の本文は先頭が区切りで始まる）。
-    const existingOrigin = existing.origin || "local";
-    const merged = existingOrigin === origin ? origin : "mixed";
-    const head = merged === "mixed" && existingOrigin !== "mixed" ? separator(existingOrigin) : "";
+    const { merged, headOrigin } = mergeOrigin(existing.origin, origin);
+    const head = headOrigin ? separator(headOrigin) : "";
     const enc = await MemoCrypto.encrypt(await MemoCrypto.importKey(winnerRaw), winnerVault.keyId, winnerVault.rev,
       head + old + separator(origin) + loserText);
     return { keyId: winnerVault.keyId, raw: winnerRaw, rev: winnerVault.rev, iv: enc.iv, ct: enc.ct, origin: merged };

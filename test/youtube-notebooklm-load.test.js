@@ -135,6 +135,13 @@ describe("loadAccounts", () => {
     assert.equal(env.fns.accounts, PEOPLE);
   });
 
+  it("a response stamped exactly now is stored", async () => {
+    const env = active();
+    env.handlers[ACCOUNTS] = () => goodAccounts(env, { at: env.now });
+    await env.fns.loadAccounts();
+    assert.deepEqual([env.fns.accounts, env.fns.accountsAt], [PEOPLE, env.now]);
+  });
+
   it("a response that arrives after the feature was turned off", async () => {
     const env = active();
     const pending = defer();

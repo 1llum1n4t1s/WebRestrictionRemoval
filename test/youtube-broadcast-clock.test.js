@@ -3,6 +3,7 @@
 // 本番ソースの IIFE は何も公開しないため、rescan・activate・deactivate・配信情報の取得は
 // 設定通知（CleanerCore.subscribeStored の onStored）・MutationObserver・yt-navigate-finish・video の
 // イベントを通して駆動する。描画の間引きと追従描画もここで確かめる。
+// 押し下げ判定: 全テスト「残す」（IIFE 内の関数で直接呼べる純粋関数が無く、押し下げ先が無い）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -707,7 +708,7 @@ describe("fetch 失敗時の指数 backoff", () => {
     assert.equal(h.fetches.length, 1);
   });
 
-  it("連続失敗で待ちが倍になる（2 回目は 4000 ms）", async () => {
+  it("連続失敗の 2 回目は 3999 ms ではまだ再取得しない", async () => {
     const h = createHarness();
     h.fetchHandler = failing;
     await h.turnOn();
@@ -729,7 +730,7 @@ describe("fetch 失敗時の指数 backoff", () => {
     assert.equal(h.fetches.length, 3);
   });
 
-  it("待ちの上限は 60000 ms", async () => {
+  it("待ちの上限（60000 ms）に達した後の 59999 ms ではまだ再取得しない", async () => {
     const h = createHarness();
     h.fetchHandler = failing;
     await h.turnOn();
@@ -767,7 +768,7 @@ describe("fetch 失敗時の指数 backoff", () => {
     h.fetchHandler = async () => ({ ok: true, text: async () => archiveHtml() });
     h.clock.now += 2000;
     await h.navigateFinish();
-    assert.equal(h.mounted.length >= 1, true);
+    assert.equal(h.mounted.length, 1);
   });
 
   it("新しい動画には backoff を持ち越さない", async () => {

@@ -709,6 +709,13 @@ describe("image-downloader.js", () => {
       );
     });
 
+    it("a message from a sender other than the background is ignored without reading settings", async () => {
+      const env = createEnv();
+      await env.flush();
+      const result = env.messageListeners[0]({ action: "any" }, {});
+      assert.deepStrictEqual({ result, gets: env.gets.length }, { result: false, gets: 1 });
+    });
+
     it("does nothing when another instance is already running in the frame", () => {
       const env = createEnv({ running: true });
       assert.deepStrictEqual({ changes: env.changeListeners.length, api: Object.keys(env.api) }, { changes: 0, api: [] });

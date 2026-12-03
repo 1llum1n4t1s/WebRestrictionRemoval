@@ -178,7 +178,7 @@ describe("NOTEBOOK_LM_LIST", () => {
   it("a token page without the tokens", async () => {
     const h = await loadBackground({ fetch: notebookLmServer({ home: fakeResponse("<html></html>") }) });
     assert.deepStrictEqual(await list(h), failed("protocol-changed"));
-    assert.equal(h.warnings.length, 1);
+    assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] NotebookLM: token extraction failed (cfb2h=false SNlM0e=false) — NotebookLM 側の仕様変更の可能性"]);
   });
 
   it("a token page missing only the XSRF token", async () => {
@@ -271,25 +271,25 @@ describe("NOTEBOOK_LM_SEND", () => {
     it("the create rpc carries a 120-character title whole", async () => {
       const h = await loadBackground(server());
       await sendTo(h, { urls: [VIDEO_A], title: "t".repeat(120) });
-      assert.equal(rpcCalls(h)[0].payload[0], "t".repeat(120));
+      assert.deepStrictEqual(rpcCalls(h)[0].payload, ["t".repeat(120), null, null, G.NotebookLm.buildRequestOptions()]);
     });
 
     it("the create rpc cuts a 121-character title", async () => {
       const h = await loadBackground(server());
       await sendTo(h, { urls: [VIDEO_A], title: "t".repeat(121) });
-      assert.equal(rpcCalls(h)[0].payload[0], "t".repeat(120));
+      assert.deepStrictEqual(rpcCalls(h)[0].payload, ["t".repeat(120), null, null, G.NotebookLm.buildRequestOptions()]);
     });
 
     it("no title", async () => {
       const h = await loadBackground(server());
       await sendTo(h, { urls: [VIDEO_A] });
-      assert.equal(rpcCalls(h)[0].payload[0], "YouTube");
+      assert.deepStrictEqual(rpcCalls(h)[0].payload, ["YouTube", null, null, G.NotebookLm.buildRequestOptions()]);
     });
 
     it("a blank title", async () => {
       const h = await loadBackground(server());
       await sendTo(h, { urls: [VIDEO_A], title: "   " });
-      assert.equal(rpcCalls(h)[0].payload[0], "YouTube");
+      assert.deepStrictEqual(rpcCalls(h)[0].payload, ["YouTube", null, null, G.NotebookLm.buildRequestOptions()]);
     });
 
     it("a create rpc that cannot be fetched", async () => {
@@ -330,7 +330,7 @@ describe("NOTEBOOK_LM_SEND", () => {
     it("an account index 2 is kept in the opened url", async () => {
       const h = await loadBackground(server());
       const result = await sendTo(h, { urls: [VIDEO_A], notebookId: NOTEBOOK_ID, accountIndex: 2 });
-      assert.equal(result.responses[0].url, `${NEW_NOTEBOOK_URL}?authuser=2`);
+      assert.deepStrictEqual(result, answered({ ok: true, url: `${NEW_NOTEBOOK_URL}?authuser=2`, opened: true, added: 1, skipped: 0 }));
       assert.deepStrictEqual(h.calls.tabsCreate, [{ url: `${NEW_NOTEBOOK_URL}?authuser=2` }]);
     });
 
@@ -338,7 +338,7 @@ describe("NOTEBOOK_LM_SEND", () => {
       const h = await loadBackground({ ...server(), tabs: { create: async () => { throw new Error("no window"); } } });
       const result = await sendTo(h, { urls: [VIDEO_A], notebookId: NOTEBOOK_ID });
       assert.deepStrictEqual(result, answered({ ok: true, url: NEW_NOTEBOOK_URL, opened: false, added: 1, skipped: 0 }));
-      assert.equal(h.warnings.length, 1);
+      assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] NotebookLM: 送信先タブを開けませんでした（content script のリンクに退避） no window"]);
     });
   });
 
@@ -373,14 +373,14 @@ describe("NOTEBOOK_LM_SEND", () => {
     it("an existing source count of 0", async () => {
       const h = await loadBackground(server({ [N.RPC_SOURCE_LIMIT]: fakeResponse("notebooklm_plus_icon") }));
       const result = await sendTo(h, existing(0, [VIDEO_A]));
-      assert.equal(result.responses[0].added, 1);
+      assert.deepStrictEqual(result, answered({ ok: true, url: NEW_NOTEBOOK_URL, opened: true, added: 1, skipped: 0 }));
     });
 
     for (const [name, value] of [["a negative count", -5], ["a fractional count", 1.5], ["a count given as a string", "49"]]) {
       it(`${name} is ignored`, async () => {
         const h = await loadBackground(server({ [N.RPC_SOURCE_LIMIT]: fakeResponse("notebooklm_plus_icon") }));
         const result = await sendTo(h, existing(value));
-        assert.equal(result.responses[0].added, 3);
+        assert.deepStrictEqual(result, answered({ ok: true, url: NEW_NOTEBOOK_URL, opened: true, added: 3, skipped: 0 }));
       });
     }
   });
@@ -397,7 +397,7 @@ describe("NOTEBOOK_LM_SEND", () => {
       const h = await loadBackground(server({ [N.RPC_ADD_SOURCES]: fakeResponse("garbage") }));
       const result = await sendTo(h, { urls: [VIDEO_A] });
       assert.deepStrictEqual(result, failed("add-failed", { notebookId: NOTEBOOK_ID, createdHere: true, url: NEW_NOTEBOOK_URL }));
-      assert.equal(h.warnings.length, 1);
+      assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] NotebookLM: add: 200 応答だが payload を解釈できません — 仕様変更の可能性"]);
     });
   });
 });
@@ -464,19 +464,23 @@ describe("NOTEBOOK_LM_ACCOUNTS", () => {
   it("a page without a stream and with an email", async () => {
     const h = await loadBackground({ fetch: accountPages(TWO, { 0: fakeResponse('"oPEP7c":"plain@example.com"') }) });
     const result = await accounts(h);
-    assert.equal(result.responses[0].accounts[0].email, "plain@example.com");
+    assert.deepStrictEqual(result, answered({ ok: true, at: h.clock.now, accounts: [
+      { index: 0, email: "plain@example.com" }, { index: 1, email: "b@example.com" }, { index: 2, email: "a@example.com" },
+    ] }));
   });
 
   it("a stream that ends without an email", async () => {
     const h = await loadBackground({ fetch: accountPages(TWO, { 0: fakeResponse("", { chunks: ["<html>", "</html>"] }) }) });
     assert.deepStrictEqual(await accounts(h), failed("protocol-changed"));
-    assert.equal(h.warnings.length, 1);
+    assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] NotebookLM: account probe 0: メールアドレスを取得できません — 仕様変更の可能性"]);
   });
 
   it("an email split across two chunks", async () => {
     const h = await loadBackground({ fetch: accountPages(TWO, { 0: fakeResponse("", { chunks: ['"oPEP7c":"split@exa', 'mple.com"'] }) }) });
     const result = await accounts(h);
-    assert.equal(result.responses[0].accounts[0].email, "split@example.com");
+    assert.deepStrictEqual(result, answered({ ok: true, at: h.clock.now, accounts: [
+      { index: 0, email: "split@example.com" }, { index: 1, email: "b@example.com" }, { index: 2, email: "a@example.com" },
+    ] }));
   });
 
   it("a stream that stops being read once the email is found", async () => {
@@ -518,7 +522,10 @@ describe("NOTEBOOK_LM_ACCOUNTS", () => {
 
     it("a storage write that fails does not fail the list", async () => {
       const h = await loadBackground({ fetch: accountPages(TWO), failSet: (record) => (K.NOTEBOOK_LM_ACCOUNTS_CACHE in record ? new Error("quota") : undefined) });
-      assert.equal((await accounts(h)).responses[0].ok, true);
+      assert.deepStrictEqual(await accounts(h), answered({
+        ok: true, at: h.clock.now, accounts: [{ index: 0, email: "a@example.com" }, { index: 1, email: "b@example.com" }],
+      }));
+      assert.deepStrictEqual(h.writes, []);
     });
 
     it("a second call within the lifetime", async () => {
@@ -572,7 +579,9 @@ describe("NOTEBOOK_LM_ACCOUNTS", () => {
 
     it("a storage read that fails", async () => {
       const h = await loadBackground({ fetch: accountPages(TWO), failGet: (keys) => keys.includes(K.NOTEBOOK_LM_ACCOUNTS_CACHE) });
-      assert.equal((await accounts(h)).responses[0].ok, true);
+      assert.deepStrictEqual(await accounts(h), answered({
+        ok: true, at: h.clock.now, accounts: [{ index: 0, email: "a@example.com" }, { index: 1, email: "b@example.com" }],
+      }));
       assert.equal(h.calls.fetch.length, PAGES);
     });
   });

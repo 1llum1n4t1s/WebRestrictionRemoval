@@ -5,6 +5,9 @@
  * chrome.storage / chrome.runtime / Localizer は偽物（fake）に差し替え、content script と同じく
  * 分離した vm コンテキストでスクリプトを評価する。subscribe / subscribeBoolean は cccc 基準以下のため書かない。
  *
+ * 再取得の有無は storage.local.get の回数ではなく、onStored に渡った値（何回目の読み取りの結果か）で確かめる。
+ * serve() が保留中の get を「n 回目の読み取り」の印（{ read: n }）で解決するため、余分な読み取りも欠けた読み取りも applied に現れる。
+ *
  * 実行: `bun test ./test/cleaner-core.test.js`
  */
 
@@ -24,7 +27,7 @@ const settle = async () => {
 
 /**
  * 新しい content script コンテキストを作り、cleaner-core.js を評価する。
- * storage.local.get は呼び出しごとに保留中の Promise を返し、テストが resolve / reject する。
+ * storage.local.get は呼び出しごとに保留中の Promise を返し、テストが resolve / reject する（serve() でまとめて解決もできる）。
  */
 const setup = ({ localizerReady, addListenerThrows = false, ...rest } = {}) => {
   // runtimeId に undefined を明示したときは「無効な context」として扱う（既定値で潰さない）
@@ -39,7 +42,15 @@ const setup = ({ localizerReady, addListenerThrows = false, ...rest } = {}) => {
     },
     storage: {
       local: {
-        get: (keys) => new Promise((resolve, reject) => gets.push({ keys, resolve, reject })),
+        get: (keys) => new Promise((resolve, reject) => {
+          const call = {
+            keys,
+            answered: false,
+            resolve: (value) => { call.answered = true; resolve(value); },
+            reject: (error) => { call.answered = true; reject(error); },
+          };
+          gets.push(call);
+        }),
       },
       onChanged: {
         addListener: (listener) => {
@@ -63,7 +74,6 @@ const setup = ({ localizerReady, addListenerThrows = false, ...rest } = {}) => {
     chrome,
     gets,
     applied,
-    changeListeners,
     messageListeners,
     subscribe(overrides = {}) {
       context.CleanerCore.subscribeStored({
@@ -72,6 +82,14 @@ const setup = ({ localizerReady, addListenerThrows = false, ...rest } = {}) => {
         onStored: (stored) => applied.push(stored),
         ...overrides,
       });
+    },
+    /** 保留中の get を、n 回目の読み取りなら { read: n } で解決し、後追いの読み取りも同様に解決する。 */
+    async serve() {
+      for (let round = 0; round < 3; round++) {
+        await settle();
+        for (const call of gets.filter((candidate) => !candidate.answered)) call.resolve({ read: gets.indexOf(call) + 1 });
+      }
+      await settle();
     },
     /** storage.onChanged を発火する。 */
     change(changes, area = "local") {
@@ -84,6 +102,16 @@ const setup = ({ localizerReady, addListenerThrows = false, ...rest } = {}) => {
       return responses;
     },
   };
+};
+
+/** 購読して初回の読み込み（{}）まで済ませる。 */
+const subscribed = async (overrides) => {
+  const t = setup();
+  t.subscribe(overrides);
+  await settle();
+  t.gets[0].resolve({});
+  await settle();
+  return t;
 };
 
 describe("CleanerCore.subscribeStored", () => {
@@ -104,11 +132,11 @@ describe("CleanerCore.subscribeStored", () => {
       assert.deepEqual(t.gets.map((call) => call.keys), [KEYS]);
     });
 
-    it("拡張機能の context が無効なら取得しない", async () => {
+    it("拡張機能の context が無効なら取得せず、onStored も呼ばない", async () => {
       const t = setup({ runtimeId: undefined });
       t.subscribe();
-      await settle();
-      assert.equal(t.gets.length, 0);
+      await t.serve();
+      assert.deepEqual(t.applied, []);
     });
 
     it("取得中に context が無効になったら onStored を呼ばない", async () => {
@@ -125,18 +153,18 @@ describe("CleanerCore.subscribeStored", () => {
       let ready;
       const t = setup({ localizerReady: new Promise((resolve) => { ready = resolve; }) });
       t.subscribe();
-      await settle();
-      assert.equal(t.gets.length, 0);
+      await t.serve();
+      const beforeReady = [...t.applied];
       ready();
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual({ beforeReady, afterReady: t.applied }, { beforeReady: [], afterReady: [{ read: 1 }] });
     });
 
     it("表示言語の読み込みが失敗しても取得を続ける", async () => {
       const t = setup({ localizerReady: Promise.reject(new Error("locale failed")) });
       t.subscribe();
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{ read: 1 }]);
     });
   });
 
@@ -178,13 +206,12 @@ describe("CleanerCore.subscribeStored", () => {
       t.change({ featuresKey: {} });
       t.change({ masterKey: {} });
       await settle();
+      // 取得中の通知は新しい取得を始めず、resolve で初めて後追いが 1 回だけ走る
       assert.equal(t.gets.length, 1);
       t.gets[0].resolve({ n: 1 });
-      await settle();
+      await t.serve();
       assert.equal(t.gets.length, 2);
-      t.gets[1].resolve({ n: 2 });
-      await settle();
-      assert.deepEqual(t.applied, [{ n: 1 }, { n: 2 }]);
+      assert.deepEqual(t.applied, [{ n: 1 }, { read: 2 }]);
     });
 
     it("取得中に通知が無ければ後追いしない", async () => {
@@ -192,109 +219,91 @@ describe("CleanerCore.subscribeStored", () => {
       t.subscribe();
       await settle();
       t.gets[0].resolve({});
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}]);
     });
   });
 
   describe("storage.onChanged", () => {
-    async function subscribed(overrides) {
-      const t = setup();
-      t.subscribe(overrides);
-      await settle();
-      t.gets[0].resolve({});
-      await settle();
-      return t;
-    }
-
     it("keys のどれかが変わったら再取得する", async () => {
       const t = await subscribed();
       t.change({ featuresKey: {} });
-      await settle();
-      assert.equal(t.gets.length, 2);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}, { read: 2 }]);
     });
 
     it("keys 以外が変わっても再取得しない", async () => {
       const t = await subscribed();
       t.change({ otherKey: {} });
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}]);
     });
 
     it("local 以外の領域の変化は無視する", async () => {
       const t = await subscribed();
       t.change({ masterKey: {} }, "sync");
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}]);
     });
 
     it("changeKeys を指定したら、その一部だけを契機にする（契機のキー）", async () => {
       const t = await subscribed({ changeKeys: ["featuresKey"] });
       t.change({ featuresKey: {} });
-      await settle();
-      assert.equal(t.gets.length, 2);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}, { read: 2 }]);
     });
 
     it("changeKeys を指定したら、その一部だけを契機にする（契機でないキー）", async () => {
       const t = await subscribed({ changeKeys: ["featuresKey"] });
       t.change({ masterKey: {} });
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}]);
     });
 
     it("context が無効なら再取得しない", async () => {
       const t = await subscribed();
       t.chrome.runtime.id = undefined;
       t.change({ masterKey: {} });
-      await settle();
-      assert.equal(t.gets.length, 1);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}]);
     });
   });
 
   describe("APPLY メッセージ", () => {
-    async function subscribed() {
-      const t = setup();
-      t.subscribe();
-      await settle();
-      t.gets[0].resolve({});
-      await settle();
-      return t;
-    }
-
     it("background からの applyAction で再取得し、{ ok: true } を返す", async () => {
       const t = await subscribed();
       const responses = t.message({ action: "APPLY_TEST_CS" });
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, responses }, { gets: 2, responses: [{ ok: true }] });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, responses }, { applied: [{}, { read: 2 }], responses: [{ ok: true }] });
     });
 
     it("別の action は無視する", async () => {
       const t = await subscribed();
       const responses = t.message({ action: "OTHER" });
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, responses }, { gets: 1, responses: [] });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, responses }, { applied: [{}], responses: [] });
     });
 
     it("request が undefined でも例外にしない", async () => {
       const t = await subscribed();
       const responses = t.message(undefined);
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, responses }, { gets: 1, responses: [] });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, responses }, { applied: [{}], responses: [] });
     });
 
     it("background 以外の送信元は無視する", async () => {
       const t = await subscribed();
       const responses = t.message({ action: "APPLY_TEST_CS" }, { id: "page" });
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, responses }, { gets: 1, responses: [] });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, responses }, { applied: [{}], responses: [] });
     });
 
     it("context が無効なら無視する", async () => {
       const t = await subscribed();
       t.chrome.runtime.id = undefined;
       const responses = t.message({ action: "APPLY_TEST_CS" });
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, responses }, { gets: 1, responses: [] });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, responses }, { applied: [{}], responses: [] });
     });
 
     it("sendResponse が例外を投げても再取得は行う", async () => {
@@ -302,8 +311,8 @@ describe("CleanerCore.subscribeStored", () => {
       for (const listener of t.messageListeners) {
         listener({ action: "APPLY_TEST_CS" }, { id: "background" }, () => { throw new Error("port closed"); });
       }
-      await settle();
-      assert.equal(t.gets.length, 2);
+      await t.serve();
+      assert.deepEqual(t.applied, [{}, { read: 2 }]);
     });
   });
 
@@ -311,8 +320,8 @@ describe("CleanerCore.subscribeStored", () => {
     it("storage.onChanged の登録が失敗しても、メッセージの購読と初回の読み込みは行う", async () => {
       const t = setup({ addListenerThrows: true });
       t.subscribe();
-      await settle();
-      assert.deepEqual({ gets: t.gets.length, messageListeners: t.messageListeners.length }, { gets: 1, messageListeners: 1 });
+      await t.serve();
+      assert.deepEqual({ applied: t.applied, messageListeners: t.messageListeners.length }, { applied: [{ read: 1 }], messageListeners: 1 });
     });
   });
 });

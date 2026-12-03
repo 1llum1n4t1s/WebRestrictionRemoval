@@ -167,6 +167,66 @@ describe("send", () => {
     assert.deepEqual([env.fns.notebooks, env.fns.notebooksRequestId], [null, before + 1]);
   });
 
+  it("a window.open that throws falls back to a link", async () => {
+    const env = await readyWatch();
+    env.window.open = () => { throw new Error("blocked"); };
+    env.handlers[SEND] = () => ({ ok: true, opened: false, url: "https://notebooklm.google.com/notebook/n1" });
+    await env.fns.send(null);
+    const link = env.fns.panelEl.children[0];
+    assert.deepEqual([link.tagName, link.href], ["A", "https://notebooklm.google.com/notebook/n1"]);
+  });
+
+  it("success that was not opened and has no url opens nothing", async () => {
+    const env = await readyWatch();
+    env.handlers[SEND] = () => ({ ok: true, opened: false });
+    await env.fns.send(null);
+    assert.deepEqual([env.openCalls, env.fns.panelEl], [[], null]);
+  });
+
+  it("a second send after the first finished sends again", async () => {
+    const env = await readyWatch();
+    await env.fns.send(null);
+    await env.fns.send("nb-1", 2);
+    assert.deepEqual(
+      env.sent(SEND).map((m) => [m.data.notebookId, m.data.existingSources]),
+      [[null, 0], ["nb-1", 2]],
+    );
+  });
+
+  it("a failed response keeps the cached notebook list", async () => {
+    const env = await readyWatch();
+    const cached = [{ id: "n1", name: "n", sources: 1, emoji: "📓" }];
+    env.fns.notebooks = cached;
+    env.handlers[SEND] = () => ({ ok: false, error: "network-failed" });
+    await env.fns.send(null);
+    assert.deepEqual(env.fns.notebooks, cached);
+  });
+
+  it("a request error keeps the cached notebook list", async () => {
+    const env = await readyWatch();
+    const cached = [{ id: "n1", name: "n", sources: 1, emoji: "📓" }];
+    env.fns.notebooks = cached;
+    env.handlers[SEND] = () => { throw new Error("down"); };
+    await env.fns.send(null);
+    assert.deepEqual(env.fns.notebooks, cached);
+  });
+
+  it("an account cache just inside its lifetime sends", async () => {
+    const env = await readyWatch();
+    env.fns.accounts = [{ index: 0, email: "a@example.com" }];
+    env.fns.accountsAt = env.now - TTL + 1;
+    await env.fns.send(null);
+    assert.equal(env.sent(SEND).length, 1);
+  });
+
+  it("an account cache stamped in the future reloads candidates instead of sending", async () => {
+    const env = await readyWatch();
+    env.fns.accounts = [{ index: 0, email: "a@example.com" }];
+    env.fns.accountsAt = env.now + 1;
+    await env.fns.send(null);
+    assert.equal(env.sent(SEND).length, 0);
+  });
+
   it("a failed response shows the translated error on the button", async () => {
     const env = await readyWatch();
     env.handlers[SEND] = () => ({ ok: false, error: "network-failed" });

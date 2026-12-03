@@ -3,6 +3,10 @@
 // amazon-ranking-jump.js（ランキング移動ボタン）と amazon-merchant-info.js（販売元・出荷元バッジ）。
 // ScanRunner は render / cleanup を直接呼ぶ偽物にし、CleanerCore は購読設定を捕まえる偽物にする。
 // セレクタは定数から引いて偽 DOM に登録するため、「セレクタが実 Amazon の HTML に当たるか」は未検証（実ブラウザ要）。
+// 押し下げ判定: 両 src は ScanRunner の render/cleanup が DOM を直接読み書きする IIFE 内の関数で、
+// 純粋部分は「リンク選択」「isInternal 判定」程度。いずれも DOM 取得と一体のため全テスト「残す（src は取り出し不可）」。
+// 取り出し候補: amazon-ranking-jump.js の移動先選択（最後の細分類リンク優先）、amazon-merchant-info.js の isInternal 判定。
+// 重複は無く、削除したテストは無い。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -95,11 +99,11 @@ describe("amazon-ranking-jump.js", () => {
     });
 
     it("a second load subscribes nothing", () => {
-      assert.equal(rankingEnv({ guard: true }).subscriptions.length, 0);
+      assert.deepStrictEqual(rankingEnv({ guard: true }).subscriptions, []);
     });
 
     it("an iframe subscribes nothing", () => {
-      assert.equal(rankingEnv({ topFrame: false }).subscriptions.length, 0);
+      assert.deepStrictEqual(rankingEnv({ topFrame: false }).subscriptions, []);
     });
 
     it("the master on starts the runner and off stops it", () => {
@@ -352,11 +356,11 @@ describe("amazon-merchant-info.js", () => {
     });
 
     it("a second load subscribes nothing", () => {
-      assert.equal(merchantEnv({ guard: true }).subscriptions.length, 0);
+      assert.deepStrictEqual(merchantEnv({ guard: true }).subscriptions, []);
     });
 
     it("an iframe subscribes nothing", () => {
-      assert.equal(merchantEnv({ topFrame: false }).subscriptions.length, 0);
+      assert.deepStrictEqual(merchantEnv({ topFrame: false }).subscriptions, []);
     });
 
     it("the master on starts the runner and off stops it", () => {
@@ -449,7 +453,7 @@ describe("amazon-merchant-info.js", () => {
       setSeller(h, { seller: "Shop A" });
       setScripts(h, INTERNAL_OLD, ["not json", '{"isInternal":true}']);
       h.toggle(true);
-      assert.equal(variantOf(h)[0], "amazon");
+      assert.deepStrictEqual(variantOf(h), ["amazon", "📦"]);
     });
 
     it("a script without a boolean flag falls through to the next container", () => {
@@ -458,7 +462,7 @@ describe("amazon-merchant-info.js", () => {
       setScripts(h, INTERNAL_OLD, ['{"isInternal":"yes"}']);
       setScripts(h, INTERNAL_CART, ['{"isInternal":true}']);
       h.toggle(true);
-      assert.equal(variantOf(h)[0], "amazon");
+      assert.deepStrictEqual(variantOf(h), ["amazon", "📦"]);
     });
 
     it("the first container with a boolean decides", () => {
@@ -467,7 +471,7 @@ describe("amazon-merchant-info.js", () => {
       setScripts(h, INTERNAL_OLD, ['{"isInternal":false}']);
       setScripts(h, INTERNAL_CART, ['{"isInternal":true}']);
       h.toggle(true);
-      assert.equal(variantOf(h)[0], "marketplace");
+      assert.deepStrictEqual(variantOf(h), ["marketplace", "🛒"]);
     });
 
     it("the last fallback container is used when the earlier ones are absent", () => {
@@ -475,7 +479,7 @@ describe("amazon-merchant-info.js", () => {
       setSeller(h, { seller: "Shop A" });
       setScripts(h, INTERNAL_DP, ['{"isInternal":true}']);
       h.toggle(true);
-      assert.equal(variantOf(h)[0], "amazon");
+      assert.deepStrictEqual(variantOf(h), ["amazon", "📦"]);
     });
   });
 

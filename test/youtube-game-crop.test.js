@@ -14,10 +14,6 @@ for (const file of ["src/shared/ui-localizer.js", "src/lib/actions-core.js", "sr
 const Crop = context.SearchFixer.GAME_CROP;
 // vm 内で作られたオブジェクトはプロトタイプが別物なので、比較は JSON 経由にする。
 const plain = (value) => JSON.parse(JSON.stringify(value ?? null));
-// 浮動小数の誤差を 0.1 未満の丸めで吸収する。
-const rounded = (value) => Math.round(value * 10) / 10;
-
-const SQUARE = { x: 0, y: 0, w: 0.5, h: 0.5 };
 
 describe("normalizeRegion", () => {
   it("a region inside the video gets on: true", () => {
@@ -36,14 +32,13 @@ describe("normalizeRegion", () => {
     assert.equal(Crop.normalizeRegion({ x: 0.95, y: 0, w: 0.5, h: 0.5 }), null);
   });
 
-  for (const [name, bad] of [
-    ["null", null], ["undefined", undefined], ["a string", "x"], ["a number", 1], ["an array", []],
-    ["a string coordinate", { x: "0", y: 0, w: 1, h: 1 }], ["a NaN coordinate", { x: NaN, y: 0, w: 1, h: 1 }],
-  ]) {
-    it(`${name} is rejected`, () => {
-      assert.equal(Crop.normalizeRegion(bad), null);
-    });
-  }
+  it("null is rejected", () => { assert.equal(Crop.normalizeRegion(null), null); });
+  it("undefined is rejected", () => { assert.equal(Crop.normalizeRegion(undefined), null); });
+  it("a string is rejected", () => { assert.equal(Crop.normalizeRegion("x"), null); });
+  it("a number is rejected", () => { assert.equal(Crop.normalizeRegion(1), null); });
+  it("an array is rejected", () => { assert.equal(Crop.normalizeRegion([]), null); });
+  it("a string coordinate is rejected", () => { assert.equal(Crop.normalizeRegion({ x: "0", y: 0, w: 1, h: 1 }), null); });
+  it("a NaN coordinate is rejected", () => { assert.equal(Crop.normalizeRegion({ x: NaN, y: 0, w: 1, h: 1 }), null); });
 });
 
 describe("regionFromPoints", () => {
@@ -64,8 +59,8 @@ describe("regionFromPoints", () => {
 
 describe("normalizeStore", () => {
   it("keeps valid entries and drops invalid ones and the empty key", () => {
-    const raw = { "@a": SQUARE, "@bad": { x: 0 }, "": { x: 0, y: 0, w: 1, h: 1 } };
-    assert.deepStrictEqual(Object.keys(Crop.normalizeStore(raw)), ["@a"]);
+    const raw = { "@a": { x: 0, y: 0, w: 0.5, h: 0.5 }, "@bad": { x: 0 }, "": { x: 0, y: 0, w: 1, h: 1 } };
+    assert.deepStrictEqual(plain(Crop.normalizeStore(raw)), { "@a": { x: 0, y: 0, w: 0.5, h: 0.5, on: true } });
   });
 
   it("null becomes an empty store", () => {
@@ -76,17 +71,28 @@ describe("normalizeStore", () => {
     assert.deepStrictEqual(plain(Crop.normalizeStore([1, 2])), {});
   });
 
-  describe("over the limit", () => {
-    const many = {};
-    for (let i = 0; i < Crop.MAX_ENTRIES + 5; i++) many[`@c${i}`] = SQUARE;
-    const kept = Object.keys(Crop.normalizeStore(many));
+  describe("over the limit (100 entries)", () => {
+    const store = (from, to) => {
+      const entries = {};
+      for (let i = from; i < to; i++) entries[`@c${i}`] = { x: 0, y: 0, w: 0.5, h: 0.5 };
+      return entries;
+    };
+    const stored = (from, to) => {
+      const entries = {};
+      for (let i = from; i < to; i++) entries[`@c${i}`] = { x: 0, y: 0, w: 0.5, h: 0.5, on: true };
+      return entries;
+    };
 
-    it("keeps at most the limit", () => {
-      assert.equal(kept.length, Crop.MAX_ENTRIES);
+    it("exactly the limit keeps every entry", () => {
+      assert.deepStrictEqual(plain(Crop.normalizeStore(store(0, 100))), stored(0, 100));
     });
 
-    it("drops the oldest entries first", () => {
-      assert.equal(kept[0], "@c5");
+    it("one over the limit drops the oldest entry", () => {
+      assert.deepStrictEqual(plain(Crop.normalizeStore(store(0, 101))), stored(1, 101));
+    });
+
+    it("five over the limit drops the five oldest entries", () => {
+      assert.deepStrictEqual(plain(Crop.normalizeStore(store(0, 105))), stored(5, 105));
     });
   });
 });
@@ -115,6 +121,39 @@ describe("channelKey", () => {
   it("null has no channel", () => {
     assert.equal(Crop.channelKey(null), null);
   });
+
+  it("undefined has no channel", () => { assert.equal(Crop.channelKey(undefined), null); });
+  it("a number has no channel", () => { assert.equal(Crop.channelKey(5), null); });
+  it("an object has no channel", () => { assert.equal(Crop.channelKey({}), null); });
+  it("an empty string has no channel", () => { assert.equal(Crop.channelKey(""), null); });
+  it("a blank string has no channel", () => { assert.equal(Crop.channelKey("   "), null); });
+  it("a URL that cannot be parsed has no channel", () => { assert.equal(Crop.channelKey("http://"), null); });
+  it("a bare /@ has no channel", () => { assert.equal(Crop.channelKey("/@"), null); });
+  it("an empty handle before a slash has no channel", () => { assert.equal(Crop.channelKey("/@/x"), null); });
+  it("a query string after the handle is ignored", () => { assert.equal(Crop.channelKey("/@a?x=1"), "@a"); });
+  it("a hash after the handle is ignored", () => { assert.equal(Crop.channelKey("/@a#z"), "@a"); });
+  it("a sub path after an uppercase handle is ignored and the handle is lowercased", () => { assert.equal(Crop.channelKey("/@A/B"), "@a"); });
+  it("a percent-encoded handle is decoded", () => { assert.equal(Crop.channelKey("/@%E3%81%82"), "@あ"); });
+  it("a channel id with exactly the minimum 20 characters after UC is accepted", () => {
+    assert.equal(Crop.channelKey("/channel/UC12345678901234567890"), "channel/uc12345678901234567890");
+  });
+  it("a channel id one character short of the minimum has no channel", () => {
+    assert.equal(Crop.channelKey("/channel/UC1234567890123456789"), null);
+  });
+  it("a channel id with - and _ keeps them and drops the sub path", () => {
+    assert.equal(Crop.channelKey("/channel/UC-_abcdefghijklmnopqrs/videos"), "channel/uc-_abcdefghijklmnopqrs");
+  });
+  it("a m.youtube.com URL is read by its path", () => { assert.equal(Crop.channelKey("https://m.youtube.com/@Foo"), "@foo"); });
+
+  // 現状の挙動の固定。壊れた % シーケンスの href（DOM 由来）で decodeURIComponent が投げる。
+  it("a malformed percent sequence currently throws URIError", () => {
+    assert.throws(() => Crop.channelKey("/@%E0%A4%A"), (error) => error.name === "URIError");
+  });
+
+  // 正しい挙動（保存対象外として null を返す）。実装の修正待ち。
+  it("a malformed percent sequence has no channel", { skip: "decodeURIComponent が URIError を投げるバグ。src 修正後に有効化する" }, () => {
+    assert.equal(Crop.channelKey("/@%E0%A4%A"), null);
+  });
 });
 
 describe("computeView", () => {
@@ -126,23 +165,11 @@ describe("computeView", () => {
     // 範囲は左 5%・上 8%・幅 70%・高さ 70% で 896x504。縦横比は保たれ、倍率は小さい方の軸に合わせる。
     const content = { left: 0, top: 0, width: 1280, height: 720 };
     const view = Crop.computeView({ x: 0.05, y: 0.08, w: 0.7, h: 0.7 }, content, { width: 1280, height: 720 });
-    const centerX = (0.05 + 0.35) * 1280;
-    const centerY = (0.08 + 0.35) * 720;
 
-    it("scales by the tighter axis", () => {
-      assert.equal(rounded(view.scale), rounded(Math.min(1280 / 896, 720 / 504)));
-    });
-
-    it("moves the center of the region to the center of the player horizontally", () => {
-      assert.equal(rounded(view.translateX + view.scale * centerX), 640);
-    });
-
-    it("moves the center of the region to the center of the player vertically", () => {
-      assert.equal(rounded(view.translateY + view.scale * centerY), 360);
-    });
-
-    it("clips with inset()", () => {
-      assert.match(view.clip, /^inset\(/);
+    it("scales by the tighter axis, centers the region on the player and clips with inset()", () => {
+      assert.deepStrictEqual(plain(view), {
+        scale: 1.4286, translateX: -91.4286, translateY: -82.2857, clip: "inset(57.6px 320px 158.4px 64px)",
+      });
     });
   });
 
@@ -150,16 +177,8 @@ describe("computeView", () => {
     const box = { left: 0, top: 225, width: 800, height: 450 };
     const view = Crop.computeView({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 }, box, { width: 800, height: 900 });
 
-    it("scales the 400-wide region to the player width", () => {
-      assert.equal(rounded(view.scale), 2);
-    });
-
-    it("keeps the region center (400, 450 in player coordinates) horizontally", () => {
-      assert.equal(rounded(box.left + view.translateX + view.scale * (400 - box.left)), 400);
-    });
-
-    it("keeps the region center (400, 450 in player coordinates) vertically", () => {
-      assert.equal(rounded(box.top + view.translateY + view.scale * (450 - box.top)), 450);
+    it("scales the 400-wide region to the player width and keeps its center (400, 450) in place", () => {
+      assert.deepStrictEqual(plain(view), { scale: 2, translateX: -400, translateY: -225, clip: "inset(112.5px 200px 112.5px 200px)" });
     });
   });
 
@@ -168,7 +187,7 @@ describe("computeView", () => {
     const box = { left: 0, top: 0, width: 1000, height: 600 };
     const content = { left: 0, top: 18.75, width: 1000, height: 562.5 };
     const view = Crop.computeView({ x: 0, y: 0, w: 1, h: 1 }, content, { width: 1000, height: 600 }, box);
-    assert.equal(view.clip, "inset(18.75px 0px 18.75px 0px)");
+    assert.deepStrictEqual(plain(view), { scale: 1, translateX: 0, translateY: 0, clip: "inset(18.75px 0px 18.75px 0px)" });
   });
 
   it("a video with no width draws nothing", () => {

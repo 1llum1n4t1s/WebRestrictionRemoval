@@ -64,13 +64,13 @@ describe("onInstalled", () => {
     it("a legacy Topics section ON moves to removeFeedSections", async () => {
       const h = await loadBackground({ data: { [K.SEARCH_FIXER_FEATURES]: { removeTopicsSection: true } } });
       await install(h);
-      assert.equal(h.data[K.SEARCH_FIXER_FEATURES].removeFeedSections, true);
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_FEATURES], G.SearchFixer.mergeFeatures({ removeFeedSections: true }));
     });
 
     it("a legacy Breaking-news section ON moves to removeFeedSections", async () => {
       const h = await loadBackground({ data: { [K.SEARCH_FIXER_FEATURES]: { removeBreakingNewsSection: true } } });
       await install(h);
-      assert.equal(h.data[K.SEARCH_FIXER_FEATURES].removeFeedSections, true);
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_FEATURES], G.SearchFixer.mergeFeatures({ removeFeedSections: true }));
     });
 
     it("a legacy section ON with removeFeedSections already OFF", async () => {
@@ -78,14 +78,13 @@ describe("onInstalled", () => {
         data: { [K.SEARCH_FIXER_FEATURES]: { removeTopicsSection: true, removeFeedSections: false } },
       });
       await install(h);
-      assert.equal(h.data[K.SEARCH_FIXER_FEATURES].removeFeedSections, false);
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_FEATURES], G.SearchFixer.mergeFeatures({ removeFeedSections: false }));
     });
 
     it("legacy section keys that are OFF are dropped without turning anything ON", async () => {
       const h = await loadBackground({ data: { [K.SEARCH_FIXER_FEATURES]: { removeTopicsSection: false } } });
       await install(h);
-      assert.equal("removeTopicsSection" in h.data[K.SEARCH_FIXER_FEATURES], false);
-      assert.equal(h.data[K.SEARCH_FIXER_FEATURES].removeFeedSections, false);
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_FEATURES], G.SearchFixer.mergeFeatures({}));
     });
 
     it("a failed legacy read keeps the legacy toggle and seeds no YouTube default", async () => {

@@ -2,6 +2,8 @@
 // volume-booster-mes.js（Firefox 専用の MediaElementSource 方式の音量ブースター）。
 // 本番ソースを vm で動かし、AudioContext・メディア要素・storage・タイマー・fetch は手で進められる代役にする。
 // DSP の中身（AudioPipeline）は audio-pipeline.test.js が持つため、ここでは呼び出しの順序と引数だけを見る。
+// 判定: 残す。attach の条件・失敗時の後始末・リース更新・orphan 化は IIFE 内の状態遷移で、AudioContext・タイマー・
+// storage の代役を介して vm 上で動かす層でしか証明できず、速い純粋関数のテストでは覆えない。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -386,6 +388,26 @@ describe("same-origin のリダイレクト確認（probe）", () => {
     assert.deepEqual([contextsOf(env), env.fetches.length], [1, 1]);
   });
 
+  it("確認の結果の記憶は 64 件で一度空にし、古い URL は再確認する", async () => {
+    const env = load({ media: [] });
+    for (let i = 0; i < 65; i++) env.add({ src: `https://example.com/video-${i}.mp4` });
+    await env.settle();
+    env.add({ src: "https://example.com/video-0.mp4" });
+    await env.settle();
+    assert.deepEqual([contextsOf(env), env.fetches.length], [66, 66]);
+  });
+
+  it("確認中に DRM の mediaKeys が付いた動画は attach しない", async () => {
+    const env = load({ media: [] });
+    let release;
+    env.fetchGate = new Promise((resolve) => { release = resolve; });
+    const el = env.add({ src: SAME_ORIGIN });
+    el.mediaKeys = {};
+    release();
+    await env.settle();
+    assert.equal(contextsOf(env), 0);
+  });
+
   it("確認中の動画を、別のイベントで二重に確認・attach しない", async () => {
     const env = load({ media: [] });
     let release;
@@ -584,6 +606,19 @@ describe("設定の反映（storage の変更）", () => {
     env.chrome.runtime.lastError = new Error("Extension context invalidated.");
     env.gets.at(-1)(undefined);
     assert.deepEqual([env.last.enabled, env.observer.connected], [false, false]);
+  });
+
+  it("読み取り中に orphan 化したら、遅れて届いた結果は適用しない", () => {
+    const env = load({ media: [{}] });
+    env.auto = false;
+    env.change(gainData(true, 200));
+    const [pending] = env.gets.slice(-1);
+    env.chrome.runtime.id = undefined;
+    env.change(ON);
+    env.chrome.runtime.id = "id";
+    const before = env.last;
+    pending(gainData(true, 200));
+    assert.deepEqual([env.last, env.last.enabled], [before, false]);
   });
 
   it("読み取りの lastError が別の失敗なら、記録して設定は変えない", () => {

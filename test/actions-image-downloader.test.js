@@ -3,6 +3,7 @@
 /**
  * src/lib/actions.js の ImageDownloader の cognitive complexity が高い純粋関数のテスト。
  * detectHost / xOriginalUrl / isAllowedFetchUrl / _mimeToExt が対象（その他は cccc 基準以下のため書かない）。
+ * 1 例 1 テスト。
  *
  * 実行: `bun test ./test/actions-image-downloader.test.js`
  */
@@ -14,76 +15,73 @@ const G = require("./_load-actions");
 const ID = G.ImageDownloader;
 
 describe("ImageDownloader.detectHost", () => {
-  const cases = [
-    ["instagram.com", { hostname: "instagram.com" }, "instagram"],
-    ["instagram のサブドメイン", { hostname: "www.instagram.com" }, "instagram"],
-    ["大文字混じりの instagram", { hostname: "Instagram.COM" }, "instagram"],
-    ["tiktok.com", { hostname: "tiktok.com" }, "tiktok"],
-    ["tiktok のサブドメイン", { hostname: "www.tiktok.com" }, "tiktok"],
-    ["x.com", { hostname: "x.com" }, "x"],
-    ["x.com のサブドメイン", { hostname: "www.x.com" }, "x"],
-    ["twitter.com", { hostname: "twitter.com" }, "x"],
-    ["twitter.com のサブドメイン", { hostname: "mobile.twitter.com" }, "x"],
-    ["非対応ホスト（youtube.com）", { hostname: "youtube.com" }, null],
-    ["非対応ホスト（example.com）", { hostname: "example.com" }, null],
-    ["instagram を名前の一部に含む別ドメイン", { hostname: "fake-instagram.com" }, null],
-    ["instagram.com を前置きに持つ別ドメイン", { hostname: "instagram.com.evil.com" }, null],
-    ["tiktok.com を前置きに持つ別ドメイン", { hostname: "tiktok.com.evil.com" }, null],
-    ["x.com を名前の一部に含む別ドメイン", { hostname: "fake-x.com" }, null],
-    ["x.com を前置きに持つ別ドメイン", { hostname: "x.com.evil.com" }, null],
-    ["twitter.com を前置きに持つ別ドメイン", { hostname: "twitter.com.evil.com" }, null],
-    ["null", null, null],
-    ["undefined", undefined, null],
-    ["hostname の無いオブジェクト", {}, null],
-    ["hostname が文字列でない", { hostname: 123 }, null],
-  ];
-  for (const [name, loc, expected] of cases) {
-    it(name, () => {
-      assert.equal(ID.detectHost(loc), expected);
-    });
-  }
+  const detect = (loc) => ID.detectHost(loc);
+
+  it("instagram.com", () => { assert.equal(detect({ hostname: "instagram.com" }), "instagram"); });
+  it("instagram のサブドメイン", () => { assert.equal(detect({ hostname: "www.instagram.com" }), "instagram"); });
+  it("大文字混じりの instagram", () => { assert.equal(detect({ hostname: "Instagram.COM" }), "instagram"); });
+  it("tiktok.com", () => { assert.equal(detect({ hostname: "tiktok.com" }), "tiktok"); });
+  it("tiktok のサブドメイン", () => { assert.equal(detect({ hostname: "www.tiktok.com" }), "tiktok"); });
+  it("x.com", () => { assert.equal(detect({ hostname: "x.com" }), "x"); });
+  it("x.com のサブドメイン", () => { assert.equal(detect({ hostname: "www.x.com" }), "x"); });
+  it("twitter.com", () => { assert.equal(detect({ hostname: "twitter.com" }), "x"); });
+  it("twitter.com のサブドメイン", () => { assert.equal(detect({ hostname: "mobile.twitter.com" }), "x"); });
+  it("非対応ホスト（youtube.com）", () => { assert.equal(detect({ hostname: "youtube.com" }), null); });
+  it("非対応ホスト（example.com）", () => { assert.equal(detect({ hostname: "example.com" }), null); });
+  it("instagram を名前の一部に含む別ドメイン", () => { assert.equal(detect({ hostname: "fake-instagram.com" }), null); });
+  it("instagram.com を前置きに持つ別ドメイン", () => { assert.equal(detect({ hostname: "instagram.com.evil.com" }), null); });
+  it("tiktok.com を前置きに持つ別ドメイン", () => { assert.equal(detect({ hostname: "tiktok.com.evil.com" }), null); });
+  it("x.com を名前の一部に含む別ドメイン", () => { assert.equal(detect({ hostname: "fake-x.com" }), null); });
+  it("x.com を前置きに持つ別ドメイン", () => { assert.equal(detect({ hostname: "x.com.evil.com" }), null); });
+  it("twitter.com を前置きに持つ別ドメイン", () => { assert.equal(detect({ hostname: "twitter.com.evil.com" }), null); });
+  it("null", () => { assert.equal(detect(null), null); });
+  it("undefined", () => { assert.equal(detect(undefined), null); });
+  it("hostname の無いオブジェクト", () => { assert.equal(detect({}), null); });
+  it("hostname が文字列でない", () => { assert.equal(detect({ hostname: 123 }), null); });
 });
 
 describe("ImageDownloader.xOriginalUrl", () => {
+  const orig = (input) => ID.xOriginalUrl(input);
+
   describe("orig の URL に揃える", () => {
-    const cases = [
-      ["format クエリ付き", "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=small", "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig"],
-      ["拡張子とサイズ接尾辞", "https://pbs.twimg.com/media/AbC_123-xy.png:large", "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig"],
-      ["拡張子だけ", "https://pbs.twimg.com/media/AbC_123-xy.png", "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig"],
-      ["jpeg の拡張子", "https://pbs.twimg.com/media/AbC.jpeg", "https://pbs.twimg.com/media/AbC?format=jpeg&name=orig"],
-      ["大文字の拡張子は小文字にする", "https://pbs.twimg.com/media/AbC.JPG", "https://pbs.twimg.com/media/AbC?format=jpg&name=orig"],
-      ["寸法の接尾辞", "https://pbs.twimg.com/media/AbC.webp:900x900", "https://pbs.twimg.com/media/AbC?format=webp&name=orig"],
-      ["format クエリが拡張子より優先", "https://pbs.twimg.com/media/AbC.png?format=webp", "https://pbs.twimg.com/media/AbC?format=webp&name=orig"],
-      ["追跡パラメータと fragment を捨てる", "https://pbs.twimg.com/media/AbC?name=4096x4096&format=webp&tracking=removed#fragment", "https://pbs.twimg.com/media/AbC?format=webp&name=orig"],
-    ];
-    for (const [name, input, expected] of cases) {
-      it(name, () => assert.equal(ID.xOriginalUrl(input), expected));
-    }
+    it("format クエリ付き", () => {
+      assert.equal(orig("https://pbs.twimg.com/media/AbC_123-xy?format=png&name=small"), "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig");
+    });
+    it("拡張子とサイズ接尾辞", () => {
+      assert.equal(orig("https://pbs.twimg.com/media/AbC_123-xy.png:large"), "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig");
+    });
+    it("拡張子だけ", () => {
+      assert.equal(orig("https://pbs.twimg.com/media/AbC_123-xy.png"), "https://pbs.twimg.com/media/AbC_123-xy?format=png&name=orig");
+    });
+    it("jpeg の拡張子", () => { assert.equal(orig("https://pbs.twimg.com/media/AbC.jpeg"), "https://pbs.twimg.com/media/AbC?format=jpeg&name=orig"); });
+    it("大文字の拡張子は小文字にする", () => { assert.equal(orig("https://pbs.twimg.com/media/AbC.JPG"), "https://pbs.twimg.com/media/AbC?format=jpg&name=orig"); });
+    it("寸法の接尾辞", () => { assert.equal(orig("https://pbs.twimg.com/media/AbC.webp:900x900"), "https://pbs.twimg.com/media/AbC?format=webp&name=orig"); });
+    it("format クエリが拡張子より優先", () => {
+      assert.equal(orig("https://pbs.twimg.com/media/AbC.png?format=webp"), "https://pbs.twimg.com/media/AbC?format=webp&name=orig");
+    });
+    it("追跡パラメータと fragment を捨てる", () => {
+      assert.equal(orig("https://pbs.twimg.com/media/AbC?name=4096x4096&format=webp&tracking=removed#fragment"), "https://pbs.twimg.com/media/AbC?format=webp&name=orig");
+    });
   });
 
   describe("保存候補にしない（null）", () => {
-    const cases = [
-      ["null", null],
-      ["文字列でない値", {}],
-      ["URL として解釈できない文字列", "not a url"],
-      ["プロフィール画像", "https://pbs.twimg.com/profile_images/abc/a.jpg"],
-      ["動画サムネイル", "https://pbs.twimg.com/ext_tw_video_thumb/abc/a.jpg"],
-      ["format が svg", "https://pbs.twimg.com/media/abc?format=svg"],
-      ["format が gif", "https://pbs.twimg.com/media/abc?format=gif"],
-      ["形式が分からない", "https://pbs.twimg.com/media/abc"],
-      ["http", "http://pbs.twimg.com/media/abc.jpg"],
-      ["ポート付き", "https://pbs.twimg.com:444/media/abc.jpg"],
-      ["ユーザー情報付き", "https://user:pass@pbs.twimg.com/media/abc.jpg"],
-      ["パスワードだけ付き", "https://:pass@pbs.twimg.com/media/abc.jpg"],
-      ["ホストを前置きにした別ドメイン", "https://pbs.twimg.com.evil.com/media/abc.jpg"],
-      ["ホストのサブドメイン", "https://evil.pbs.twimg.com/media/abc.jpg"],
-      ["別ホスト", "https://example.com/media/abc.jpg"],
-      ["エンコードされたスラッシュ入りの識別子", "https://pbs.twimg.com/media/abc%2Fother.jpg"],
-      ["未知のサイズ接尾辞", "https://pbs.twimg.com/media/abc.jpg:huge"],
-    ];
-    for (const [name, input] of cases) {
-      it(name, () => assert.equal(ID.xOriginalUrl(input), null));
-    }
+    it("null", () => { assert.equal(orig(null), null); });
+    it("文字列でない値", () => { assert.equal(orig({}), null); });
+    it("URL として解釈できない文字列", () => { assert.equal(orig("not a url"), null); });
+    it("プロフィール画像", () => { assert.equal(orig("https://pbs.twimg.com/profile_images/abc/a.jpg"), null); });
+    it("動画サムネイル", () => { assert.equal(orig("https://pbs.twimg.com/ext_tw_video_thumb/abc/a.jpg"), null); });
+    it("format が svg", () => { assert.equal(orig("https://pbs.twimg.com/media/abc?format=svg"), null); });
+    it("format が gif", () => { assert.equal(orig("https://pbs.twimg.com/media/abc?format=gif"), null); });
+    it("形式が分からない", () => { assert.equal(orig("https://pbs.twimg.com/media/abc"), null); });
+    it("http", () => { assert.equal(orig("http://pbs.twimg.com/media/abc.jpg"), null); });
+    it("ポート付き", () => { assert.equal(orig("https://pbs.twimg.com:444/media/abc.jpg"), null); });
+    it("ユーザー情報付き", () => { assert.equal(orig("https://user:pass@pbs.twimg.com/media/abc.jpg"), null); });
+    it("パスワードだけ付き", () => { assert.equal(orig("https://:pass@pbs.twimg.com/media/abc.jpg"), null); });
+    it("ホストを前置きにした別ドメイン", () => { assert.equal(orig("https://pbs.twimg.com.evil.com/media/abc.jpg"), null); });
+    it("ホストのサブドメイン", () => { assert.equal(orig("https://evil.pbs.twimg.com/media/abc.jpg"), null); });
+    it("別ホスト", () => { assert.equal(orig("https://example.com/media/abc.jpg"), null); });
+    it("エンコードされたスラッシュ入りの識別子", () => { assert.equal(orig("https://pbs.twimg.com/media/abc%2Fother.jpg"), null); });
+    it("未知のサイズ接尾辞", () => { assert.equal(orig("https://pbs.twimg.com/media/abc.jpg:huge"), null); });
   });
 });
 
@@ -91,115 +89,76 @@ describe("ImageDownloader.isAllowedFetchUrl", () => {
   const allow = (host, url) => ID.isAllowedFetchUrl(host, url);
 
   describe("instagram", () => {
-    const allowed = [
-      ["scontent.cdninstagram.com", "https://scontent.cdninstagram.com/v/foo.jpg"],
-      ["scontent-nrt1-1.cdninstagram.com", "https://scontent-nrt1-1.cdninstagram.com/v/foo.jpg"],
-      ["大文字の hostname は小文字にして照合する", "https://SCONTENT.cdninstagram.com/v/foo.jpg"],
-      ["http も許可する", "http://scontent.cdninstagram.com/v/foo.jpg"],
-      ["scontent-*.fna.fbcdn.net", "https://scontent-nrt1-1.fna.fbcdn.net/v/foo.jpg"],
-      ["scontent.<pop>-<n>.fna.fbcdn.net", "https://scontent.iad3-2.fna.fbcdn.net/x.jpg"],
-      ["scontent-*.fbcdn.net（1 段）", "https://scontent-iad3-1.fbcdn.net/x.jpg"],
-      ["scontent-*.fbcdn.net（ハイフン 2 つ）", "https://scontent-foo-bar.fbcdn.net/x.jpg"],
-      ["scontent-*.cdninstagram.com（ハイフン 2 つ）", "https://scontent-foo-bar.cdninstagram.com/foo.jpg"],
-    ];
-    for (const [name, url] of allowed) {
-      it(`許可: ${name}`, () => assert.equal(allow("instagram", url), true));
-    }
+    it("許可: scontent.cdninstagram.com", () => { assert.equal(allow("instagram", "https://scontent.cdninstagram.com/v/foo.jpg"), true); });
+    it("許可: scontent-nrt1-1.cdninstagram.com", () => { assert.equal(allow("instagram", "https://scontent-nrt1-1.cdninstagram.com/v/foo.jpg"), true); });
+    it("許可: 大文字の hostname は小文字にして照合する", () => { assert.equal(allow("instagram", "https://SCONTENT.cdninstagram.com/v/foo.jpg"), true); });
+    it("許可: http も許可する", () => { assert.equal(allow("instagram", "http://scontent.cdninstagram.com/v/foo.jpg"), true); });
+    it("許可: scontent-*.fna.fbcdn.net", () => { assert.equal(allow("instagram", "https://scontent-nrt1-1.fna.fbcdn.net/v/foo.jpg"), true); });
+    it("許可: scontent.<pop>-<n>.fna.fbcdn.net", () => { assert.equal(allow("instagram", "https://scontent.iad3-2.fna.fbcdn.net/x.jpg"), true); });
+    it("許可: scontent-*.fbcdn.net（1 段）", () => { assert.equal(allow("instagram", "https://scontent-iad3-1.fbcdn.net/x.jpg"), true); });
+    it("許可: scontent-*.fbcdn.net（ハイフン 2 つ）", () => { assert.equal(allow("instagram", "https://scontent-foo-bar.fbcdn.net/x.jpg"), true); });
+    it("許可: scontent-*.cdninstagram.com（ハイフン 2 つ）", () => { assert.equal(allow("instagram", "https://scontent-foo-bar.cdninstagram.com/foo.jpg"), true); });
 
-    const rejected = [
-      ["無関係な CDN", "https://i.ytimg.com/foo.jpg"],
-      ["攻撃者のドメイン", "https://attacker.com/log"],
-      ["cdninstagram.com の任意サブドメイン", "https://tracker.cdninstagram.com/log"],
-      ["cdninstagram.com の認証用サブドメイン", "https://auth.cdninstagram.com/oauth"],
-      ["cdninstagram.com の攻撃者用サブドメイン", "https://attacker.cdninstagram.com/exfil"],
-      ["fbcdn.net の多段サブドメイン", "https://evil.attacker.fbcdn.net/x.jpg"],
-      ["fbcdn.net の 4 段サブドメイン", "https://a.b.c.fbcdn.net/x.jpg"],
-      ["scontent 以外の fna", "https://evil.fna.fbcdn.net/x.jpg"],
-      ["fbcdn.net の追跡用サブドメイン", "https://tracking.fbcdn.net/pixel.png"],
-      ["fbcdn.net の動画用サブドメイン", "https://video.fbcdn.net/clip.mp4"],
-      ["fbcdn.net の分析用サブドメイン", "https://analytics.fbcdn.net/x.png"],
-      ["許可ホストでも ftp", "ftp://scontent.cdninstagram.com/foo.jpg"],
-    ];
-    for (const [name, url] of rejected) {
-      it(`拒否: ${name}`, () => assert.equal(allow("instagram", url), false));
-    }
+    it("拒否: 無関係な CDN", () => { assert.equal(allow("instagram", "https://i.ytimg.com/foo.jpg"), false); });
+    it("拒否: 攻撃者のドメイン", () => { assert.equal(allow("instagram", "https://attacker.com/log"), false); });
+    it("拒否: cdninstagram.com の任意サブドメイン", () => { assert.equal(allow("instagram", "https://tracker.cdninstagram.com/log"), false); });
+    it("拒否: cdninstagram.com の認証用サブドメイン", () => { assert.equal(allow("instagram", "https://auth.cdninstagram.com/oauth"), false); });
+    it("拒否: cdninstagram.com の攻撃者用サブドメイン", () => { assert.equal(allow("instagram", "https://attacker.cdninstagram.com/exfil"), false); });
+    it("拒否: fbcdn.net の多段サブドメイン", () => { assert.equal(allow("instagram", "https://evil.attacker.fbcdn.net/x.jpg"), false); });
+    it("拒否: fbcdn.net の 4 段サブドメイン", () => { assert.equal(allow("instagram", "https://a.b.c.fbcdn.net/x.jpg"), false); });
+    it("拒否: scontent 以外の fna", () => { assert.equal(allow("instagram", "https://evil.fna.fbcdn.net/x.jpg"), false); });
+    it("拒否: fbcdn.net の追跡用サブドメイン", () => { assert.equal(allow("instagram", "https://tracking.fbcdn.net/pixel.png"), false); });
+    it("拒否: fbcdn.net の動画用サブドメイン", () => { assert.equal(allow("instagram", "https://video.fbcdn.net/clip.mp4"), false); });
+    it("拒否: fbcdn.net の分析用サブドメイン", () => { assert.equal(allow("instagram", "https://analytics.fbcdn.net/x.png"), false); });
+    it("拒否: 許可ホストでも ftp", () => { assert.equal(allow("instagram", "ftp://scontent.cdninstagram.com/foo.jpg"), false); });
   });
 
   describe("tiktok", () => {
-    const allowed = [
-      ["p16-sign-sg.tiktokcdn.com", "https://p16-sign-sg.tiktokcdn.com/foo.jpg"],
-      ["p19-pu-sign-useast.tiktokcdn-us.com", "https://p19-pu-sign-useast.tiktokcdn-us.com/foo.jpg"],
-      ["p-sign.tiktokcdn.com（番号なし）", "https://p-sign.tiktokcdn.com/foo.jpg"],
-      ["p77.tiktokcdn.com（p<数字> だけ）", "https://p77.tiktokcdn.com/foo.jpg"],
-    ];
-    for (const [name, url] of allowed) {
-      it(`許可: ${name}`, () => assert.equal(allow("tiktok", url), true));
-    }
+    it("許可: p16-sign-sg.tiktokcdn.com", () => { assert.equal(allow("tiktok", "https://p16-sign-sg.tiktokcdn.com/foo.jpg"), true); });
+    it("許可: p19-pu-sign-useast.tiktokcdn-us.com", () => { assert.equal(allow("tiktok", "https://p19-pu-sign-useast.tiktokcdn-us.com/foo.jpg"), true); });
+    it("許可: p-sign.tiktokcdn.com（番号なし）", () => { assert.equal(allow("tiktok", "https://p-sign.tiktokcdn.com/foo.jpg"), true); });
+    it("許可: p77.tiktokcdn.com（p<数字> だけ）", () => { assert.equal(allow("tiktok", "https://p77.tiktokcdn.com/foo.jpg"), true); });
 
-    const rejected = [
-      ["ハイフン直結の偽装ドメイン", "https://attacker-tiktokcdn.com/foo.jpg"],
-      ["無関係な CDN", "https://i.ytimg.com/foo.jpg"],
-      ["任意サブドメイン（evil）", "https://evil.tiktokcdn.com/foo.jpg"],
-      ["任意サブドメイン（tracking, us）", "https://tracking.tiktokcdn-us.com/foo.jpg"],
-      ["任意サブドメイン（static）", "https://static.tiktokcdn.com/foo.jpg"],
-    ];
-    for (const [name, url] of rejected) {
-      it(`拒否: ${name}`, () => assert.equal(allow("tiktok", url), false));
-    }
+    it("拒否: ハイフン直結の偽装ドメイン", () => { assert.equal(allow("tiktok", "https://attacker-tiktokcdn.com/foo.jpg"), false); });
+    it("拒否: 無関係な CDN", () => { assert.equal(allow("tiktok", "https://i.ytimg.com/foo.jpg"), false); });
+    it("拒否: 任意サブドメイン（evil）", () => { assert.equal(allow("tiktok", "https://evil.tiktokcdn.com/foo.jpg"), false); });
+    it("拒否: 任意サブドメイン（tracking, us）", () => { assert.equal(allow("tiktok", "https://tracking.tiktokcdn-us.com/foo.jpg"), false); });
+    it("拒否: 任意サブドメイン（static）", () => { assert.equal(allow("tiktok", "https://static.tiktokcdn.com/foo.jpg"), false); });
   });
 
   describe("x", () => {
-    it("許可: orig の保存候補 URL", () => {
-      assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=orig"), true);
-    });
-
-    it("拒否: サイズが orig でない", () => {
-      assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=large"), false);
-    });
-
-    it("拒否: 余分なクエリ付き", () => {
-      assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=orig&url=https://evil.com"), false);
-    });
-
-    it("拒否: プロフィール画像", () => {
-      assert.equal(allow("x", "https://pbs.twimg.com/profile_images/abc/a.jpg"), false);
-    });
+    it("許可: orig の保存候補 URL", () => { assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=orig"), true); });
+    it("拒否: サイズが orig でない", () => { assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=large"), false); });
+    it("拒否: 余分なクエリ付き", () => { assert.equal(allow("x", "https://pbs.twimg.com/media/abc?format=jpg&name=orig&url=https://evil.com"), false); });
+    it("拒否: プロフィール画像", () => { assert.equal(allow("x", "https://pbs.twimg.com/profile_images/abc/a.jpg"), false); });
   });
 
   describe("host と URL の検証", () => {
-    const cases = [
-      ["未知の host", "evil_site", "https://scontent.cdninstagram.com/foo.jpg"],
-      ["廃止した youtube host", "youtube", "https://i.ytimg.com/vi/abc/maxresdefault.jpg"],
-      ["host が null", null, "https://scontent.cdninstagram.com/foo.jpg"],
-      ["URL が null", "instagram", null],
-      ["URL が空文字", "instagram", ""],
-      ["URL が undefined", "instagram", undefined],
-      ["URL が文字列でない", "instagram", 5],
-      ["URL として解釈できない", "instagram", "not a url"],
-      ["X の URL が null", "x", null],
-    ];
-    for (const [name, host, url] of cases) {
-      it(name, () => assert.equal(allow(host, url), false));
-    }
+    it("未知の host", () => { assert.equal(allow("evil_site", "https://scontent.cdninstagram.com/foo.jpg"), false); });
+    it("廃止した youtube host", () => { assert.equal(allow("youtube", "https://i.ytimg.com/vi/abc/maxresdefault.jpg"), false); });
+    it("host が null", () => { assert.equal(allow(null, "https://scontent.cdninstagram.com/foo.jpg"), false); });
+    it("URL が null", () => { assert.equal(allow("instagram", null), false); });
+    it("URL が空文字", () => { assert.equal(allow("instagram", ""), false); });
+    it("URL が undefined", () => { assert.equal(allow("instagram", undefined), false); });
+    it("URL が文字列でない", () => { assert.equal(allow("instagram", 5), false); });
+    it("URL として解釈できない", () => { assert.equal(allow("instagram", "not a url"), false); });
+    it("X の URL が null", () => { assert.equal(allow("x", null), false); });
   });
 });
 
 describe("ImageDownloader._mimeToExt", () => {
-  const cases = [
-    ["image/jpeg", "image/jpeg", "jpg"],
-    ["image/jpg", "image/jpg", "jpg"],
-    ["image/png", "image/png", "png"],
-    ["image/webp", "image/webp", "webp"],
-    ["image/gif", "image/gif", "gif"],
-    ["image/heic", "image/heic", "heic"],
-    ["大文字の MIME", "IMAGE/PNG", "png"],
-    ["未知の MIME は jpg", "application/octet-stream", "jpg"],
-    ["空文字は jpg", "", "jpg"],
-    ["undefined は jpg", undefined, "jpg"],
-    ["null は jpg", null, "jpg"],
-    ["文字列でない値は jpg", 5, "jpg"],
-  ];
-  for (const [name, mime, expected] of cases) {
-    it(name, () => assert.equal(ID._mimeToExt(mime), expected));
-  }
+  const ext = (mime) => ID._mimeToExt(mime);
+
+  it("image/jpeg", () => { assert.equal(ext("image/jpeg"), "jpg"); });
+  it("image/jpg", () => { assert.equal(ext("image/jpg"), "jpg"); });
+  it("image/png", () => { assert.equal(ext("image/png"), "png"); });
+  it("image/webp", () => { assert.equal(ext("image/webp"), "webp"); });
+  it("image/gif", () => { assert.equal(ext("image/gif"), "gif"); });
+  it("image/heic", () => { assert.equal(ext("image/heic"), "heic"); });
+  it("大文字の MIME", () => { assert.equal(ext("IMAGE/PNG"), "png"); });
+  it("未知の MIME は jpg", () => { assert.equal(ext("application/octet-stream"), "jpg"); });
+  it("空文字は jpg", () => { assert.equal(ext(""), "jpg"); });
+  it("undefined は jpg", () => { assert.equal(ext(undefined), "jpg"); });
+  it("null は jpg", () => { assert.equal(ext(null), "jpg"); });
+  it("文字列でない値は jpg", () => { assert.equal(ext(5), "jpg"); });
 });

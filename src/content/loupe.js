@@ -279,31 +279,11 @@
     // data URL を atob で直接 decode して Uint8Array → Blob に変換することで同等の結果を得る。
     // 失敗時は旧来の fetch fallback に戻す (data URL 形式が想定外でも安全に degrade)。
     try {
-      const m = dataUrl.match(/^data:([^;,]+)(;base64)?,(.*)$/);
-      if (m) {
-        // /rere B1-009 修正 (defensive coding): background の captureVisibleTab は JPEG 固定で
-        // 信頼ソースだが、将来の使途拡大 (background DataURL 経路の追加 / format オプション変更等)
-        // で MIME が text/html / application/javascript に化けると、Blob URL 経路が <iframe src=...>
-        // / <object> 等で XSS 経路化する可能性がある。最低限のホワイトリスト validation で
-        // 「画像 MIME のみ許可」を強制し、将来の構造変更耐性を確保する (実害現状ゼロ、保険的)。
-        let mime = m[1] || "application/octet-stream";
-        if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) {
-          mime = "application/octet-stream";
-        }
-        const isBase64 = !!m[2];
-        const payload = m[3];
-        let bytes;
-        if (isBase64) {
-          const binary = atob(payload);
-          bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        } else {
-          bytes = new TextEncoder().encode(decodeURIComponent(payload));
-        }
-        return URL.createObjectURL(new Blob([bytes], { type: mime }));
-      }
+      // MIME の画像ホワイトリスト検証（/rere B1-009）と復号は Loupe.decodeDataUrl が行う。
+      const decoded = Loupe.decodeDataUrl(dataUrl);
+      if (decoded) return URL.createObjectURL(new Blob([decoded.bytes], { type: decoded.mime }));
     } catch {
-      // pattern unmatched or atob 失敗時は fetch fallback へ
+      // Blob 生成の失敗時は fetch fallback へ
     }
     const res = await fetch(dataUrl);
     const blob = await res.blob();

@@ -2,6 +2,9 @@
 
 // x-early.js / tiktok-early.js の onEvaluate（保存値 → <html> の pre クラス）と起動ガード。
 // pre クラスの失効後撤去は early-orphan.test.js が持つ。
+// 押し下げ判定: onEvaluate は IIFE 内のメソッドで、<html> の classList を直接変える（cccc max=7）ため純粋関数へ移せない。
+// 全 describe を「残す（src は取り出し不可）」とする。取り出し候補は x-early.js:65 / tiktok-early.js:64 の onEvaluate
+// （保存値 → 付けるクラス一覧を返す純粋関数にできる）。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");

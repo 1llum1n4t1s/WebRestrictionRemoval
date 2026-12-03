@@ -1,4 +1,7 @@
 "use strict";
+// 押し下げ判定: 全テストが search-fixer.js の IIFE 非公開関数を vm 上で入力（postMessage・storage・timer）から動かすため「残す（IIFE 非公開で押し下げ不可）」。
+// Cases 対応表: readSubsListCache=24h 境界/アカウント/壊れた JSON、fetchSubsList=成功/空/失敗の待ち 2s→4s/例外/取得中、
+// parseSubsListFromDom=重複・名前なし・複数行、配信中取得=一覧キャッシュ・配信中の取得 describe、ytInitialData=/feed/channels の describe。
 // 登録チャンネル拡張の leftnav 描画（guide 応答 → 自前コンテナ）。本番の search-fixer.js 全体を最小の偽 DOM で動かす。
 // cccc の cognitive が 5 以下で正規表現も持たない関数（applySubsLeftnavInjection / requestSubsGuide /
 // renderSubsLeftnav / paintSubsLeftnav / syncSubsEntryState など）は個別のテストを書かず、下の流れの中で通る。
@@ -11,6 +14,16 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { SearchFixer, StorageKeys, Actions, SenderCheck } = require("./_load-actions");
 
+// 本番ソースは 1 回だけ構文解析し、各テストの環境（vm context）では実行だけをやり直す（毎回の再解析がテスト時間の大半だった）。
+const SCRIPT = new vm.Script(fs.readFileSync(path.join(__dirname, "../src/content/search-fixer.js"), "utf8"),
+  { filename: "search-fixer.js" });
+// 時刻は注入して固定する（キャッシュ TTL・待ち時間の境界を 1 ms 単位で確かめるため）。
+const NOW = 1_700_000_000_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 外へ出る GET の宛先。回数ではなく宛先の並びで比べる。
+const CH = "/feed/channels";
+const LIVE = "/feed/subscriptions";
+const times = (url, n) => Array(n).fill(url);
 const ORIGIN = "https://www.youtube.com";
 const CHANNEL = "__cpa_youtube_guide_subs_v1";
 const CACHE_KEY = "__cpa_subs_list_v4";
@@ -103,7 +116,7 @@ const el = (tag, attrs = {}, kids = []) => {
 };
 
 const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows = false, nativeHref = (n) => `/@n${n}`, legacy = {},
-  liveHtml = "", liveFetch = null } = {}) => {
+  liveHtml = "", liveFetch = null, channelsFetch = null, channelsDoc = null, scripts: initialScripts = [] } = {}) => {
   const liveCalls = [];
   const clock = { offset: 0, perf: 1000 };
   const listeners = new Map();
@@ -112,7 +125,7 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
   const timers = new Map();
   const store = new Map([...(cache ? [[CACHE_KEY, JSON.stringify(cache)]] : []), ...Object.entries(legacy)]);
   let timerId = 0;
-  let fetchCalls = 0;
+  const fetchCalls = [];
   let changed;
   // 登録欄の印は、直下のネイティブ項目のリンクが /@ か /channel/UC であること（実 DOM でも同じ）。
   const natives = [
@@ -126,7 +139,7 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
   // 先頭の欄（ホーム等）。登録チャンネルへのリンクは無く、/feed/subscriptions だけを持つ。
   const homeItems = el("div", { id: "items" }, [el("ytd-guide-entry-renderer", {}, [el("a", { href: "/feed/subscriptions" })])]);
   const body = el("body", {}, [el("ytd-guide-section-renderer", {}, [homeItems]), subsSection]);
-  const scripts = [];
+  const scripts = [...initialScripts];
   const document = {
     readyState: "complete", hidden: false, body, head: el("head"), documentElement: el("html"),
     addEventListener: (n, fn) => { docListeners.set(n, [...(docListeners.get(n) || []), fn]); },
@@ -145,7 +158,9 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
   const context = vm.createContext({
     window, document, SearchFixer, StorageKeys, Actions, SenderCheck, URL, URLSearchParams, AbortController, AbortSignal, console,
     // 時間の経過（TTL・STALE・読込からの経過）を進めて確かめるため、Date.now と performance.now をずらせるようにする。
-    Date: class extends Date { static now() { return Date.now() + clock.offset; } },
+    Date: class extends Date { static now() { return NOW + clock.offset; } },
+    // /feed/channels の応答本文を文書にする（fetch で得た文書の解析は、ここで渡した偽の文書を返す）。
+    DOMParser: class { parseFromString() { return channelsDoc ?? { querySelectorAll: () => [] }; } },
     performance: { now: () => clock.perf },
     location: { pathname, search: "", origin: ORIGIN, href: ORIGIN + pathname },
     crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++timerId).padStart(12, "0")}` },
@@ -158,8 +173,9 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
         if (liveFetch) return liveFetch(init);
         return { ok: true, text: async () => liveHtml };
       }
-      fetchCalls++;
+      fetchCalls.push(url);
       if (fetchThrows) throw new Error("network");
+      if (channelsFetch) return channelsFetch();
       return { ok: fetchOk, text: async () => "" };
     },
     setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; },
@@ -176,12 +192,12 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
     },
     requestAnimationFrame: () => 1, cancelAnimationFrame() {}, clearInterval() {}, setInterval: () => 1,
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/content/search-fixer.js"), "utf8"), context);
+  SCRIPT.runInContext(context);
   const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
   const env = {
     context, items, homeItems, natives, expander, header, subsSection, posted, timers, store, scripts, listeners,
     flush,
-    get fetchCalls() { return fetchCalls; },
+    fetchCalls,
     liveCalls,
     advance(ms) { clock.offset += ms; clock.perf += ms; },
     requests: () => posted.map((p) => JSON.parse(p)).filter((m) => m.type === "request"),
@@ -211,7 +227,7 @@ const createEnv = ({ pathname = "/", cache = null, fetchOk = false, fetchThrows 
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
 const EXTRA_CACHE = () => ({ list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0 }],
-  ts: Date.now(), sort: "CHANNEL_ACTIVITY" });
+  ts: NOW, sort: "CHANNEL_ACTIVITY" });
 const FEATURES = (on) => ({ [StorageKeys.SEARCH_FIXER_FEATURES]: { newValue: { subsLeftnavInjectAll: on } } });
 
 /** 起動して guide 応答を 1 回流した環境を作る。 */
@@ -228,7 +244,7 @@ describe("描画", () => {
   it("初回の起動で guide へ要求する", async () => {
     const env = createEnv();
     await env.boot();
-    assert.equal(env.requests().length, 1);
+    assert.deepEqual(env.requests().map((m) => m.type), ["request"]);
   });
 
   it("配信中を先頭に guide 順で並べ、キャッシュにだけある項目を末尾に足す", async () => {
@@ -244,13 +260,12 @@ describe("描画", () => {
   it("配信中の項目は live クラスとラベル付きの title を持つ", async () => {
     const env = await createRendered(LIVE_FRESH);
     const live = env.box().children[0];
-    assert.equal(live.getAttribute("title"), "ch2 (Live now)");
-    assert.ok(live.tokens().includes("__cpa-sfx-subs-live"));
+    assert.deepEqual([live.getAttribute("title"), live.tokens()], ["ch2 (Live now)", ["__cpa-sfx-subs-injected", "__cpa-sfx-subs-live"]]);
   });
 
   it("新着の項目は fresh クラスを持つ", async () => {
     const env = await createRendered(LIVE_FRESH);
-    assert.ok(env.box().children[2].tokens().includes("__cpa-sfx-subs-fresh"));
+    assert.deepEqual(env.box().children[2].tokens(), ["__cpa-sfx-subs-injected", "__cpa-sfx-subs-fresh"]);
   });
 
   it("自前の書き込みで #items の監視を再発火させない", async () => {
@@ -276,7 +291,7 @@ describe("描画", () => {
 
 describe("項目の見た目", () => {
   const cached = (extra) => ({ list: [{ channelId: uc(9), handle: "@extra", name: "extra", href: "/@extra", avatarUrl: "", shelf: 0, ...extra }],
-    ts: Date.now(), sort: "CHANNEL_ACTIVITY" });
+    ts: NOW, sort: "CHANNEL_ACTIVITY" });
   const extraEntry = async (extra, pathname) => {
     const env = await createRendered([guideEntry(1)], { cache: cached(extra), pathname });
     return env.box().children.find((a) => a.getAttribute("data-cpa-key") === uc(9));
@@ -417,23 +432,23 @@ describe("要求・応答の管理", () => {
     const env = createEnv();
     await env.boot();
     await env.respond([guideEntry(1)]);
-    assert.equal([...env.timers.values()].some((t) => t.ms === 1500), false);
+    assert.deepEqual([...env.timers.values()].map((t) => t.ms), []);
   });
 
   it("文書が非表示の間は要求しない", async () => {
     const env = createEnv();
     env.context.document.hidden = true;
     await env.boot();
-    assert.equal(env.requests().length, 0);
+    assert.deepEqual(env.requests(), []);
   });
 
   it("非表示のまま visibilitychange が来ても要求しない", async () => {
     const env = createEnv();
     await env.boot();
-    const before = env.requests().length;
+    const before = env.requests();
     env.context.document.hidden = true;
     env.emitDocument("visibilitychange");
-    assert.equal(env.requests().length, before);
+    assert.deepEqual(env.requests(), before);
   });
 
   it("要求を捨てた後に id が null の応答が来ても受理しない", async () => {
@@ -534,12 +549,12 @@ describe("再描画での差分更新", () => {
     const env = await createRendered([guideEntry(1, { live: true })]);
     await env.respond([guideEntry(1)]);
     const link = env.box().children[0];
-    assert.deepEqual([link.tokens().includes("__cpa-sfx-subs-live"), link.hasAttribute("aria-label")], [false, false]);
+    assert.deepEqual([link.tokens(), link.getAttribute("aria-label")], [["__cpa-sfx-subs-injected"], null]);
   });
 
   it("現在ページの判定でデコードできないパスが両方にあっても、別のパスは同じとみなさない", async () => {
     const env = createEnv({ pathname: "/%yy", cache: { list: [{ channelId: uc(9), handle: "@x", name: "x", href: "/%zz", avatarUrl: "", shelf: 0 }],
-      ts: Date.now(), sort: "CHANNEL_ACTIVITY" } });
+      ts: NOW, sort: "CHANNEL_ACTIVITY" } });
     await env.boot();
     await env.respond([guideEntry(1)]);
     const link = env.box().children.find((a) => a.getAttribute("data-cpa-key") === uc(9));
@@ -556,7 +571,7 @@ describe("配信状態の変化", () => {
     await env.respond([guideEntry(1), guideEntry(2), guideEntry(3, { live: true })]);
     assert.deepEqual(env.keys(), [uc(3), uc(1), uc(2)]);
     assert.deepEqual([...env.box().children], [third, first, second]);
-    assert.ok(third.tokens().includes("__cpa-sfx-subs-live"));
+    assert.deepEqual(third.tokens(), ["__cpa-sfx-subs-injected", "__cpa-sfx-subs-live"]);
   });
 
   it("消えた項目は撤去する", async () => {
@@ -602,7 +617,7 @@ describe("OFF・マスター OFF", () => {
     await env.settings(FEATURES(false));
     await env.settings(FEATURES(true));
     await env.respond([guideEntry(1)]);
-    assert.equal(env.keys().length, 1);
+    assert.deepEqual(env.keys(), [uc(1)]);
   });
 
   it("マスター OFF でもコンテナを撤去する", async () => {
@@ -656,7 +671,7 @@ describe("メッセージの検証", () => {
 
   it("正しい応答は受理する", async () => {
     const env = await createRendered([guideEntry(1)]);
-    assert.equal(env.keys().length, 1);
+    assert.deepEqual(env.keys(), [uc(1)]);
   });
 
   it("応答済みの id は再利用できない", async () => {
@@ -666,7 +681,7 @@ describe("メッセージの検証", () => {
     env.send({ ...base, entries: [guideEntry(1), guideEntry(2)] });
     env.send({ ...base, entries: [guideEntry(1), guideEntry(2), guideEntry(3)] });
     await new Promise((r) => setImmediate(r));
-    assert.equal(env.keys().length, 1);
+    assert.deepEqual(env.keys(), [uc(1)]);
   });
 });
 
@@ -677,7 +692,7 @@ describe("応答のタイムアウトと遅延", () => {
   it("応答待ちは 1.5 秒", async () => {
     const env = createEnv();
     await env.boot();
-    assert.ok([...env.timers.values()].some((t) => t.ms === 1500));
+    assert.deepEqual([...env.timers.values()].map((t) => t.ms), [1500]);
   });
 
   it("応答がないまま 1.5 秒が過ぎたら、描画前はネイティブのまま", async () => {
@@ -706,9 +721,8 @@ describe("応答のタイムアウトと遅延", () => {
 
   it("available を受けると再要求する", async () => {
     const env = await createRendered([guideEntry(1)]);
-    const before = env.requests().length;
     env.send({ channel: CHANNEL, type: "available" });
-    assert.equal(env.requests().length, before + 1);
+    assert.deepEqual(env.requests().map((m) => m.type), ["request", "request", "request"]);
   });
 
   it("再要求がタイムアウトした後の遅れた応答で更新する", async () => {
@@ -777,7 +791,7 @@ describe("遷移・可視化・失効", () => {
 describe("一覧キャッシュ", () => {
   it("同じ sort なら再利用し、/feed/channels を取りに行かない", async () => {
     const env = await createRendered([guideEntry(1)], { cache: EXTRA_CACHE() });
-    assert.equal(env.fetchCalls, 0);
+    assert.deepEqual(env.fetchCalls, []);
     assert.deepEqual(env.keys(), [uc(1), uc(9)]);
   });
 
@@ -785,7 +799,7 @@ describe("一覧キャッシュ", () => {
     const env = createEnv({ cache: EXTRA_CACHE() });
     await env.boot();
     await env.respond([guideEntry(1)], { sort: "CHANNEL_ALPHABETICAL" });
-    assert.equal(env.fetchCalls, 1);
+    assert.deepEqual(env.fetchCalls, times(CH, 1));
     assert.deepEqual(env.keys(), [uc(1)]);
   });
 
@@ -800,9 +814,150 @@ describe("一覧キャッシュ", () => {
       { channelId: uc(8), handle: "@ok", name: "ok", href: "/@ok", avatarUrl: "", shelf: 0 },
       { channelId: uc(9), handle: "@bad", name: { x: 1 }, href: "/@bad", avatarUrl: "", shelf: 0 },
       { channelId: uc(7), handle: "@bad2", name: "bad2", href: ["/@bad2"], avatarUrl: "", shelf: 0 },
-    ], ts: Date.now(), sort: "CHANNEL_ACTIVITY" };
+    ], ts: NOW, sort: "CHANNEL_ACTIVITY" };
     const env = await createRendered([guideEntry(1)], { cache });
     assert.deepEqual(env.keys(), [uc(1), uc(8)]);
+  });
+
+  describe("readSubsListCache（有効期限・アカウント・壊れた値）", () => {
+    const account = (id) => [{ textContent: `ytcfg.set({"DELEGATED_SESSION_ID":"${id}"});` }];
+    const boot = async (options) => {
+      const env = createEnv(options);
+      await env.boot();
+      await env.respond([guideEntry(1)]);
+      return env;
+    };
+
+    it("24 時間ちょうど前のキャッシュは使う", async () => {
+      const env = await boot({ cache: { ...EXTRA_CACHE(), ts: NOW - DAY_MS } });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[],[uc(1), uc(9)]]);
+    });
+
+    it("24 時間と 1 ms 前のキャッシュは捨てて取り直す", async () => {
+      const env = await boot({ cache: { ...EXTRA_CACHE(), ts: NOW - DAY_MS - 1 } });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1)]]);
+    });
+
+    it("アカウントが一致するキャッシュは使う", async () => {
+      const env = await boot({ cache: { ...EXTRA_CACHE(), accountId: "ds:abc" }, scripts: account("abc") });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[],[uc(1), uc(9)]]);
+    });
+
+    it("アカウントが違うキャッシュは捨てて取り直す", async () => {
+      const env = await boot({ cache: { ...EXTRA_CACHE(), accountId: "ds:zzz" }, scripts: account("abc") });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1)]]);
+    });
+
+    it("現在のアカウントを取れないときは、アカウント付きのキャッシュも信用する", async () => {
+      const env = await boot({ cache: { ...EXTRA_CACHE(), accountId: "ds:zzz" } });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[],[uc(1), uc(9)]]);
+    });
+
+    it("JSON として壊れた値は捨てて取り直す", async () => {
+      const env = await boot({ legacy: { [CACHE_KEY]: "{broken" } });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1)]]);
+    });
+
+    it("list が配列でない値は捨てて取り直す", async () => {
+      const env = await boot({ legacy: { [CACHE_KEY]: JSON.stringify({ list: "x", ts: NOW, sort: "CHANNEL_ACTIVITY" }) } });
+      assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1)]]);
+    });
+  });
+});
+
+describe("fetchSubsList（/feed/channels の取得と待ち）", () => {
+  const FETCHED = { querySelectorAll: (s) => (s === "script" ? [script(data({}, shelf(11, 12)))] : []) };
+  const run = async (options, times = 1) => {
+    const env = createEnv(options);
+    await env.boot();
+    for (let i = 0; i < times; i++) await env.respond([guideEntry(1)]);
+    return env;
+  };
+
+  it("取得に成功したら一覧を描画し、2 回目はキャッシュを使う", async () => {
+    const env = await run({ fetchOk: true, channelsDoc: FETCHED }, 2);
+    assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1), uc(11), uc(12)]]);
+  });
+
+  it("取得に成功したらアバター付きの一覧だけを sort 付きで保存する", async () => {
+    const env = await run({ fetchOk: true, channelsDoc: FETCHED });
+    const { list, sort, ts } = JSON.parse(env.store.get(CACHE_KEY));
+    assert.deepEqual({ ids: list.map((c) => c.channelId), sort, ts }, { ids: [uc(11), uc(12)], sort: "CHANNEL_ACTIVITY", ts: NOW });
+  });
+
+  it("取得できても一覧が空ならキャッシュせず、待ちも入れずに次の描画で取り直す", async () => {
+    const env = await run({ fetchOk: true }, 2);
+    assert.deepEqual([env.fetchCalls, env.store.has(CACHE_KEY), env.keys()], [times(CH, 2),false, [uc(1)]]);
+  });
+
+  it("失敗の直後は再取得せず、2 秒ちょうどで取り直す", async () => {
+    const env = await run({ fetchOk: false }, 2);
+    assert.deepEqual(env.fetchCalls, times(CH, 1));
+    env.advance(1999);
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.fetchCalls, times(CH, 1));
+    env.advance(1);
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.fetchCalls, times(CH, 2));
+  });
+
+  it("失敗が続くと待ちが 2 秒から 4 秒へ延びる", async () => {
+    const env = await run({ fetchOk: false });
+    env.advance(2000);
+    await env.respond([guideEntry(1)]);
+    env.advance(3999);
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.fetchCalls, times(CH, 2));
+    env.advance(1);
+    await env.respond([guideEntry(1)]);
+    assert.deepEqual(env.fetchCalls, times(CH, 3));
+  });
+
+  it("通信が例外でも失敗として待ちに入り、guide の項目は描く", async () => {
+    const env = await run({ fetchThrows: true }, 2);
+    assert.deepEqual([env.fetchCalls, env.keys()], [[CH],[uc(1)]]);
+  });
+
+  it("取得中の再描画では fetch を重ねない", async () => {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const env = await run({ channelsFetch: () => gate.then(() => ({ ok: true, text: async () => "" })), channelsDoc: FETCHED }, 2);
+    assert.deepEqual(env.fetchCalls, times(CH, 1));
+    release();
+    await env.flush();
+    assert.deepEqual(env.keys(), [uc(1), uc(11), uc(12)]);
+  });
+
+  describe("parseSubsListFromDom（ytInitialData が無いときの DOM 解析）", () => {
+    const channel = (handle, name) => {
+      const link = el("a", { id: "main-link", href: handle });
+      link.textContent = name;
+      return el("ytd-channel-renderer", {}, [link]);
+    };
+    const bootDom = async (...shelves) => {
+      const env = createEnv({ pathname: "/feed/channels" });
+      for (const kids of shelves) env.subsSection.appendChild(el("ytd-shelf-renderer", {}, kids));
+      await env.boot();
+      await env.respond([guideEntry(1)]);
+      return env;
+    };
+
+    it("棚順に取り込み、重複・名前なし・ハンドルなしは除く", async () => {
+      const env = await bootDom(
+        [channel("/@a", "A"), channel("/@a", "A again"), channel("/@b", "   "), channel("/watch", "nohandle")],
+        [channel("/@c", "C")]);
+      assert.deepEqual(env.keys(), [uc(1), "@c", "@a"]);
+    });
+
+    it("名前が複数行に二重に入っていても最初の行だけを使う", async () => {
+      const env = await bootDom([channel("/@a", "\n  A\n  \n  A\n")]);
+      assert.deepEqual(env.box().children.map((a) => a.children.at(-1).textContent), ["ch1", "A"]);
+    });
+
+    it("アバターを取れない一覧は 24 時間キャッシュに残さない", async () => {
+      const env = await bootDom([channel("/@a", "A")]);
+      assert.equal(env.store.has(CACHE_KEY), false);
+    });
   });
 });
 
@@ -818,8 +973,7 @@ describe("sectionIndex の検証", () => {
     const env = createEnv();
     await env.boot();
     await env.respond([guideEntry(1)], { sectionIndex: 0 });
-    assert.equal(env.homeItems.children.length, 1);
-    assert.equal(env.homeItems.writes, 0);
+    assert.deepEqual([env.homeItems.children.length, env.homeItems.writes], [1, 0]);
   });
 
   it("範囲外の添字でも他の欄へ描画しない", async () => {
@@ -871,14 +1025,15 @@ describe("/feed/channels の ytInitialData", () => {
 
   it("取り込めたときは fetch せず、sort を保存する", async () => {
     const env = await boot(data({ tabEndpoint: channelsTab }, shelf(11)));
-    assert.equal(env.fetchCalls, 0);
-    assert.ok(env.store.get(CACHE_KEY).includes("CHANNEL_ACTIVITY"));
+    assert.deepEqual(env.fetchCalls, []);
+    const { list, sort, ts } = JSON.parse(env.store.get(CACHE_KEY));
+    assert.deepEqual({ sort, ts, ids: list.map((c) => c.channelId) }, { sort: "CHANNEL_ACTIVITY", ts: NOW, ids: [uc(11)] });
   });
 
   it("responseContext の browse_id でも FEchannels を確定できる", async () => {
     const env = await boot(data({ browseId: "FEchannels" }, shelf(11)));
     assert.deepEqual(env.keys(), [uc(1), uc(11)]);
-    assert.equal(env.fetchCalls, 0);
+    assert.deepEqual(env.fetchCalls, []);
   });
 
   const UNCONFIRMED = {
@@ -889,7 +1044,7 @@ describe("/feed/channels の ytInitialData", () => {
     it(`${name}の ytInitialData は FEchannels と確定できないので使わず、DOM も空なので fetch へ進む`, async () => {
       const env = await boot(json);
       assert.deepEqual(env.keys(), [uc(1)]);
-      assert.equal(env.fetchCalls, 1);
+      assert.deepEqual(env.fetchCalls, times(CH, 1));
     });
   }
 
@@ -906,7 +1061,7 @@ describe("/feed/channels の ytInitialData", () => {
     await env.flush();
     await env.respond([guideEntry(1)]);
     assert.deepEqual(env.keys(), [uc(1)]);
-    assert.equal(env.fetchCalls, 1);
+    assert.deepEqual(env.fetchCalls, times(CH, 1));
   });
 });
 
@@ -929,12 +1084,12 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
   it("guide 外の配信中は live 付きで guide の配信中の直後に出る", async () => {
     const env = await createRendered(GUIDE, options());
     assert.deepEqual(env.keys(), [uc(2), uc(9), uc(1), uc(3)]);
-    assert.ok(env.box().children[1].tokens().includes("__cpa-sfx-subs-live"));
+    assert.deepEqual(env.box().children[1].tokens(), ["__cpa-sfx-subs-injected", "__cpa-sfx-subs-live"]);
   });
 
   it("同一オリジンの GET だけで取得する", async () => {
     const env = await createRendered(GUIDE, options());
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     assert.deepEqual({ ...env.liveCalls[0].init, signal: undefined },
       { credentials: "same-origin", redirect: "manual", cache: "no-store", signal: undefined });
   });
@@ -942,7 +1097,7 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
   it("OFF のときは要求を出さず DOM も変えない", async () => {
     const env = createEnv(options());
     await env.boot({ subsLeftnavInjectAll: false });
-    assert.equal(env.liveCalls.length, 0);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), []);
     assert.equal(env.box(), null);
   });
 
@@ -950,18 +1105,18 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     const env = createEnv(options());
     await env.boot();
     await env.respond(GUIDE, { sort: "CHANNEL_ALPHABETICAL" });
-    assert.equal(env.liveCalls.length, 0);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), []);
   });
 
   it("guide に無い登録チャンネルが無ければ取得しない", async () => {
     const env = await createRendered(GUIDE, { liveHtml: feedHtml(9) });
-    assert.equal(env.liveCalls.length, 0);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), []);
   });
 
   it("3 分以内の再描画では再取得しない", async () => {
     const env = await createRendered(GUIDE, options());
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     assert.deepEqual(env.keys(), [uc(2), uc(9), uc(1), uc(3)]);
   });
 
@@ -971,7 +1126,7 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     await env.boot();
     await env.respond(GUIDE);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     gate.resolve({ ok: true, text: async () => feedHtml(9) });
     await env.flush();
     assert.deepEqual(env.keys(), [uc(2), uc(9), uc(1), uc(3)]);
@@ -1005,7 +1160,7 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     await env.boot();
     await env.respond(GUIDE);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     assert.deepEqual(env.keys(), [uc(2), uc(1), uc(3), uc(9)]);
   });
 
@@ -1013,10 +1168,10 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     const env = await createRendered(GUIDE, options());
     env.advance(SearchFixer.SUBS_LIVE_TTL_MS - 1000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     env.advance(2000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 2);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 2));
   });
 
   it("失敗でも最後の GET から 3 分未満は出さず、失敗が続くと待ちが延びて上限は STALE", async () => {
@@ -1025,22 +1180,22 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     await env.respond(GUIDE);
     env.advance(SearchFixer.SUBS_LIVE_TTL_MS - 1000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     env.advance(2000);
     await env.respond(GUIDE); // 2 回目の GET（失敗 2 回目）。次の待ちは 6 分
-    assert.equal(env.liveCalls.length, 2);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 2));
     env.advance(SearchFixer.SUBS_LIVE_TTL_MS * 2 - 1000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 2);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 2));
     env.advance(2000);
     await env.respond(GUIDE); // 3 回目。次の待ちは上限の 10 分
-    assert.equal(env.liveCalls.length, 3);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 3));
     env.advance(SearchFixer.SUBS_LIVE_STALE_MS - 1000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 3);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 3));
     env.advance(2000);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 4);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 4));
   });
 
   it("STALE を過ぎた結果は破棄し、失敗しても guide だけで描く", async () => {
@@ -1063,12 +1218,12 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     await env.boot();
     await env.respond(GUIDE);
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
     assert.deepEqual(env.keys(), [uc(2), uc(1), uc(3), uc(9)]);
     await env.settings(FEATURES(false));
     await env.settings(FEATURES(true));
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 2, "OFF で状態を破棄したので再び取得できる");
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 2), "OFF で状態を破棄したので再び取得できる");
   });
 
   it("Content-Length が上限を超える本文は読まずに失敗扱いにする", async () => {
@@ -1087,7 +1242,7 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     env.advance(SearchFixer.SUBS_LIVE_TTL_MS);
     await env.boot();
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 1);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), times(LIVE, 1));
   });
 
   it("表示中の /feed/subscriptions は document の ytInitialData を使い、取得しない", async () => {
@@ -1095,7 +1250,7 @@ describe("配信中の取得（/feed/subscriptions の 1 ページ目）", () =>
     env.scripts.push({ textContent: feedHtml(9).replace(/^<script>|<\/script>$/g, "") });
     await env.boot();
     await env.respond(GUIDE);
-    assert.equal(env.liveCalls.length, 0);
+    assert.deepEqual(env.liveCalls.map((c) => c.url), []);
     assert.deepEqual(env.keys(), [uc(2), uc(9), uc(1), uc(3)]);
   });
 });

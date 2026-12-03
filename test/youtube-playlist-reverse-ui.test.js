@@ -5,6 +5,8 @@
 // sessionStorage、MAIN 側へ送るメッセージを結果として確かめる。
 // MAIN world 側（youtube-playlist-reverse-main.js）は youtube-playlist-reverse.test.js が担当する。
 // 実際のスクロール・レイアウトは確かめない（ブラウザのテストを持たないため）。スクロールは座標を差し替えた計算だけを確かめる。
+// 押し下げ判定: 全テストを「残す」。対象は IIFE 内の関数で純粋関数として呼べず（lastItemLink・revealSelected の計算は
+// src 取り出し候補）、DOM・sessionStorage・postMessage への効果は UI の層でしか確かめられない。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -194,7 +196,7 @@ describe("読込", () => {
   });
 });
 
-describe("有効化の条件", () => {
+describe("activate / deactivate（有効化の条件）", () => {
   it("master と playlistReverse が ON なら有効にする", () => {
     const h = createHarness();
     h.activate();
@@ -242,9 +244,9 @@ describe("有効化の条件", () => {
 
   it("有効化の直後に描画する", () => {
     const h = createHarness();
-    const { panel } = buildPanel(h);
+    const { panel, buttons } = buildPanel(h);
     h.activate();
-    assert.ok(toggleOf(panel));
+    assert.equal(toggleOf(panel).parentElement, buttons);
   });
 
   it("OFF にすると監視・購読・heartbeat を止めて stop を通知する", () => {
@@ -284,7 +286,7 @@ describe("有効化の条件", () => {
   });
 });
 
-describe("逆順にした再生リストの保存", () => {
+describe("loadLists / setReversed（逆順にした再生リストの保存）", () => {
   it("有効化のたびに sessionStorage から読み直す", () => {
     const h = createHarness({ stored: JSON.stringify([LIST]) });
     h.activate();
@@ -348,7 +350,7 @@ describe("逆順にした再生リストの保存", () => {
   });
 });
 
-describe("再生リスト欄の切り替えボタン", () => {
+describe("renderPanels（再生リスト欄の切り替えボタン）", () => {
   it("#top-level-buttons-computed があればその中に置く", () => {
     const h = createHarness();
     const { panel, buttons } = buildPanel(h);
@@ -464,7 +466,7 @@ describe("再生リスト欄の切り替えボタン", () => {
       button.children[0].getAttribute("viewBox")], ["button", ["SVG", "SPAN"], "true", "0 0 24 24"]);
   });
 
-  describe("表示（OFF）", () => {
+  describe("updateToggle（OFF の表示）", () => {
     it("aria-pressed=false・既定の title・「Reverse: OFF」を表示する", () => {
       const h = createHarness();
       const { panel } = buildPanel(h);
@@ -490,7 +492,7 @@ describe("再生リスト欄の切り替えボタン", () => {
     });
   });
 
-  describe("表示（ON）", () => {
+  describe("updateToggle（ON の表示）", () => {
     const reversedPanel = () => {
       const h = createHarness({ stored: JSON.stringify([LIST]) });
       const built = buildPanel(h);
@@ -527,7 +529,7 @@ describe("再生リスト欄の切り替えボタン", () => {
     });
   });
 
-  describe("クリック", () => {
+  describe("createToggle（クリック）", () => {
     it("伝播とデフォルト動作を止める（見出しの折りたたみを起こさない）", () => {
       const h = createHarness();
       const { panel } = buildPanel(h);
@@ -572,7 +574,7 @@ describe("再生リスト欄の切り替えボタン", () => {
   });
 });
 
-describe("MAIN 側への通知", () => {
+describe("postState / onMessage（MAIN 側への通知）", () => {
   it("通知はチャンネル・セッション・種別を持ち、送信先 origin を限定する", () => {
     const h = createHarness();
     h.activate();
@@ -708,7 +710,7 @@ describe("MAIN 側への通知", () => {
   });
 });
 
-describe("描画の予約", () => {
+describe("scheduleRender（描画の予約）", () => {
   it("DOM の変化を 1 フレームにまとめて描画する", () => {
     const h = createHarness();
     h.activate();
@@ -730,10 +732,10 @@ describe("描画の予約", () => {
   it("遅れて現れた欄にもボタンを置く", () => {
     const h = createHarness();
     h.activate();
-    const { panel } = buildPanel(h);
+    const { panel, buttons } = buildPanel(h);
     h.mutate();
     h.flushFrames();
-    assert.ok(toggleOf(panel));
+    assert.equal(toggleOf(panel).parentElement, buttons);
   });
 
   it("無効になった後に残っていた予約では描画しない", () => {
@@ -747,7 +749,7 @@ describe("描画の予約", () => {
   });
 });
 
-describe("再生中の動画を見える位置へ寄せる", () => {
+describe("revealSelected（再生中の動画を見える位置へ寄せる）", () => {
   // 一覧の表示範囲は 100〜400（高さ 300）。中央へ寄せる量は box.top - view.top - (view.height - box.height) / 2。
   const reversedPage = (options) => {
     const h = createHarness({ stored: JSON.stringify([LIST]), ...options });
@@ -783,6 +785,34 @@ describe("再生中の動画を見える位置へ寄せる", () => {
     place(selectedEl, 380);
     h.activate();
     assert.equal(scroller.scrollTop, 500 + (380 - 100 - (300 - 50) / 2));
+  });
+
+  it("上端が一覧の上端ちょうどなら動かさない", () => {
+    const { h, selectedEl, scroller } = reversedPage();
+    place(selectedEl, 100);
+    h.activate();
+    assert.equal(scroller.scrollTop, 500);
+  });
+
+  it("下端が一覧の下端ちょうどなら動かさない", () => {
+    const { h, selectedEl, scroller } = reversedPage();
+    place(selectedEl, 350);
+    h.activate();
+    assert.equal(scroller.scrollTop, 500);
+  });
+
+  it("上端が一覧の上端より 1px はみ出したら寄せる", () => {
+    const { h, selectedEl, scroller } = reversedPage();
+    place(selectedEl, 99);
+    h.activate();
+    assert.equal(scroller.scrollTop, 500 + (99 - 100 - (300 - 50) / 2));
+  });
+
+  it("下端が一覧の下端より 1px はみ出したら寄せる", () => {
+    const { h, selectedEl, scroller } = reversedPage();
+    place(selectedEl, 351);
+    h.activate();
+    assert.equal(scroller.scrollTop, 500 + (351 - 100 - (300 - 50) / 2));
   });
 
   it("再生中の動画の高さが 0（未描画）なら動かさない", () => {
@@ -948,7 +978,7 @@ describe("再生中の動画を見える位置へ寄せる", () => {
   });
 });
 
-describe("再生リストページの「逆順で再生」", () => {
+describe("renderPlaylistPage（再生リストページの「逆順で再生」）", () => {
   const playlistPage = (h, { listInHref = LIST, hidden = false, extra = [] } = {}) => {
     const playAll = make(h, "a", { href: `/watch?v=first1&list=${listInHref}&index=1` });
     const action = make(h, "div", { class: "ytFlexibleActionsViewModelAction" }, [playAll]);
@@ -1107,7 +1137,7 @@ describe("再生リストページの「逆順で再生」", () => {
     assert.deepEqual([orphan.parentElement, playWrap(actions) !== null], [null, true]);
   });
 
-  describe("クリック", () => {
+  describe("createPlayButton / lastItemLink（クリック）", () => {
     const clickPlay = (h, actions) => click(playWrap(actions).children[0]);
     const link = (h, browse, index, { list = LIST, origin = "", watch = "/watch" } = {}) => {
       const anchor = make(h, "a", { href: `${origin}${watch}?v=v${index}&list=${list}&index=${index}` });

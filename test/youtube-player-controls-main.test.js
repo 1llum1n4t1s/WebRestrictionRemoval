@@ -1,6 +1,8 @@
 "use strict";
 // youtube-player-controls-main.js（MAIN world 側のプレーヤー操作エンジン）。
 // 本番ソースを vm で動かし、postMessage の往復・プレーヤー API・時計・タイマーを手で進める代役にする。
+// 押し下げ判定: 全テストを「残す」。対象は startEngine の中の閉包で純粋関数として呼べない。normalize（cccc 17）・
+// command の検証（同 12）・liveTick の閾値計算（同 43）は src 取り出し候補。DOM・API・postMessage への効果は UI の層でしか確かめられない。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -136,7 +138,7 @@ const load = ({ pathname = "/watch", embedWrapper = false } = {}) => {
   return env;
 };
 
-describe("メッセージの受け付け", () => {
+describe("onMessage（メッセージの受け付け）", () => {
   it("読み込み時に available を通知する", () => {
     assert.deepEqual(load().types(), ["available"]);
   });
@@ -169,30 +171,76 @@ describe("メッセージの受け付け", () => {
     assert.deepEqual(env.types(), ["available", "ready"]);
   });
 
-  it("別のオリジン・別の送信元・長すぎる開始通知は無視する", () => {
+  it("別のオリジンの開始通知は無視する", () => {
     const env = load();
     env.mountPage();
     env.send({ channel: CHANNEL, type: "start", session: SESSION }, { origin: "https://evil.example" });
-    env.send({ channel: CHANNEL, type: "start", session: SESSION }, { source: {} });
-    env.send(JSON.stringify({ channel: CHANNEL, type: "start", session: SESSION, pad: "x".repeat(300) }));
     assert.deepEqual(env.types(), ["available"]);
   });
 
-  it("JSON でないメッセージや別チャンネルのメッセージは無視する", () => {
+  it("別の送信元の開始通知は無視する", () => {
+    const env = load();
+    env.mountPage();
+    env.send({ channel: CHANNEL, type: "start", session: SESSION }, { source: {} });
+    assert.deepEqual(env.types(), ["available"]);
+  });
+
+  it("12000 文字を超える開始通知は無視する", () => {
+    const env = load();
+    env.mountPage();
+    env.send(JSON.stringify({ channel: CHANNEL, type: "start", session: SESSION, pad: "x".repeat(12000) }));
+    assert.deepEqual(env.types(), ["available"]);
+  });
+
+  it("JSON でないメッセージは無視する", () => {
     const env = load();
     env.mountPage();
     env.send("{not json");
+    assert.deepEqual(env.types(), ["available"]);
+  });
+
+  it("別チャンネルのメッセージは無視する", () => {
+    const env = load();
+    env.mountPage();
     env.send({ channel: "other", type: "start", session: SESSION });
     assert.deepEqual(env.types(), ["available"]);
   });
 
-  it("設定メッセージは、別セッション・別オリジン・長すぎるものを無視して timer を始めない", () => {
+  /** ちょうど length 文字の設定メッセージ */
+  const sizedSettings = (length) => {
+    const base = JSON.stringify({ ...settingsMessage(), pad: "" });
+    return JSON.stringify({ ...settingsMessage(), pad: "x".repeat(length - base.length) });
+  };
+
+  it("12000 文字ちょうどの設定メッセージは受け付ける", () => {
+    const env = load();
+    env.mountPage();
+    env.start();
+    env.settings(sizedSettings(12000));
+    assert.deepEqual([...env.intervals.values()].map((t) => t.ms), [250]);
+  });
+
+  it("12001 文字の設定メッセージは無視する", () => {
+    const env = load();
+    env.mountPage();
+    env.start();
+    env.settings(sizedSettings(12001));
+    assert.equal(env.intervals.size, 0);
+  });
+
+  it("別セッションの設定メッセージは無視する", () => {
     const env = load();
     env.mountPage();
     env.start();
     env.settings({ ...settingsMessage(), session: "11111111-1111-1111-1111-111111111111" });
+    assert.equal(env.intervals.size, 0);
+  });
+
+  it("別オリジンの設定メッセージは無視する", () => {
+    const env = load();
+    env.mountPage();
+    env.start();
     env.send(settingsMessage(), { origin: "https://evil.example" });
-    env.settings(JSON.stringify({ ...settingsMessage(), pad: "x".repeat(12000) }));
     assert.equal(env.intervals.size, 0);
   });
 
@@ -244,19 +292,45 @@ describe("設定メッセージの検証（normalize）", () => {
     });
   }
 
-  it("範囲の端の値（rate 0.1・2、volume 0・100、latency の下限・上限）は採用する", () => {
-    const env = load();
-    env.mountPage();
-    env.start();
-    env.settings(withSettings((m) => {
-      m.settings.rate.values[0] = 0.1;
-      m.settings.rate.values[1] = 2;
-      m.settings.volume.values[0] = 0;
-      m.settings.volume.values[1] = 100;
+  const accepted = [
+    ["rate の下限 0.1・上限 2", (m) => { m.settings.rate.values[0] = 0.1; m.settings.rate.values[1] = 2; }],
+    ["volume の下限 0・上限 100", (m) => { m.settings.volume.values[0] = 0; m.settings.volume.values[1] = 100; }],
+    ["latency の上限（playbackRate 16・smoothThreshold 120・skipThreshold 999999）", (m) => {
       Object.assign(m.settings.latency, { playbackRate: 16, smoothThreshold: 120, skipThreshold: 999999 });
-    }));
-    assert.equal(env.intervals.size, 1);
-  });
+    }],
+    ["latency の下限（playbackRate 1.05・smoothThreshold 0・skipThreshold 1）", (m) => {
+      Object.assign(m.settings.latency, { playbackRate: 1.05, smoothThreshold: 0, skipThreshold: 1 });
+    }],
+    ["160 文字ちょうどのラベル", (m) => { m.labels.rate = "x".repeat(160); }],
+  ];
+  for (const [name, mutate] of accepted) {
+    it(`範囲の端の値（${name}）は採用する`, () => {
+      const env = load();
+      env.mountPage();
+      env.start();
+      env.settings(withSettings(mutate));
+      assert.deepEqual([...env.intervals.values()].map((t) => t.ms), [250]);
+    });
+  }
+
+  const rejectedEdges = [
+    ["quality の個数が 10", (m) => { m.settings.quality.values.push("auto"); m.settings.quality.enabled.push(true); }],
+    ["rate の個数が 7", (m) => { m.settings.rate.values.pop(); m.settings.rate.enabled.pop(); }],
+    ["volume の values が配列でない", (m) => { m.settings.volume.values = "0,25,50,75,100"; }],
+    ["rate の enabled が配列でない", (m) => { m.settings.rate.enabled = true; }],
+    ["latency.skipThreshold が 999999 を超える", (m) => { m.settings.latency.skipThreshold = 1000000; }],
+    ["latency.smoothThreshold が負", (m) => { m.settings.latency.smoothThreshold = -1; }],
+    ["rate が NaN 相当（null）", (m) => { m.settings.rate.values[0] = null; }],
+  ];
+  for (const [name, mutate] of rejectedEdges) {
+    it(`${name}の設定は採用せず、tick も始めない`, () => {
+      const env = load();
+      env.mountPage();
+      env.start();
+      env.settings(withSettings(mutate));
+      assert.equal(env.intervals.size, 0);
+    });
+  }
 
   it("同じ設定を重ねて受けても UI を作り直さず、違う設定なら作り直す", () => {
     const env = load();
@@ -680,25 +754,29 @@ describe("liveTick（ライブ配信の指標と追従）", () => {
     assert.equal(env.button("showLatency").hidden, true);
   });
 
-  it("一時停止中・終了・広告中・再生状態 2 は、再生中とみなさず指標を隠す", () => {
+  const hiddenAfter = (change) => {
     const env = load();
     live(env, {});
     env.run();
-    env.video.paused = true;
+    change(env);
     env.tick();
-    const paused = env.button("showCurrent").hidden;
-    env.video.paused = false;
-    env.video.ended = true;
-    env.tick();
-    const ended = env.button("showCurrent").hidden;
-    env.video.ended = false;
-    env.api.getPlayerState = () => 2;
-    env.tick();
-    const buffering = env.button("showCurrent").hidden;
-    env.api.getPlayerState = () => 1;
-    env.player.classList.add("ad-showing");
-    env.tick();
-    assert.deepEqual([paused, ended, buffering, env.button("showCurrent").hidden], [true, true, true, true]);
+    return env.button("showCurrent").hidden;
+  };
+
+  it("一時停止中は、再生中とみなさず指標を隠す", () => {
+    assert.equal(hiddenAfter((env) => { env.video.paused = true; }), true);
+  });
+
+  it("終了後は、再生中とみなさず指標を隠す", () => {
+    assert.equal(hiddenAfter((env) => { env.video.ended = true; }), true);
+  });
+
+  it("再生状態 2 は、再生中とみなさず指標を隠す", () => {
+    assert.equal(hiddenAfter((env) => { env.api.getPlayerState = () => 2; }), true);
+  });
+
+  it("広告中は、再生中とみなさず指標を隠す", () => {
+    assert.equal(hiddenAfter((env) => { env.player.classList.add("ad-showing"); }), true);
   });
 
   it("liveLatency が OFF なら、ライブでも指標を出さない", () => {
@@ -867,7 +945,7 @@ describe("copyTimestamp（現在位置のコピー）", () => {
     assert.deepEqual(env.clipboard, []);
   });
 
-  it("再生位置が負・数値でないときはコピーしない", () => {
+  it("再生位置が負ならコピーしない", () => {
     const env = load();
     liveWithClipboard(env, -1);
     env.run();
@@ -876,7 +954,27 @@ describe("copyTimestamp（現在位置のコピー）", () => {
     assert.deepEqual(env.clipboard, []);
   });
 
-  it("クリップボードが使えない・拒否される環境でも、例外にしない", () => {
+  for (const [name, progress] of [["NaN", { current: NaN }], ["Infinity", { current: Infinity }], ["文字列", { current: "5" }], ["未取得（undefined）", undefined]]) {
+    it(`再生位置が ${name} ならコピーしない`, () => {
+      const env = load();
+      liveWithClipboard(env);
+      env.run();
+      env.api.getProgressState = () => progress;
+      env.button("showCurrent").dispatch("click", { preventDefault() {}, stopPropagation() {} });
+      assert.deepEqual(env.clipboard, []);
+    });
+  }
+
+  it("再生位置が 0 ちょうどならコピーする", () => {
+    const env = load();
+    liveWithClipboard(env);
+    env.run();
+    env.api.getProgressState = () => ({ current: 0, seekableEnd: 10, isAtLiveHead: true });
+    env.button("showCurrent").dispatch("click", { preventDefault() {}, stopPropagation() {} });
+    assert.deepEqual(env.clipboard, [`https://www.youtube.com/watch?v=${VIDEO_ID}&t=0s`]);
+  });
+
+  it("クリップボードが拒否される環境でも、例外にしない", () => {
     const env = load();
     liveWithClipboard(env);
     env.run();

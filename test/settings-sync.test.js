@@ -9,7 +9,8 @@ const vm = require("node:vm");
 const G = require("./_load-actions");
 const K = G.StorageKeys;
 const PREFIX = "vuora.settings.v2.";
-const source = fs.readFileSync(path.join(__dirname, "../src/background/settings-sync.js"), "utf8");
+// 毎テストの再コンパイルを避けるため、ファイル単位でコンパイル済みの Script を使い回す（評価は新しい context で行う）。
+const script = new vm.Script(fs.readFileSync(path.join(__dirname, "../src/background/settings-sync.js"), "utf8"));
 const copy = (value) => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); };
 
@@ -86,7 +87,7 @@ const host = (local = {}, remote = {}, options = {}) => {
     setTimeout: (fn, delay) => { delays.push(delay); timers.set(++id, fn); return id; },
     clearTimeout: (key) => timers.delete(key),
   };
-  vm.runInNewContext(source, sandbox);
+  script.runInNewContext(sandbox);
   const tick = async () => {
     await settle();
     const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach((fn) => fn());
@@ -121,7 +122,7 @@ const exchange = async (a, b) => {
 const FEATURE_GROUPS = [[K.SEARCH_FIXER_FEATURES, G.SearchFixer], [K.INSTAGRAM_CLEANER_FEATURES, G.InstagramCleaner],
   [K.TIKTOK_CLEANER_FEATURES, G.TikTokCleaner], [K.X_CLEANER_FEATURES, G.XCleaner], [K.WIKIPEDIA_FEATURES, G.WikipediaReader]];
 
-describe("settings sync", () => {
+describe("SettingsSync", () => {
   describe("while sync is off", () => {
     it("nothing is read or written and a remote change is not applied", async () => {
       const h = host({ searchFixerEnabled: false }); await h.tick();
@@ -157,9 +158,9 @@ describe("settings sync", () => {
 
       assert.equal(h.state.local.notebookLmAccountIndex, 2);
       const text = JSON.stringify(records(h));
-      for (const key of [K.NOTEBOOK_LM_ACCOUNTS_CACHE, K.NOTEBOOK_LM_ACCOUNT_INDEX, K.COLOR_PICKER_HISTORY, K.SETTINGS_SYNC_ENABLED]) {
-        assert.ok(!text.includes(key), key);
-      }
+      const recorded = [K.NOTEBOOK_LM_ACCOUNTS_CACHE, K.NOTEBOOK_LM_ACCOUNT_INDEX, K.COLOR_PICKER_HISTORY, K.SETTINGS_SYNC_ENABLED]
+        .filter((key) => text.includes(key));
+      assert.deepEqual(recorded, []);
     });
 
     it("a late change notification does not stamp the records again", async () => {
@@ -190,14 +191,14 @@ describe("settings sync", () => {
       const h = host({ settingsSyncEnabled: true, loupeSize: 220 }, { "vuora.settings.v1.loupeSize": { value: 400 } });
       await h.tick();
 
-      assert.ok(!("vuora.settings.v1.loupeSize" in h.state.sync));
+      assert.equal(h.state.sync["vuora.settings.v1.loupeSize"], undefined);
     });
 
     it("a legacy removed marker drops the local value", async () => {
       const h = host({ settingsSyncEnabled: true, loupeSize: 220 }, { "vuora.settings.v1.loupeSize": { removed: true } });
       await h.tick();
 
-      assert.ok(!("loupeSize" in h.state.local));
+      assert.equal(h.state.local.loupeSize, undefined);
     });
   });
 
@@ -407,7 +408,7 @@ describe("settings sync", () => {
       a.now(3000); await a.edit({ searchFixerBlockedChannels: [{ key: "@new", name: "New" }, old] });
       await a.tick(); await exchange(a, b);
 
-      assert.ok(b.state.local.searchFixerBlockedChannels.some((e) => e.key === "@old"));
+      assert.deepEqual(b.state.local.searchFixerBlockedChannels.map((e) => e.key).sort(), ["@new", "@old"]);
     });
 
     it("a long list spreads over at most 32 cloud buckets", async () => {
@@ -417,7 +418,7 @@ describe("settings sync", () => {
       await h.edit({ searchFixerBlockedChannels: list }); await h.tick();
 
       const buckets = Object.keys(h.state.sync).filter((key) => key.startsWith(PREFIX + "channels."));
-      assert.ok(buckets.length > 1 && buckets.length <= 32, String(buckets.length));
+      assert.equal(buckets.length, 26);
     });
 
     it("a reordered list does not create new records", async () => {
@@ -644,6 +645,48 @@ describe("settings sync", () => {
     });
   });
 
+  describe("a failed save of the sync state", () => {
+    const failingSave = async () => {
+      const h = host({ settingsSyncEnabled: true, loupeSize: 220 }); await h.tick();
+      h.beforeLocalSet(async (data) => { if (K.SETTINGS_SYNC_STATE in data) throw new Error("disk full"); });
+      h.now(2500); await h.edit({ loupeSize: 500 }); await h.tick();
+      return h;
+    };
+
+    it("the failure is logged and the status is error", async () => {
+      const h = await failingSave();
+
+      assert.equal(h.warnings[0][1].message, "disk full");
+      assert.equal(h.state.local[K.SETTINGS_SYNC_STATUS], "error");
+    });
+
+    it("the edit is kept in the settings and not uploaded", async () => {
+      const h = await failingSave();
+
+      assert.equal(h.state.local.loupeSize, 500);
+      assert.equal(h.state.sync[PREFIX + "loupeSize"].items.loupeSize.value, 220);
+    });
+
+    it("the same failure repeats three retries and then stops scheduling", async () => {
+      const h = await failingSave();
+
+      for (let i = 0; i < 6; i++) await h.tick();
+
+      assert.equal(h.warnings.length, 4);
+      assert.equal(h.pendingTimers(), 0);
+    });
+
+    it("a save that works again uploads the edit", async () => {
+      const h = await failingSave();
+      h.beforeLocalSet(undefined);
+
+      await h.tick(); await h.tick();
+
+      assert.equal(h.state.sync[PREFIX + "loupeSize"].items.loupeSize.value, 500);
+      assert.equal(h.state.local[K.SETTINGS_SYNC_STATUS], "ready");
+    });
+  });
+
   describe("turning sync on and off", () => {
     const turnedOn = async () => {
       const h = host({ settingsSyncEnabled: false, loupeSize: 220 }, entry("loupeSize", 300, [1500, 0, "B"]));
@@ -762,7 +805,7 @@ describe("settings sync", () => {
 
       await exchange(a, b);
 
-      assert.ok(!("loupeSize" in b.state.local));
+      assert.equal(b.state.local.loupeSize, undefined);
       assert.equal(removed.deleted, true);
       assert.deepEqual(records(b).loupeSize, removed);
     });
@@ -785,7 +828,7 @@ describe("settings sync", () => {
 
       await b.receive(a.state.sync); await b.tick(); await b.tick();
 
-      assert.ok(!("loupeSize" in b.state.local));
+      assert.equal(b.state.local.loupeSize, undefined);
       assert.equal(b.state.local.videoGammaValue, 2);
     });
 
@@ -878,7 +921,7 @@ describe("settings sync", () => {
     it("an unknown setting id", async () => {
       const { h } = await refused(entry("notebookLmAccountIndex", 5, STAMP_OK));
 
-      assert.ok(!("notebookLmAccountIndex" in h.state.local));
+      assert.equal(h.state.local.notebookLmAccountIndex, undefined);
     });
 
     it("a record filed under the wrong cloud bucket", async () => {
@@ -920,7 +963,7 @@ describe("settings sync", () => {
     it("a feature flag that is not a boolean", async () => {
       const { h } = await refused(entryIn(K.SEARCH_FIXER_FEATURES, K.SEARCH_FIXER_FEATURES + "/hideComments", { value: "yes", stamp: STAMP_OK }));
 
-      assert.ok(!("searchFixerFeatures" in h.state.local) || h.state.local.searchFixerFeatures.hideComments !== "yes");
+      assert.deepEqual(h.state.local.searchFixerFeatures, G.SearchFixer.DEFAULT_FEATURES);
     });
 
     it("a deletion of a feature flag", async () => {
@@ -941,7 +984,7 @@ describe("settings sync", () => {
     it("an equalizer record missing some of its four values", async () => {
       const { h } = await refused(entryIn("equalizer", "equalizer", { value: { volumeBoosterEqEnabled: true }, stamp: STAMP_OK }));
 
-      assert.notEqual(records(h).equalizer.stamp[2], "B");
+      assert.equal(records(h).equalizer.stamp[2], "A-1");
     });
 
     it("a deletion of the equalizer", async () => {
@@ -1043,7 +1086,7 @@ describe("settings sync", () => {
     it("a leftover baseline key from an older version is removed", async () => {
       const h = host({ settingsSyncEnabled: true, _settingsSyncBaseline: { stale: true } }); await h.tick();
 
-      assert.ok(!("_settingsSyncBaseline" in h.state.local));
+      assert.equal(h.state.local._settingsSyncBaseline, undefined);
     });
   });
 

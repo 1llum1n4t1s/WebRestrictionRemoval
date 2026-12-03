@@ -89,14 +89,16 @@ const createPopupDocument = ({ missingIds = [] } = {}) => {
   doc.createDocumentFragment = () => own(new PopupElement("fragment"));
   doc.activeElement = null;
   const tabs = new Map(TAB_IDS);
+  // id ごとに 1 回だけ作る。毎回木を走査すると O(n²) になり、runPopup が遅くなる
+  const made = new Map();
   doc.getElementById = (id) => {
     if (missingIds.includes(id)) return null;
-    const existing = doc.documentElement.querySelector(`#${id}`);
-    if (existing) return existing;
+    if (made.has(id)) return made.get(id);
     const tag = id.endsWith("Select") || id === "volumeEqPreset" ? "select" : "div";
     const element = own(tabs.has(id) ? createTab(tabs.get(id)) : new PopupElement(tag));
     element.id = id;
     doc.body.append(element);
+    made.set(id, element);
     return element;
   };
   return doc;
@@ -163,6 +165,7 @@ const runPopup = async ({
 };
 
 /** ソース内の「呼び出し式の最後の引数が関数」を原文のまま切り出して評価する。match は呼び出し式の原文を受ける述語。 */
+let sourceAst = null;
 const loadPopupCallback = (match, globals = {}) => {
   const hits = [];
   const walk = (node) => {
@@ -178,7 +181,9 @@ const loadPopupCallback = (match, globals = {}) => {
       else if (value && typeof value === "object") walk(value);
     }
   };
-  walk(acorn.parse(SOURCE, { ecmaVersion: "latest", sourceType: "script" }));
+  // 全文の構文解析は約 8 ms かかるので、ファイル内で 1 回にする
+  sourceAst ??= acorn.parse(SOURCE, { ecmaVersion: "latest", sourceType: "script" });
+  walk(sourceAst);
   if (hits.length !== 1) throw new Error(`popup.js のコールバックが ${hits.length} 件ある`);
   const context = vm.createContext({ console, ...globals });
   return { callback: vm.runInContext(`"use strict";(${hits[0]})`, context), context };

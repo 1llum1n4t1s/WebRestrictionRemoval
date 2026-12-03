@@ -1,4 +1,9 @@
 "use strict";
+// 押し下げ判定: IIFE が何も公開せず、全テストが postMessage 経由のため「残す（IIFE 非公開で押し下げ不可）」。fake document だけで速い。
+// Cases 対応表（欠落 0）: onMessage=describe「onMessage（要求の検証）」（形式・channel・type・id・source・origin・512/513 境界）、
+// read=「read」（null・先頭 CHANNEL_・非文字列 sort・例外）、collect=「collect」（折りたたみ・FEchannels・UC・重複・500/501・深さ 10/11・走査 20000 境界）、
+// toEntry=「toEntry」（全項目・live/fresh・runs・title・url 代替）、avatarOf=「avatarOf」（最大幅・同幅・幅なし・空 url・空配列・非配列）。
+// 省いた low 関数: str(1)、textOf(4)、toEntry(4) は read 経由で全分岐を通している。
 // 登録チャンネル一覧リーダー（MAIN world）を、guide データを模した fake の document で検証する。
 // リーダーは IIFE で何も公開しないため、判断ロジック（avatarOf / toEntry / collect / read）も
 // postMessage の要求と応答を通して確かめる（公開面を広げて直接呼ばない）。
@@ -78,15 +83,15 @@ describe("読込", () => {
   });
 
   it("top frame 以外では listener を付けない", () => {
-    assert.equal(load({ top: false }).listeners.length, 0);
+    assert.deepEqual(load({ top: false }).listeners, []);
   });
 
   it("2 回読み込んでも listener は 1 つだけ", () => {
-    assert.equal(load({ times: 2 }).listeners.length, 1);
+    assert.deepEqual(load({ times: 2 }).listeners.map((fn) => typeof fn), ["function"]);
   });
 
   it("2 回読み込んでも available は 1 回だけ", () => {
-    assert.equal(load({ times: 2 }).posted.length, 1);
+    assert.deepEqual(load({ times: 2 }).posted, [{ channel: CHANNEL, type: "available" }]);
   });
 });
 
@@ -138,7 +143,7 @@ describe("onMessage（要求の検証）", () => {
     const base = JSON.stringify(request({ pad: "" }));
     const padded = JSON.stringify(request({ pad: "x".repeat(512 - base.length) }));
     assert.equal(padded.length, 512);
-    assert.equal(ignored(padded).length, 1);
+    assert.deepEqual(ignored(padded), [{ channel: CHANNEL, type: "guide-subs", id: ID, sectionIndex: 0, sort: "CHANNEL_ACTIVITY", entries: [] }]);
   });
 
   it("513 文字の要求は無視する", () => {
@@ -243,12 +248,12 @@ describe("collect（項目の収集）", () => {
 
   it("500 件ちょうどはすべて返す", () => {
     const items = Array.from({ length: 500 }, (_, i) => channel(`UC${i}`));
-    assert.equal(entriesOf([section(items)]).length, 500);
+    assert.deepEqual(ids(entriesOf([section(items)])), items.map((_, i) => `UC${i}`));
   });
 
   it("501 件目以降は切り捨てて 500 件にする", () => {
     const items = Array.from({ length: 501 }, (_, i) => channel(`UC${i}`));
-    assert.deepEqual(ids(entriesOf([section(items)])).slice(-1), ["UC499"]);
+    assert.deepEqual(ids(entriesOf([section(items)])), items.slice(0, 500).map((_, i) => `UC${i}`));
   });
 
   it("深さ 10 の項目は拾う", () => {
@@ -277,46 +282,46 @@ describe("toEntry（項目の変換）", () => {
   });
 
   it("live と fresh が無ければどちらも false", () => {
-    const [entry] = entriesOf([section([channel("UCaaa")])]);
-    assert.deepEqual([entry.live, entry.fresh], [false, false]);
+    assert.deepEqual(entriesOf([section([channel("UCaaa")])]),
+      [{ id: "UCaaa", url: "/@UCaaa", name: "name-UCaaa", avatar: "large", live: false, fresh: false }]);
   });
 
   it("liveBroadcasting が true 以外（文字列 \"true\"）なら live は false", () => {
-    const [entry] = entriesOf([section([channel("UCaaa", { badges: { liveBroadcasting: "true" } })])]);
-    assert.equal(entry.live, false);
+    assert.deepEqual(entriesOf([section([channel("UCaaa", { badges: { liveBroadcasting: "true" } })])]),
+      [{ id: "UCaaa", url: "/@UCaaa", name: "name-UCaaa", avatar: "large", live: false, fresh: false }]);
   });
 
   it("presentationStyle が NEW_CONTENT 以外なら fresh は false", () => {
-    const [entry] = entriesOf([section([channel("UCaaa", { presentationStyle: "OTHER" })])]);
-    assert.equal(entry.fresh, false);
+    assert.deepEqual(entriesOf([section([channel("UCaaa", { presentationStyle: "OTHER" })])]),
+      [{ id: "UCaaa", url: "/@UCaaa", name: "name-UCaaa", avatar: "large", live: false, fresh: false }]);
   });
 
   it("名前は formattedTitle の runs を連結する", () => {
     const items = [bare("UCrun", { formattedTitle: { runs: [{ text: "a" }, { text: "b" }] } })];
-    assert.equal(entriesOf([section(items)])[0].name, "ab");
+    assert.deepEqual(entriesOf([section(items)]), [{ id: "UCrun", url: "", name: "ab", avatar: "", live: false, fresh: false }]);
   });
 
   it("runs の text が文字列でない要素は空として連結する", () => {
     const items = [bare("UCrun", { formattedTitle: { runs: [{ text: "a" }, { text: 5 }, null] } })];
-    assert.equal(entriesOf([section(items)])[0].name, "a");
+    assert.deepEqual(entriesOf([section(items)]), [{ id: "UCrun", url: "", name: "a", avatar: "", live: false, fresh: false }]);
   });
 
   it("formattedTitle が無ければ title の文字列を名前にする", () => {
     const items = [bare("UCtit", { title: "plain" })];
-    assert.equal(entriesOf([section(items)])[0].name, "plain");
+    assert.deepEqual(entriesOf([section(items)]), [{ id: "UCtit", url: "", name: "plain", avatar: "", live: false, fresh: false }]);
   });
 
   it("名前の情報が何も無ければ空文字", () => {
-    assert.equal(entriesOf([section([bare("UCnone")])])[0].name, "");
+    assert.deepEqual(entriesOf([section([bare("UCnone")])]), [{ id: "UCnone", url: "", name: "", avatar: "", live: false, fresh: false }]);
   });
 
   it("canonicalBaseUrl が無ければ commandMetadata の url を使う", () => {
     const items = [{ guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: "UCrun" }, commandMetadata: { webCommandMetadata: { url: "/channel/UCrun" } } } } }];
-    assert.equal(entriesOf([section(items)])[0].url, "/channel/UCrun");
+    assert.deepEqual(entriesOf([section(items)]), [{ id: "UCrun", url: "/channel/UCrun", name: "", avatar: "", live: false, fresh: false }]);
   });
 
   it("url の情報が何も無ければ空文字", () => {
-    assert.equal(entriesOf([section([bare("UCnone")])])[0].url, "");
+    assert.deepEqual(entriesOf([section([bare("UCnone")])]), [{ id: "UCnone", url: "", name: "", avatar: "", live: false, fresh: false }]);
   });
 });
 

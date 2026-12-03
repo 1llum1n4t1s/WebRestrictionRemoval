@@ -36,49 +36,29 @@ const show = (value) => inspect(value, { breakLength: Infinity, depth: 2 });
 describe("PLAYER_CONTROLS.getPlaybackSettings", () => {
   const spec = G.SearchFixer.PLAYER_CONTROLS;
   const stored = () => ({ rate: { values: [1.35], enabled: [false] }, volume: { values: [42], hideSlider: true }, latency: { playbackRate: 1.3 } });
-  const result = spec.getPlaybackSettings(stored());
+  // 設定を丸ごと plain な値へ写して比較する（凍結された入れ子の配列を含むため）。
+  const plain = (value) => JSON.parse(JSON.stringify(value));
 
   // 旧表示設定（enabled: false・独自の値）を持っていても、候補は既定の一覧に戻り、速度は 2 倍までに絞られる。
-  for (const group of ["quality", "rate", "volume"]) {
-    const defaults = [...spec.DEFAULT_SETTINGS[group].values].filter((value) => group !== "rate" || value <= 2);
-
-    it(`${group}: the candidates are the defaults`, () => {
-      assert.deepStrictEqual([...result[group].values], defaults);
+  it("旧表示設定は既定の候補に戻り、保存した hideSlider と playbackRate は残る", () => {
+    assert.deepStrictEqual(plain(spec.getPlaybackSettings(stored())), {
+      latency: {
+        enabled: true, playbackRate: 1.3, showPlaybackRate: false, showLatency: false, showHealth: false, showEstimation: false,
+        showCurrent: false, smooth: true, smoothThreshold: 3, smoothAuto: true, skip: false, skipThreshold: 300,
+      },
+      quality: {
+        values: ["tiny", "small", "medium", "large", "hd720", "hd1080", "hd1440", "auto", "hd2160"],
+        enabled: [true, true, true, true, true, true, true, true, true],
+      },
+      rate: { values: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 1.75], enabled: [true, true, true, true, true, true, true, true] },
+      volume: { values: [0, 25, 50, 75, 100], enabled: [true, true, true, true, true], hideSlider: true, hideVolumeIcon: false },
     });
-
-    it(`${group}: every candidate is enabled`, () => {
-      assert.deepStrictEqual([...result[group].enabled], Array(result[group].values.length).fill(true));
-    });
-  }
-
-  it("rate: the candidates are 0.25 to 2", () => {
-    assert.deepStrictEqual([...result.rate.values].sort((a, b) => a - b), [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]);
-  });
-
-  it("the stored volume.hideSlider is kept", () => {
-    assert.equal(result.volume.hideSlider, true);
-  });
-
-  it("the stored latency.playbackRate is kept", () => {
-    assert.equal(result.latency.playbackRate, 1.3);
   });
 
   it("does not change the stored object", () => {
     const input = stored();
     spec.getPlaybackSettings(input);
     assert.deepStrictEqual(input, stored());
-  });
-});
-
-describe("PLAYER_CONTROLS.normalizeSettings (stored data)", () => {
-  const spec = G.SearchFixer.PLAYER_CONTROLS;
-
-  it("a stored playback rate of 16 is kept", () => {
-    assert.equal(spec.normalizeSettings({ rate: { values: [16] } }).rate.values[0], 16);
-  });
-
-  it("a stored latency skipThreshold of 42 is kept", () => {
-    assert.equal(spec.normalizeSettings({ latency: { skipThreshold: 42 } }).latency.skipThreshold, 42);
   });
 });
 
@@ -156,40 +136,33 @@ describe("VolumeBooster.normalizeSettings", () => {
     assert.equal(Object.isFrozen(V.SETTINGS_KEYS), true);
   });
 
-  it("SETTINGS_KEYS has 9 keys", () => {
-    assert.equal(V.SETTINGS_KEYS.length, 9);
+  it("SETTINGS_KEYS lists the 9 keys without the equalizer preset", () => {
+    assert.deepStrictEqual([...V.SETTINGS_KEYS], [
+      "volumeBoosterEnabled", "volumeBoosterLastGain", "volumeBoosterAntiClipEnabled", "volumeBoosterNightModeEnabled",
+      "volumeBoosterBassCutEnabled", "volumeBoosterMutedEnabled", "volumeBoosterEqEnabled", "volumeBoosterEqGains", "volumeBoosterEqPreamp",
+    ]);
   });
 
-  it("SETTINGS_KEYS does not include the equalizer preset", () => {
-    assert.equal(V.SETTINGS_KEYS.includes(K.VOLUME_BOOSTER_EQ_PRESET), false);
-  });
-
-  it("an empty object gets the default gain", () => {
-    assert.equal(V.normalizeSettings({}).gain, 100);
-  });
-
-  it("an empty object gets flat equalizer gains", () => {
-    assert.deepStrictEqual(V.normalizeSettings({}).eqGains, Array(10).fill(0));
+  it("an empty object gets every default", () => {
+    assert.deepStrictEqual({ ...V.normalizeSettings({}) }, {
+      enabled: false, gain: 100, antiClip: false, nightMode: false, bassCut: false, muted: false, eqEnabled: false,
+      eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0,
+    });
   });
 
   it("a null stored gain gets the default gain", () => {
-    assert.equal(V.normalizeSettings({ [K.VOLUME_BOOSTER_LAST_GAIN]: null }).gain, 100);
+    assert.deepStrictEqual({ ...V.normalizeSettings({ [K.VOLUME_BOOSTER_LAST_GAIN]: null }) }, {
+      enabled: false, gain: 100, antiClip: false, nightMode: false, bassCut: false, muted: false, eqEnabled: false,
+      eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], eqPreamp: 0,
+    });
   });
 
-  it("a string stored gain gets the default gain", () => {
-    assert.equal(settingsOf(BANDS()).gain, 100);
-  });
-
-  it("only real booleans turn the toggles on", () => {
-    const settings = settingsOf(BANDS());
-    assert.deepStrictEqual(
-      { enabled: settings.enabled, antiClip: settings.antiClip, nightMode: settings.nightMode, bassCut: settings.bassCut, muted: settings.muted, eqEnabled: settings.eqEnabled },
-      { enabled: true, antiClip: false, nightMode: true, bassCut: false, muted: true, eqEnabled: false },
-    );
-  });
-
-  it("equalizer gains are clamped, rounded and padded", () => {
-    assert.deepStrictEqual(settingsOf(BANDS()).eqGains, [12, -12, 0, 3, 0, 0, 0, 0, 0, 0]);
+  // 文字列の gain は既定値、真偽値でないトグルは OFF、EQ のゲインは丸め・クランプ・0 埋め、プリアンプは 12 に揃える。
+  it("a broken stored object is normalized field by field", () => {
+    assert.deepStrictEqual({ ...settingsOf(BANDS()) }, {
+      enabled: true, gain: 100, antiClip: false, nightMode: true, bassCut: false, muted: true, eqEnabled: false,
+      eqGains: [12, -12, 0, 3, 0, 0, 0, 0, 0, 0], eqPreamp: 12,
+    });
   });
 
   it("the equalizer gains are not the stored array", () => {
@@ -199,10 +172,6 @@ describe("VolumeBooster.normalizeSettings", () => {
 
   it("two results do not share the equalizer gains array", () => {
     assert.notEqual(V.normalizeSettings({}).eqGains, V.normalizeSettings({}).eqGains);
-  });
-
-  it("the equalizer preamp is clamped to 12", () => {
-    assert.equal(settingsOf(BANDS()).eqPreamp, 12);
   });
 });
 
@@ -312,14 +281,11 @@ describe("VolumeBooster.gainToPercent", () => {
   }
 });
 
-describe("VolumeBooster slider and percent", () => {
-  // 100..MAX 区間を slider 100..200 (100 段) にマップするので、percent 1 段あたりの slider 解像度に応じて round 誤差を許容する。
-  const tolerance = Math.ceil((V.MAX - V.UNITY) / (V.SLIDER_MAX - V.SLIDER_UNITY) / 2) + 1;
-
-  for (let percent = 0; percent <= V.MAX; percent += 25) {
-    it(`${percent}% survives a round trip through the slider`, () => {
-      const back = V.sliderPositionToPercent(V.percentToSliderPosition(percent));
-      assert.equal(Math.abs(back - percent) <= tolerance, true, `got ${back}`);
+describe("VolumeBooster.sliderPositionToPercent", () => {
+  // 100..MAX 区間を slider 100..200 (100 段) にマップするので、往復は 1 段あたり 2 percent の解像度で丸まる（125 → 126 など）。
+  for (const [percent, back] of [[0, 0], [25, 25], [50, 50], [75, 75], [100, 100], [125, 126], [150, 150], [175, 176], [200, 200], [225, 226], [250, 250], [275, 276], [300, 300]]) {
+    it(`${percent}% comes back as ${back}% through the slider`, () => {
+      assert.equal(V.sliderPositionToPercent(V.percentToSliderPosition(percent)), back);
     });
   }
 
@@ -331,22 +297,11 @@ describe("VolumeBooster slider and percent", () => {
 // 6 キーのいずれかを追加・削除する場合は background.js の cachedVolumeSettings 監視リストと onInstalled 初期化、
 // popup.js の storage.local.get / event handler、_locales の文言、ドキュメントの数値を同時に更新する。
 describe("StorageKeys.VOLUME_BOOSTER_*", () => {
-  for (const name of ["ENABLED", "LAST_GAIN", "ANTI_CLIP_ENABLED", "NIGHT_MODE_ENABLED", "BASS_CUT_ENABLED", "MUTED_ENABLED"]) {
-    it(`${name} is a string`, () => {
-      assert.equal(typeof K[`VOLUME_BOOSTER_${name}`], "string");
-    });
-  }
-
   // 旧仕様の混入チェック（snake_case や大文字小文字違いの誤キー混入を防ぐ）
-  it("MUTED_ENABLED is volumeBoosterMutedEnabled", () => {
-    assert.equal(K.VOLUME_BOOSTER_MUTED_ENABLED, "volumeBoosterMutedEnabled");
-  });
-
-  it("BASS_CUT_ENABLED is volumeBoosterBassCutEnabled", () => {
-    assert.equal(K.VOLUME_BOOSTER_BASS_CUT_ENABLED, "volumeBoosterBassCutEnabled");
-  });
-
   for (const [name, value] of [
+    ["ENABLED", "volumeBoosterEnabled"], ["LAST_GAIN", "volumeBoosterLastGain"], ["ANTI_CLIP_ENABLED", "volumeBoosterAntiClipEnabled"],
+    ["NIGHT_MODE_ENABLED", "volumeBoosterNightModeEnabled"], ["BASS_CUT_ENABLED", "volumeBoosterBassCutEnabled"],
+    ["MUTED_ENABLED", "volumeBoosterMutedEnabled"],
     ["EQ_ENABLED", "volumeBoosterEqEnabled"], ["EQ_GAINS", "volumeBoosterEqGains"],
     ["EQ_PREAMP", "volumeBoosterEqPreamp"], ["EQ_PRESET", "volumeBoosterEqPreset"],
   ]) {
@@ -389,12 +344,16 @@ describe("VolumeBooster.clampEqGains", () => {
     assert.deepStrictEqual(V.clampEqGains([]), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it("null becomes 10 elements", () => {
-    assert.equal(V.clampEqGains(null).length, 10);
+  it("null becomes 10 zeros", () => {
+    assert.deepStrictEqual(V.clampEqGains(null), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it("a string becomes 10 elements", () => {
-    assert.equal(V.clampEqGains("nope").length, 10);
+  it("a string becomes 10 zeros", () => {
+    assert.deepStrictEqual(V.clampEqGains("nope"), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("exactly 10 elements are kept", () => {
+    assert.deepStrictEqual(V.clampEqGains([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it("extra elements are cut at 10", () => {
@@ -407,8 +366,12 @@ describe("VolumeBooster.clampEqGains", () => {
 });
 
 describe("VolumeBooster.EQ_PRESETS", () => {
-  it("has the flat preset", () => {
-    assert.equal("flat" in V.EQ_PRESETS, true);
+  it("the flat preset is 10 zeros", () => {
+    assert.deepStrictEqual([...V.EQ_PRESETS.flat], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("lists the nine presets in order", () => {
+    assert.deepStrictEqual(Object.keys(V.EQ_PRESETS), ["flat", "bassBoost", "trebleBoost", "vocal", "loudness", "eargasm", "eargasmKai", "perfect", "perfectKai"]);
   });
 
   for (const [id, gains] of Object.entries(V.EQ_PRESETS)) {
@@ -473,16 +436,12 @@ describe("VolumeBooster.eqPresetGains", () => {
 // popup.js の buildEqUi が VolumeBooster.EQ_PRESET_I18N_KEYS[id] を参照するので、
 // 新しい preset を EQ_PRESETS に追加したら必ず本マップも更新する（drift 検知）。
 describe("VolumeBooster.EQ_PRESET_I18N_KEYS", () => {
-  const ids = [...Object.keys(V.EQ_PRESETS), V.EQ_PRESET_CUSTOM];
-
-  for (const id of ids) {
-    it(`${id} has a volumeEqPreset* key`, () => {
-      assert.match(String(V.EQ_PRESET_I18N_KEYS[id]), /^volumeEqPreset/);
+  it("maps every preset and custom to its volumeEqPreset* key and nothing else", () => {
+    assert.deepStrictEqual({ ...V.EQ_PRESET_I18N_KEYS }, {
+      flat: "volumeEqPresetFlat", bassBoost: "volumeEqPresetBass", trebleBoost: "volumeEqPresetTreble", vocal: "volumeEqPresetVocal",
+      loudness: "volumeEqPresetLoudness", eargasm: "volumeEqPresetEargasm", eargasmKai: "volumeEqPresetEargasmKai",
+      perfect: "volumeEqPresetPerfect", perfectKai: "volumeEqPresetPerfectKai", custom: "volumeEqPresetCustom",
     });
-  }
-
-  it("has no key beyond the presets and custom", () => {
-    assert.equal(Object.keys(V.EQ_PRESET_I18N_KEYS).length, ids.length);
   });
 });
 
@@ -670,19 +629,11 @@ describe("SearchFixer.mergeFeatures", () => {
     assert.deepStrictEqual(G.SearchFixer.FEATURES.filter((feature) => !(feature.key in defaults)).map((feature) => feature.key), []);
   });
 
-  describe("a partial object", () => {
-    const merged = G.SearchFixer.mergeFeatures({ removeShortsShelf: true });
-
-    it("keeps the given key", () => {
-      assert.equal(merged.removeShortsShelf, true);
-    });
-
-    it("fills every other key with a boolean", () => {
-      assert.deepStrictEqual(
-        G.SearchFixer.FEATURES.filter((feature) => feature.key !== "removeShortsShelf" && typeof merged[feature.key] !== "boolean").map((feature) => feature.key),
-        [],
-      );
-    });
+  it("a partial object keeps the given key and fills every other key with false", () => {
+    assert.deepStrictEqual(
+      { ...G.SearchFixer.mergeFeatures({ removeShortsShelf: true }) },
+      { ...Object.fromEntries(G.SearchFixer.FEATURES.map((feature) => [feature.key, false])), removeShortsShelf: true },
+    );
   });
 });
 
@@ -721,31 +672,26 @@ describe("SearchFixer.FEATURES categories", () => {
 describe("YouTubeShorts selectors", () => {
   const Y = G.YouTubeShorts;
 
-  for (const name of ["SELECTORS_SHELF", "SELECTORS_CHIP", "SELECTORS_SIDEBAR"]) {
-    it(`${name} is an array`, () => {
-      assert.equal(Array.isArray(Y[name]), true);
-    });
-  }
-
   it("the old SELECTORS_REMOVE is gone", () => {
     assert.equal(Y.SELECTORS_REMOVE, undefined);
   });
 
-  for (const selector of ["ytd-reel-shelf-renderer", "ytd-rich-shelf-renderer[is-shorts]"]) {
-    it(`the shelf selectors include ${selector}`, () => {
-      assert.equal(Y.SELECTORS_SHELF.includes(selector), true);
-    });
-  }
-
-  it("the chip selectors target yt-chip-cloud-chip-renderer", () => {
-    assert.equal(Y.SELECTORS_CHIP.some((selector) => selector.includes("yt-chip-cloud-chip-renderer")), true);
+  it("SELECTORS_SHELF", () => {
+    assert.deepStrictEqual([...Y.SELECTORS_SHELF], [
+      "ytd-reel-shelf-renderer", "ytd-rich-shelf-renderer[is-shorts]", "ytm-reel-shelf-renderer", "ytm-rich-section-renderer",
+    ]);
   });
 
-  for (const tag of ["ytd-guide-entry-renderer", "ytd-mini-guide-entry-renderer"]) {
-    it(`the sidebar selectors target ${tag}`, () => {
-      assert.equal(Y.SELECTORS_SIDEBAR.some((selector) => selector.includes(tag)), true);
-    });
-  }
+  it("SELECTORS_CHIP", () => {
+    assert.deepStrictEqual([...Y.SELECTORS_CHIP], ["yt-chip-cloud-chip-renderer:has(#text)"]);
+  });
+
+  it("SELECTORS_SIDEBAR", () => {
+    assert.deepStrictEqual([...Y.SELECTORS_SIDEBAR], [
+      'ytd-guide-entry-renderer:has(a[title="ショート"])', 'ytd-guide-entry-renderer:has(a[title="Shorts"])',
+      'ytd-mini-guide-entry-renderer:has(a[title="ショート"])', 'ytd-mini-guide-entry-renderer:has(a[title="Shorts"])',
+    ]);
+  });
 });
 
 // ---------- ColorPicker ----------
@@ -910,21 +856,8 @@ describe("SenderCheck.isFromOffscreen", () => {
 
 // ---------- ImageDownloader ----------
 
-describe("X image download feature", () => {
-  it("is off by default", () => {
-    assert.equal(G.XCleaner.DEFAULT_FEATURES.imageDownload, false);
-  });
-
-  it("stays off when another feature is given", () => {
-    assert.equal(G.XCleaner.mergeFeatures({ hideTrends: true }).imageDownload, false);
-  });
-
-  it("can be turned on", () => {
-    assert.equal(G.XCleaner.mergeFeatures({ imageDownload: true }).imageDownload, true);
-  });
-
-  // X ホストの検出は actions-image-downloader.test.js の ImageDownloader.detectHost が見る。
-});
+// X・Instagram・TikTok の imageDownload 既定値と mergeFeatures は actions-normalizers.test.js が全体比較で見る。
+// X ホストの検出は actions-image-downloader.test.js の ImageDownloader.detectHost が見る。
 
 describe("ImageDownloader.buildFilename", () => {
   for (const [host, mime, expected] of [
@@ -949,21 +882,20 @@ describe("ImageDownloader.buildFilename", () => {
 describe("ImageDownloader constants", () => {
   const D = G.ImageDownloader;
 
-  it("HOSTS.INSTAGRAM is instagram", () => {
-    assert.equal(D.HOSTS.INSTAGRAM, "instagram");
+  it("HOSTS", () => {
+    assert.deepStrictEqual({ ...D.HOSTS }, { INSTAGRAM: "instagram", TIKTOK: "tiktok", X: "x" });
   });
 
-  it("HOSTS.TIKTOK is tiktok", () => {
-    assert.equal(D.HOSTS.TIKTOK, "tiktok");
+  it("MIN_SIZE_PX is 200", () => {
+    assert.equal(D.MIN_SIZE_PX, 200);
   });
 
-  it("MIN_SIZE_PX is a positive number", () => {
-    assert.equal(typeof D.MIN_SIZE_PX === "number" && D.MIN_SIZE_PX > 0, true);
-  });
-
-  for (const name of ["BUTTON_CLASS", "HOST_CLASS", "HOST_POSITIONED_CLASS", "BUSY_CLASS", "SCANNED_SRC_DATASET_KEY", "SCANNED_SRC_ATTR_SELECTOR"]) {
-    it(`${name} is a string`, () => {
-      assert.equal(typeof D[name], "string");
+  for (const [name, value] of [
+    ["BUTTON_CLASS", "__cpa-img-dl-button"], ["HOST_CLASS", "__cpa-img-dl-host"], ["HOST_POSITIONED_CLASS", "__cpa-img-dl-host-positioned"],
+    ["BUSY_CLASS", "__cpa-img-dl-busy"], ["SCANNED_SRC_DATASET_KEY", "cpaImgDlSrc"],
+  ]) {
+    it(`${name} is ${value}`, () => {
+      assert.equal(D[name], value);
     });
   }
 
@@ -972,30 +904,23 @@ describe("ImageDownloader constants", () => {
     assert.equal(D.SCANNED_SRC_ATTR_SELECTOR, "img[data-cpa-img-dl-src]");
   });
 
-  for (const host of ["instagram", "tiktok"]) {
-    it(`ALLOWED_HOSTS.${host} is an array`, () => {
-      assert.equal(Array.isArray(D.ALLOWED_HOSTS[host]), true);
+  it("ALLOWED_HOSTS", () => {
+    assert.deepStrictEqual(Object.fromEntries(Object.entries(D.ALLOWED_HOSTS).map(([host, list]) => [host, list.map(String)])), {
+      x: ["pbs.twimg.com"],
+      instagram: [
+        "/^scontent(-[a-z0-9]+)?(-[a-z0-9]+)?\\.cdninstagram\\.com$/", "/^scontent-[a-z0-9-]+\\.cdninstagram\\.com$/",
+        "/^scontent\\.[a-z]+\\d+-\\d+\\.fna\\.fbcdn\\.net$/", "/^scontent-[a-z0-9-]+\\.fna\\.fbcdn\\.net$/", "/^scontent-[a-z0-9-]+\\.fbcdn\\.net$/",
+      ],
+      tiktok: [
+        "/^p\\d*-sign[a-z0-9-]*\\.tiktokcdn(-us)?\\.com$/", "/^p\\d*-pu[a-z0-9-]*\\.tiktokcdn(-us)?\\.com$/", "/^p\\d+(-[a-z0-9-]+)?\\.tiktokcdn(-us)?\\.com$/",
+      ],
     });
-  }
+  });
 });
 
-describe("cleaners' imageDownload default", () => {
+describe("SearchFixer.DEFAULT_FEATURES imageDownload", () => {
   it("SearchFixer has no imageDownload (YouTube is retired)", () => {
     assert.equal(G.SearchFixer.DEFAULT_FEATURES.imageDownload, undefined);
-  });
-
-  for (const name of ["InstagramCleaner", "TikTokCleaner"]) {
-    it(`${name} is off by default`, () => {
-      assert.equal(G[name].DEFAULT_FEATURES.imageDownload, false);
-    });
-  }
-
-  it("Instagram fills the other keys with false", () => {
-    assert.equal(G.InstagramCleaner.mergeFeatures({ imageDownload: true }).reels, false);
-  });
-
-  it("TikTok turns imageDownload on", () => {
-    assert.equal(G.TikTokCleaner.mergeFeatures({ imageDownload: true }).imageDownload, true);
   });
 });
 
@@ -1032,7 +957,7 @@ describe("webstore/store-assets.json", () => {
   });
 
   it("the tile tagline says 14 features", () => {
-    assert.equal(cfg.tiles.tagline.includes("14"), true);
+    assert.deepStrictEqual(missing([cfg.tiles.tagline], 14), []);
   });
 
   it("the hero text has 9 languages", () => {
@@ -1226,8 +1151,8 @@ describe("Amazon ranking jump keys", () => {
     assert.equal(K.AMAZON_RANKING_JUMP_ENABLED, "amazonRankingJumpEnabled");
   });
 
-  it("Actions.APPLY_AMAZON_RANKING_JUMP_CS is a non-empty string", () => {
-    assert.equal(typeof G.Actions.APPLY_AMAZON_RANKING_JUMP_CS === "string" && G.Actions.APPLY_AMAZON_RANKING_JUMP_CS.length > 0, true);
+  it("Actions.APPLY_AMAZON_RANKING_JUMP_CS is applyAmazonRankingJumpCS", () => {
+    assert.equal(G.Actions.APPLY_AMAZON_RANKING_JUMP_CS, "applyAmazonRankingJumpCS");
   });
 });
 
@@ -1371,51 +1296,18 @@ describe("WikipediaReader features", () => {
     assert.equal(spec.FEATURES.length, 6);
   });
 
+  it("four features on leave hideAppearance and narrowContent off", () => {
+    assert.deepStrictEqual({ ...spec.mergeFeatures({ readableLayout: true, stickyContents: true, imageViewer: true, linkPreview: true }) }, {
+      readableLayout: true, stickyContents: true, imageViewer: true, linkPreview: true, hideAppearance: false, narrowContent: false,
+    });
+  });
+
   it("keeps an explicit choice and drops an unknown key", () => {
     assert.deepStrictEqual({ ...spec.mergeFeatures({ imageViewer: false, unknown: true }) }, { ...spec.DEFAULT_FEATURES, imageViewer: false });
   });
-
-  it("keeps the appearance panel when the stored settings lack the key", () => {
-    assert.equal(spec.mergeFeatures({}).hideAppearance, false);
-  });
-
-  it("narrowContent is off when the stored settings lack the key", () => {
-    assert.equal(spec.mergeFeatures({}).narrowContent, false);
-  });
 });
 
-describe("WikipediaReader.normalizeAppearance", () => {
-  const spec = G.WikipediaReader;
-  const plainAppearance = (input) => ({ ...spec.normalizeAppearance(input) });
-  const legacy = { theme: "dark", font: "serif", fontSize: 19, contentWidth: 973 };
-
-  it("an explicit theme, font and clamped sizes", () => {
-    assert.deepStrictEqual(plainAppearance({ theme: "dark", font: "serif", fontSize: 99, contentWidth: 1 }),
-      { ...spec.DEFAULT_APPEARANCE, theme: "dark", font: "serif", fontSize: 24, contentWidth: 640 });
-  });
-
-  it("FONTS has 7 entries", () => {
-    assert.equal(spec.FONTS.length, 7);
-  });
-
-  for (const { key } of spec.FONTS) {
-    it(`the font ${key} is kept`, () => {
-      assert.equal(spec.normalizeAppearance({ font: key }).font, key);
-    });
-  }
-
-  it("an old appearance keeps its values and gets the defaults for the new items", () => {
-    assert.deepStrictEqual(plainAppearance(legacy), { ...spec.DEFAULT_APPEARANCE, ...legacy });
-  });
-
-  it("an old appearance has the 10 items", () => {
-    assert.equal(Object.keys(spec.normalizeAppearance(legacy)).length, 10);
-  });
-
-  it("an old appearance gets the default line height", () => {
-    assert.equal(spec.normalizeAppearance(legacy).lineHeight, 1.85);
-  });
-});
+// normalizeAppearance は actions-normalizers.test.js に集約した。
 
 describe("WikipediaReader.isValidAppearance", () => {
   const spec = G.WikipediaReader;

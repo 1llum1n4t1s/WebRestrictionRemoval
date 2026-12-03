@@ -6,6 +6,8 @@
 //   - playVideoAt で自分が起こした移動も yt-playlist-manager から届く
 // アダプターは IIFE で何も公開しないため、純粋な判定（direction / reversedTarget）も
 // yt-navigate / ended の入力と playVideoAt の結果を通して確かめる（公開面を広げて直接呼ばない）。
+// 押し下げ判定: 全テストを「残す（直接呼べる純粋関数が無く押し下げ不可）」。direction（cccc 6）と
+// reversedTarget（同 5）は IIFE 内の関数で、src から取り出せば純粋関数テストへ移せる（src 取り出し候補）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -703,6 +705,26 @@ describe("onMessage（isolated world からの通知）", () => {
     assert.equal(h.navigate("YT-PLAYLIST-MANAGER", { playlistId: "a", index: 6 }), false);
   });
 
+  it("2 文字の listId は受理する", () => {
+    const h = load({ playerListId: "ab" });
+    h.state("ab");
+    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", { playlistId: "ab", index: 6 }), true);
+  });
+
+  it("64 文字の listId は受理する", () => {
+    const id = "a".repeat(64);
+    const h = load({ playerListId: id });
+    h.state(id);
+    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", { playlistId: id, index: 6 }), true);
+  });
+
+  it("65 文字の listId は不正として扱う", () => {
+    const id = "a".repeat(65);
+    const h = load({ playerListId: id });
+    h.state(id);
+    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", { playlistId: id, index: 6 }), false);
+  });
+
   it("文字列でない listId は解除として扱う", () => {
     const h = reversed();
     stateMessage(h, { listId: 5 });
@@ -757,6 +779,18 @@ describe("onMessage（isolated world からの通知）", () => {
     assert.equal(h.navigate("YT-PLAYLIST-MANAGER", manager(6)), false);
   });
 
+  it("35 文字のセッション ID の通知は無視する", () => {
+    const h = load();
+    h.message({ data: JSON.stringify({ channel: CHANNEL, session: SESSION.slice(1), type: "state", listId: LIST }) });
+    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", manager(6)), false);
+  });
+
+  it("37 文字のセッション ID の通知は無視する", () => {
+    const h = load();
+    h.message({ data: JSON.stringify({ channel: CHANNEL, session: `${SESSION}1`, type: "state", listId: LIST }) });
+    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", manager(6)), false);
+  });
+
   it("文字列でないセッションの通知は無視する", () => {
     const h = load();
     h.message({ data: JSON.stringify({ channel: CHANNEL, session: 5, type: "state", listId: LIST }) });
@@ -791,12 +825,6 @@ describe("onMessage（isolated world からの通知）", () => {
   it("513 文字の通知は無視する", () => {
     const h = load();
     h.message({ data: sizedState(513) });
-    assert.equal(h.navigate("YT-PLAYLIST-MANAGER", manager(6)), false);
-  });
-
-  it("512 文字を超える通知は無視する", () => {
-    const h = load();
-    h.message({ data: JSON.stringify({ channel: CHANNEL, session: SESSION, type: "state", listId: LIST, pad: "x".repeat(600) }) });
     assert.equal(h.navigate("YT-PLAYLIST-MANAGER", manager(6)), false);
   });
 

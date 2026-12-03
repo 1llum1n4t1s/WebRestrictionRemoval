@@ -314,14 +314,16 @@ describe("withSubsItemsObserverPaused", () => {
 
   it("takeRecords が例外でも observe は行う", () => {
     const log = [];
-    const { fns } = watching(loggingObserver(log, { throwOn: ["takeRecords"] }));
+    const { fns, items } = watching(loggingObserver(log, { throwOn: ["takeRecords"] }));
     fns.withSubsItemsObserverPaused(() => {});
-    assert.equal(log.at(-1)[0], "observe");
+    assert.deepEqual(log, ["disconnect", "takeRecords", ["observe", items, { childList: true }]]);
   });
 
   it("observe が例外でも呼び出し元へ投げない", () => {
-    const { fns } = watching(loggingObserver([], { throwOn: ["observe"] }));
-    assert.doesNotThrow(() => fns.withSubsItemsObserverPaused(() => {}));
+    const log = [];
+    const { fns, items } = watching(loggingObserver(log, { throwOn: ["observe"] }));
+    const result = fns.withSubsItemsObserverPaused(() => {});
+    assert.deepEqual([result, log], [undefined, ["disconnect", "takeRecords", ["observe", items, { childList: true }]]]);
   });
 });
 
@@ -589,7 +591,11 @@ describe("detachLeftnavObservers", () => {
 
   it("何も設定されていなくても例外にしない", () => {
     const { fns } = setup();
-    assert.doesNotThrow(() => fns.detachLeftnavObservers());
+    fns.detachLeftnavObservers();
+    assert.deepEqual(
+      [fns.leftnavBodyObserver, fns.leftnavInjectObserver, fns.leftnavSectionWatched, fns.leftnavReinjectTimer, fns.leftnavBodyScanTimer],
+      [null, null, null, 0, 0],
+    );
   });
 });
 
@@ -685,19 +691,23 @@ describe("scheduleLeftnavReinject", () => {
     it("takeRecords が例外でも observe は行う", () => {
       const log = [];
       const env = setup();
+      const items = itemsOf();
       env.fns.leftnavInjectObserver = loggingObserver(log, { throwOn: ["takeRecords"] });
-      env.fns.leftnavSectionWatched = section(itemsOf());
+      env.fns.leftnavSectionWatched = section(items);
       env.fns.scheduleLeftnavReinject();
       fire(env);
-      assert.equal(log.at(-1)[0], "observe");
+      assert.deepEqual(log, ["disconnect", "takeRecords", ["observe", items, { childList: true }]]);
     });
 
     it("observe が例外でも投げない", () => {
+      const log = [];
       const env = setup();
-      env.fns.leftnavInjectObserver = loggingObserver([], { throwOn: ["observe"] });
-      env.fns.leftnavSectionWatched = section(itemsOf());
+      const items = itemsOf();
+      env.fns.leftnavInjectObserver = loggingObserver(log, { throwOn: ["observe"] });
+      env.fns.leftnavSectionWatched = section(items);
       env.fns.scheduleLeftnavReinject();
-      assert.doesNotThrow(() => fire(env));
+      const result = fire(env);
+      assert.deepEqual([result, log], [undefined, ["disconnect", "takeRecords", ["observe", items, { childList: true }]]]);
     });
   });
 });
@@ -731,5 +741,43 @@ describe("paintSubsLeftnav", () => {
     const env = mountSubs({ withExpander: false });
     env.fns.paintSubsLeftnav([guide(1)], []);
     assert.equal(env.items.children.at(-1), env.boxes()[0]);
+  });
+
+  it("もっと見るがある欄では、コンテナをその直前に置く", () => {
+    const env = mountSubs();
+    env.fns.paintSubsLeftnav([guide(1)], []);
+    assert.deepEqual(env.items.children, [env.items.children[0], env.boxes()[0], env.expander]);
+  });
+
+  it("2 回目の描画では、同じコンテナを使い回す", () => {
+    const env = mountSubs();
+    env.fns.paintSubsLeftnav([guide(1)], []);
+    const box = env.boxes()[0];
+    env.fns.paintSubsLeftnav([guide(1), guide(2)], []);
+    assert.deepEqual([env.boxes(), box.children.length], [[box], 2]);
+  });
+
+  it("旧形式の印を持つ項目は #items から外す", () => {
+    const env = mountSubs();
+    const old = make("a", { href: "/@old" });
+    old.classList.add(INJECT_MARKER);
+    env.items.append(old);
+    env.fns.paintSubsLeftnav([guide(1)], []);
+    assert.equal(env.items.children.includes(old), false);
+  });
+
+  it("#items の外に残った自前コンテナは撤去する", () => {
+    const env = mountSubs();
+    const stray = make("div");
+    stray.classList.add(LIST_CLASS);
+    env.document.body.append(stray);
+    env.fns.paintSubsLeftnav([guide(1)], []);
+    assert.deepEqual(env.boxes(), [env.items.children.find((c) => c.classList.contains(LIST_CLASS))]);
+  });
+
+  it("登録欄が無ければ何も描かない", () => {
+    const env = setup();
+    env.fns.paintSubsLeftnav([guide(1)], []);
+    assert.deepEqual(env.document.querySelectorAll(`.${LIST_CLASS}`), []);
   });
 });

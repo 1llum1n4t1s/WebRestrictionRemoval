@@ -1,6 +1,8 @@
 "use strict";
 // youtube-player-overlay.js（プレイヤー操作・ゲーム画面拡大・配信時刻が共有する表示先）。
 // 本番ソースを vm で動かし、最小の DOM と手動で進めるタイマー・rAF・Observer で検証する。
+// 押し下げ判定: 全テストを「残す」。対象は IIFE 内の関数で、DOM への配置・寸法の style・Observer の登録という
+// 効果は UI の層でしか確かめられない。寸法計算（sync、cccc 14）は src 取り出し候補。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -108,6 +110,20 @@ describe("sync（配置と寸法）", () => {
   it("ポップオーバーの上限は 120px を下回らない", () => {
     const env = load();
     env.area.rect = { ...env.area.rect, top: 150 };
+    env.overlay.mount("player", env.section("player"));
+    assert.equal(env.root.style.getPropertyValue("--ypc-popover-max-height"), "120px");
+  });
+
+  it("ポップオーバーの上限が 121px になる高さではそのまま使う", () => {
+    const env = load();
+    env.area.rect = { ...env.area.rect, top: 237 };
+    env.overlay.mount("player", env.section("player"));
+    assert.equal(env.root.style.getPropertyValue("--ypc-popover-max-height"), "121px");
+  });
+
+  it("ポップオーバーの上限が 120px ちょうどになる高さでは 120px を使う", () => {
+    const env = load();
+    env.area.rect = { ...env.area.rect, top: 236 };
     env.overlay.mount("player", env.section("player"));
     assert.equal(env.root.style.getPropertyValue("--ypc-popover-max-height"), "120px");
   });

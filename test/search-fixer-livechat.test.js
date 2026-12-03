@@ -2,6 +2,13 @@
 // search-fixer.js のライブチャット折りたたみのうち、live-chat-collapse.test.js が持たない分岐
 // （close button 探索の欠けた経路・折りたたみ判定のガードと observer の付け替え・click 後の先制非表示の解除待ち・検索結果の observer）。
 // 再試行の間隔・engagement panel・ボタンの押し方・mutation の契機は live-chat-collapse.test.js が持つので、ここでは重ねない。
+// 押し下げ判定（全 describe 共通）: 残す。対象は search-fixer.js の IIFE 内関数で、タイマー・observer・フレームの状態遷移を
+// 直接確かめる層が seam 経由の呼び出し（これより速い層はない）。重複の削除は無し（live-chat-collapse.test.js とは分岐が重ならない）。
+// Cases 対応表: findLiveChatPanelCloseButton（frame なし・iframe なし・contentDocument null・textContent null・候補なし）、
+// collapseLiveChatIfNeeded（処理済み・ページデータ待ち・OFF・watch 以外・結果待ち・押す・先制解除・observer 順序・例外）、
+// handleLiveChatMutations（失効・空）、reAttachLiveChatObserver（なし・frame・document）、
+// schedulePreHideRelease（予約・二重・OFF・watch 以外・frame 消失・collapsed・未完・29/30 フレーム・3 回目）、
+// attachResultsObserver（監視・二重・失効・OFF・追加・空・属性・後ろの追加）。上記はすべて下の it 名と 1 対 1。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadSearchFixer, fakeNode, fakeDocument } = require("./_search-fixer-harness");
@@ -136,7 +143,8 @@ describe("collapseLiveChatIfNeeded", () => {
       const { document } = chatPage();
       const env = setup({ document });
       env.fns.collapseLiveChatIfNeeded();
-      assert.notEqual(env.fns.preHideReleaseRaf, 0);
+      const [release] = pending(env, "raf");
+      assert.equal(env.fns.preHideReleaseRaf, env.timers.indexOf(release) + 1);
     });
 
     it("observer があれば、切り離し・click・取りこぼしの破棄・張り直し（切り離しと frame の再監視）の順で処理する", () => {

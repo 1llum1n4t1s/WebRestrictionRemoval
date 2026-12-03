@@ -8,7 +8,7 @@ const B = globalThis.SettingsBackup;
 const file = (settings) => JSON.stringify({ format: "vuora-settings", version: 1, settings });
 const rejected = { message: "invalid-settings-file" };
 
-describe("parse", () => {
+describe("SettingsBackup.parse", () => {
   describe("the text itself", () => {
     for (const [name, input] of [["null", null], ["a number", 5], ["undefined", undefined], ["an object", {}]]) {
       it(`${name} instead of text`, () => {
@@ -51,6 +51,8 @@ describe("parse", () => {
       ["a missing settings object", JSON.stringify({ format: "vuora-settings", version: 1 })],
       ["a settings array", JSON.stringify({ format: "vuora-settings", version: 1, settings: [] })],
       ["an empty settings object", file({})],
+      ["a null settings object", JSON.stringify({ format: "vuora-settings", version: 1, settings: null })],
+      ["a version written as a string", file({ searchFixerEnabled: true }).replace('"version":1', '"version":"1"')],
     ]) {
       it(name, () => {
         assert.throws(() => B.parse(text), rejected);
@@ -127,9 +129,8 @@ describe("parse", () => {
     it("the retired connection monitor is dropped and the rest is kept", () => {
       const result = B.parse(file({ searchFixerFeatures: { connectionMonitor: true, hideComments: true, broadcastClock: true } }));
 
-      assert.equal(Object.hasOwn(result.searchFixerFeatures, "connectionMonitor"), false);
-      assert.equal(result.searchFixerFeatures.hideComments, true);
-      assert.equal(result.searchFixerFeatures.broadcastClock, true);
+      assert.deepEqual(result.searchFixerFeatures,
+        { ...G.SearchFixer.DEFAULT_FEATURES, hideComments: true, broadcastClock: true });
     });
 
     it("the retired connection monitor with a non-boolean value", () => {
@@ -143,8 +144,8 @@ describe("parse", () => {
     it("Wikipedia's panel and width features are independent", () => {
       const result = B.parse(file({ wikipediaFeatures: { hideAppearance: true, narrowContent: true } }));
 
-      assert.equal(result.wikipediaFeatures.hideAppearance, true);
-      assert.equal(result.wikipediaFeatures.narrowContent, true);
+      assert.deepEqual(result.wikipediaFeatures,
+        { ...G.WikipediaReader.DEFAULT_FEATURES, hideAppearance: true, narrowContent: true });
       assert.equal(result.wikipediaFeatures.readableLayout, true);
     });
   });
@@ -182,6 +183,34 @@ describe("parse", () => {
 
     it("a gain over the maximum", () => {
       assert.throws(() => B.parse(file({ volumeBoosterLastGain: 301 })), rejected);
+    });
+
+    it("a gain at the minimum", () => {
+      assert.deepEqual(B.parse(file({ volumeBoosterLastGain: 0 })), { volumeBoosterLastGain: 0 });
+    });
+
+    it("a gain under the minimum", () => {
+      assert.throws(() => B.parse(file({ volumeBoosterLastGain: -1 })), rejected);
+    });
+
+    it("a loupe size at the minimum", () => {
+      assert.deepEqual(B.parse(file({ loupeSize: 150 })), { loupeSize: 150 });
+    });
+
+    it("a loupe size at the maximum", () => {
+      assert.deepEqual(B.parse(file({ loupeSize: 1000 })), { loupeSize: 1000 });
+    });
+
+    it("a loupe size over the maximum", () => {
+      assert.throws(() => B.parse(file({ loupeSize: 1001 })), rejected);
+    });
+
+    it("a loupe size that is not a step", () => {
+      assert.throws(() => B.parse(file({ loupeSize: 151 })), rejected);
+    });
+
+    it("a number that is not finite", () => {
+      assert.throws(() => B.parse('{"format":"vuora-settings","version":1,"settings":{"loupeSize":1e999}}'), rejected);
     });
 
     it("a loupe size under the minimum", () => {
@@ -397,7 +426,7 @@ describe("parse", () => {
   });
 });
 
-describe("stringify", () => {
+describe("SettingsBackup.stringify", () => {
   const exported = (stored = {}, version = "1.2.3") => JSON.parse(B.stringify(stored, version));
 
   describe("the envelope", () => {
@@ -428,7 +457,7 @@ describe("stringify", () => {
     it("every settings schema entry", () => {
       const keys = Object.keys(exported().settings);
 
-      for (const { storageKey } of G.SettingsSchema) assert.ok(keys.includes(storageKey), storageKey);
+      assert.deepEqual(G.SettingsSchema.map((s) => s.storageKey).filter((key) => !keys.includes(key)), []);
     });
 
     for (const key of ["settingsSyncEnabled", "_settingsSyncState", "notebookLmAccountIndex", "notebookLmAccountsCache"]) {
@@ -475,8 +504,7 @@ describe("stringify", () => {
     it("the retired connection monitor is dropped", () => {
       const data = exported({ searchFixerFeatures: { connectionMonitor: true, hideComments: true } });
 
-      assert.equal(Object.hasOwn(data.settings.searchFixerFeatures, "connectionMonitor"), false);
-      assert.equal(data.settings.searchFixerFeatures.hideComments, true);
+      assert.deepEqual(data.settings.searchFixerFeatures, { ...G.SearchFixer.DEFAULT_FEATURES, hideComments: true });
     });
 
     it("a legacy timestamp outside the Date range survives", () => {
@@ -503,6 +531,8 @@ describe("stringify", () => {
       ["a negative history timestamp", { colorPickerHistory: [{ hex: "#123456", ts: -1 }] }],
       ["a sub-tab entry for an unknown tab", { popupLastSubTab: { __bad: "video" } }],
       ["an invalid appearance value", { wikipediaAppearance: { theme: "unknown" } }],
+      ["null for a toggle", { searchFixerEnabled: null }],
+      ["an explicitly undefined toggle", { searchFixerEnabled: undefined }],
     ]) {
       it(name, () => {
         assert.throws(() => B.stringify(stored, "1.2.3"), rejected);
@@ -523,17 +553,21 @@ describe("stringify", () => {
     it("what was stored comes back", () => {
       const result = B.parse(B.stringify(stored, "1.2.3"));
 
-      for (const key of ["searchFixerEnabled", "volumeBoosterEqGains", "searchFixerBlockedChannels", "colorPickerHistory", "popupLastTab", "wikipediaEnabled"]) {
-        assert.deepEqual(result[key], stored[key], key);
-      }
-      assert.equal(result.searchFixerFeatures.hideComments, true);
-      assert.equal(result.xCleanerFeatures.imageDownload, true);
-      assert.equal(result.wikipediaFeatures.imageViewer, false);
-      assert.equal(result.wikipediaFeatures.readableLayout, true);
+      assert.deepEqual(result, {
+        ...B.parse(B.stringify({}, "1.2.3")),
+        searchFixerEnabled: true,
+        searchFixerFeatures: { ...G.SearchFixer.DEFAULT_FEATURES, hideComments: true },
+        xCleanerFeatures: { ...G.XCleaner.DEFAULT_FEATURES, imageDownload: true },
+        volumeBoosterEqGains: [1, 2, 3, 4, 5, -1, -2, -3, -4, -5],
+        searchFixerBlockedChannels: [{ key: "@example", name: "Example" }],
+        colorPickerHistory: [{ hex: "#123456", ts: 1234 }], popupLastTab: "settings",
+        wikipediaEnabled: true, wikipediaFeatures: { ...G.WikipediaReader.DEFAULT_FEATURES, imageViewer: false },
+        wikipediaAppearance: { ...G.WikipediaReader.DEFAULT_APPEARANCE, theme: "sepia", font: "line-seed-jp", fontSize: 22, contentWidth: 800 },
+      });
     });
 
     it("everything missing returns as its default", () => {
-      const result = B.parse(B.stringify(stored, "1.2.3"));
+      const result = B.parse(B.stringify({}, "1.2.3"));
 
       assert.equal(result.xCleanerEnabled, false);
       assert.equal(result.volumeBoosterEnabled, false);

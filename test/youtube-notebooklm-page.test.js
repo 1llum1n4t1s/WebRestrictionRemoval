@@ -40,6 +40,8 @@ describe("detectPageKind", () => {
   it("a legacy user channel streams tab", () => assert.equal(kindAt("/user/name/streams"), "channel"));
   it("a channel tab that is not videos or streams", () => assert.equal(kindAt("/@someone/shorts"), null));
   it("a channel videos path with a trailing segment", () => assert.equal(kindAt("/@someone/videos/extra"), null));
+  it("a channel id that does not start with UC", () => assert.equal(kindAt("/channel/abc/videos"), null));
+  it("the watch path with a trailing slash", () => assert.equal(kindAt("/watch/"), null));
   it("the home page", () => assert.equal(kindAt("/"), null));
 });
 
@@ -75,6 +77,14 @@ describe("buildDefaultTitle", () => {
 
   it("an empty document title", () => {
     assert.equal(titleFor("channel", { title: "" }), "YouTube");
+  });
+
+  it("a suffix glued to the title without spaces", () => {
+    assert.equal(titleFor("watch", { title: "Video-YouTube" }), "YouTube: Video");
+  });
+
+  it("a YouTube that is not at the end of the title stays", () => {
+    assert.equal(titleFor("watch", { title: "YouTube tips" }), "YouTube: YouTube tips");
   });
 });
 
@@ -118,27 +128,41 @@ describe("collectUrls", () => {
     assert.deepEqual(env.fns.collectUrls("channel"), [urlOf(idOf(3))]);
   });
 
-  it("a listing page stops at the collection limit", () => {
+  it("a listing page one card over the collection limit drops the last card", () => {
     const env = loadNotebookLm();
-    env.setCards(...Array.from({ length: NotebookLm.MAX_COLLECT + 5 }, (_, i) => idOf(i)));
-    const urls = env.fns.collectUrls("results");
-    assert.deepEqual([urls.length, urls.at(-1)], [NotebookLm.MAX_COLLECT, urlOf(idOf(NotebookLm.MAX_COLLECT - 1))]);
+    env.setCards(...Array.from({ length: NotebookLm.MAX_COLLECT + 1 }, (_, i) => idOf(i)));
+    assert.deepEqual(
+      env.fns.collectUrls("results"),
+      Array.from({ length: NotebookLm.MAX_COLLECT }, (_, i) => urlOf(idOf(i))),
+    );
+  });
+
+  it("a listing page exactly at the collection limit keeps every card", () => {
+    const env = loadNotebookLm();
+    env.setCards(...Array.from({ length: NotebookLm.MAX_COLLECT }, (_, i) => idOf(i)));
+    assert.deepEqual(
+      env.fns.collectUrls("results"),
+      Array.from({ length: NotebookLm.MAX_COLLECT }, (_, i) => urlOf(idOf(i))),
+    );
   });
 
   it("a listing page just under the collection limit keeps every card", () => {
     const env = loadNotebookLm();
     env.setCards(...Array.from({ length: NotebookLm.MAX_COLLECT - 1 }, (_, i) => idOf(i)));
-    assert.equal(env.fns.collectUrls("results").length, NotebookLm.MAX_COLLECT - 1);
+    assert.deepEqual(
+      env.fns.collectUrls("results"),
+      Array.from({ length: NotebookLm.MAX_COLLECT - 1 }, (_, i) => urlOf(idOf(i))),
+    );
   });
 
   it("a listing page only looks inside the search, browse and playlist columns", () => {
     const env = loadNotebookLm();
     env.fns.collectUrls("results");
-    const selector = env.queries.at(-1);
-    assert.deepEqual(
-      ["ytd-search #contents", "ytd-browse #contents", "ytd-playlist-video-list-renderer"].map((scope) => selector.includes(scope)),
-      [true, true, true],
-    );
+    assert.deepEqual(env.queries, [
+      'ytd-search #contents a[href*="/watch?v="], '
+      + 'ytd-browse #contents a[href*="/watch?v="], '
+      + 'ytd-playlist-video-list-renderer a[href*="/watch?v="]',
+    ]);
   });
 });
 
@@ -215,6 +239,24 @@ describe("findAnchor", () => {
     const env = loadNotebookLm();
     const el = env.mountAnchor("channel", { index: 0 });
     assert.deepEqual(env.fns.findAnchor("channel"), { el, insert: "after", row: false });
+  });
+
+  it("the channel actions row fallback inserts after and is not a row", () => {
+    const env = loadNotebookLm();
+    const el = env.mountAnchor("channel", { index: 1 });
+    assert.deepEqual(env.fns.findAnchor("channel"), { el, insert: "after", row: false });
+  });
+
+  it("the channel heading fallback inserts before and is not a row", () => {
+    const env = loadNotebookLm();
+    const el = env.mountAnchor("channel", { index: 2 });
+    assert.deepEqual(env.fns.findAnchor("channel"), { el, insert: "before", row: false });
+  });
+
+  it("the last playlist heading fallback inserts before and is not a row", () => {
+    const env = loadNotebookLm();
+    const el = env.mountAnchor("playlist", { index: 3 });
+    assert.deepEqual(env.fns.findAnchor("playlist"), { el, insert: "before", row: false });
   });
 });
 
@@ -413,6 +455,34 @@ describe("runRescan", () => {
     env.fns.scheduleRescan();
     env.rafs[2]();
     assert.equal(env.pendingTimers(800).length, 1);
+  });
+
+  it("exactly at the end of the throttle window the sync runs immediately", () => {
+    const { env } = activeResults();
+    env.fns.scheduleRescan();
+    env.rafs[0]();
+    env.setCards(idOf(1));
+    env.now += 800;
+    env.fns.scheduleRescan();
+    env.rafs[1]();
+    assert.deepEqual(
+      [env.fns.btnEl.textContent, env.pendingTimers(800).length],
+      ["📓 Gemini Notebook (1)", 0],
+    );
+  });
+
+  it("one millisecond before the end of the window the sync is deferred by one millisecond", () => {
+    const { env } = activeResults();
+    env.fns.scheduleRescan();
+    env.rafs[0]();
+    env.setCards(idOf(1));
+    env.now += 799;
+    env.fns.scheduleRescan();
+    env.rafs[1]();
+    assert.deepEqual(
+      [env.fns.btnEl.textContent, env.pendingTimers(1).length],
+      ["📓 Gemini Notebook (0)", 1],
+    );
   });
 
   it("the trailing timer applies the latest count", () => {

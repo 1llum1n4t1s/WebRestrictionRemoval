@@ -175,8 +175,16 @@ describe("onMessage", () => {
       const full = Array.from({ length: 500 }, (_, i) => ({ key: `@ch${i}`, name: `Ch ${i}` }));
       const h = await loadBackground(stored(full));
       const result = await h.send(request("add", "@extra"), senders.content());
-      assert.equal(result.responses[0].channels.length, 500);
-      assert.equal(result.responses[0].channels.some((entry) => entry.key === "@extra"), false);
+      assert.deepStrictEqual(result, succeeded({ channels: full }));
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_BLOCKED_CHANNELS], full);
+    });
+
+    it("the same add sent twice lists the channel once", async () => {
+      const h = await loadBackground();
+      await h.send(request("add", "@abc"), senders.content());
+      const second = await h.send(request("add", "@abc"), senders.content());
+      assert.deepStrictEqual(second, succeeded({ channels: [{ key: "@abc", name: "Channel" }] }));
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_BLOCKED_CHANNELS], [{ key: "@abc", name: "Channel" }]);
     });
 
     it("a storage write that fails", async () => {
@@ -271,22 +279,28 @@ describe("onMessage", () => {
     it("an add with a short hex", async () => {
       const h = await loadBackground();
       const result = await h.send(request("add", "#abc", 100), senders.popup());
-      assert.deepStrictEqual(result.responses[0].history, [{ hex: "#aabbcc", ts: 100 }]);
+      assert.deepStrictEqual(result, succeeded({ history: [{ hex: "#aabbcc", ts: 100 }] }));
     });
 
     it("an add of a color already in the history moves it to the front", async () => {
       const h = await loadBackground(stored([{ hex: "#111111", ts: 1 }, { hex: "#222222", ts: 2 }]));
       const result = await h.send(request("add", "#222222", 9), senders.popup());
-      assert.deepStrictEqual(result.responses[0].history, [{ hex: "#222222", ts: 9 }, { hex: "#111111", ts: 1 }]);
+      assert.deepStrictEqual(result, succeeded({ history: [{ hex: "#222222", ts: 9 }, { hex: "#111111", ts: 1 }] }));
     });
 
     it("an add to a history that already holds 20 colors", async () => {
       const full = Array.from({ length: 20 }, (_, i) => ({ hex: `#0000${(i + 16).toString(16)}`, ts: i }));
       const h = await loadBackground(stored(full));
       const result = await h.send(request("add", "#ffffff", 99), senders.popup());
-      assert.equal(result.responses[0].history.length, 20);
-      assert.deepStrictEqual(result.responses[0].history[0], { hex: "#ffffff", ts: 99 });
-      assert.equal(result.responses[0].history.some((entry) => entry.hex === full[19].hex), false);
+      assert.deepStrictEqual(result, succeeded({ history: [{ hex: "#ffffff", ts: 99 }, ...full.slice(0, 19)] }));
+    });
+
+    it("the same add sent twice keeps one entry with the later timestamp", async () => {
+      const h = await loadBackground();
+      await h.send(request("add", "#aabbcc", 100), senders.popup());
+      const second = await h.send(request("add", "#aabbcc", 200), senders.popup());
+      assert.deepStrictEqual(second, succeeded({ history: [{ hex: "#aabbcc", ts: 200 }] }));
+      assert.deepStrictEqual(h.data[K.COLOR_PICKER_HISTORY], [{ hex: "#aabbcc", ts: 200 }]);
     });
 
     it("a stored history with an invalid entry, a duplicate and a bad timestamp", async () => {
@@ -294,7 +308,7 @@ describe("onMessage", () => {
         { hex: "nope", ts: 1 }, { hex: "#111111", ts: "bad" }, { hex: "#111111", ts: 5 },
       ]));
       const result = await h.send(request("add", "#222222", 9), senders.popup());
-      assert.deepStrictEqual(result.responses[0].history, [{ hex: "#222222", ts: 9 }, { hex: "#111111", ts: h.clock.now }]);
+      assert.deepStrictEqual(result, succeeded({ history: [{ hex: "#222222", ts: 9 }, { hex: "#111111", ts: h.clock.now }] }));
     });
 
     it("a clear", async () => {
@@ -376,7 +390,21 @@ describe("onMessage", () => {
     it("a watch-page feature turned on while the master is ON", async () => {
       const h = await loadBackground(enabled);
       assert.deepStrictEqual(await h.send(request("hideComments", true), senders.content()), succeeded());
-      assert.equal(h.data[K.SEARCH_FIXER_FEATURES].hideComments, true);
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_FEATURES], G.SearchFixer.mergeFeatures({ hideComments: true }));
+    });
+
+    it("the same request sent twice writes the same features twice", async () => {
+      const h = await loadBackground(enabled);
+      await h.send(request("hideComments", true), senders.content());
+      const second = await h.send(request("hideComments", true), senders.content());
+      assert.deepStrictEqual(second, succeeded());
+      assert.deepStrictEqual(h.writes, Array(2).fill({ [K.SEARCH_FIXER_FEATURES]: G.SearchFixer.mergeFeatures({ hideComments: true }) }));
+    });
+
+    it("a storage write that fails", async () => {
+      const h = await loadBackground({ data: enabled.data, failSet: failWhenWriting(K.SEARCH_FIXER_FEATURES) });
+      assert.deepStrictEqual(await h.send(request("hideComments", true), senders.content()), failed("write failed", true));
+      assert.deepStrictEqual(h.writes, []);
     });
 
     it("a request from a YouTube no-cookie embed frame", async () => {
@@ -425,7 +453,21 @@ describe("onMessage", () => {
     it("a change from the popup while the master is OFF", async () => {
       const h = await loadBackground();
       assert.deepStrictEqual(await h.send(request(patch), senders.popup()), succeeded());
-      assert.equal(h.data[K.YOUTUBE_PLAYER_SETTINGS].latency.playbackRate, 1.2);
+      assert.deepStrictEqual(h.data[K.YOUTUBE_PLAYER_SETTINGS], G.SearchFixer.PLAYER_CONTROLS.mergeSettings(undefined, patch));
+    });
+
+    it("the same change sent twice writes the same settings twice", async () => {
+      const h = await loadBackground();
+      await h.send(request(patch), senders.popup());
+      const second = await h.send(request(patch), senders.popup());
+      assert.deepStrictEqual(second, succeeded());
+      assert.deepStrictEqual(h.writes, Array(2).fill({ [K.YOUTUBE_PLAYER_SETTINGS]: G.SearchFixer.PLAYER_CONTROLS.mergeSettings(undefined, patch) }));
+    });
+
+    it("a storage write that fails", async () => {
+      const h = await loadBackground({ failSet: failWhenWriting(K.YOUTUBE_PLAYER_SETTINGS) });
+      assert.deepStrictEqual(await h.send(request(patch), senders.popup()), failed("write failed", true));
+      assert.deepStrictEqual(h.writes, []);
     });
 
     it("a change from a YouTube content script while the master is ON", async () => {
@@ -451,7 +493,8 @@ describe("onMessage", () => {
     it("a change merges into the stored settings", async () => {
       const h = await loadBackground({ data: { [K.YOUTUBE_PLAYER_SETTINGS]: { latency: { smooth: false } } } });
       await h.send(request(patch), senders.popup());
-      assert.deepStrictEqual([h.data[K.YOUTUBE_PLAYER_SETTINGS].latency.smooth, h.data[K.YOUTUBE_PLAYER_SETTINGS].latency.playbackRate], [false, 1.2]);
+      assert.deepStrictEqual(h.data[K.YOUTUBE_PLAYER_SETTINGS],
+        G.SearchFixer.PLAYER_CONTROLS.mergeSettings({ latency: { smooth: false } }, patch));
     });
   });
 });

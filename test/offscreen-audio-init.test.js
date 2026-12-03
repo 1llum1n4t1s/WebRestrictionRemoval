@@ -2,6 +2,8 @@
 // offscreen.js の音量ブースター初期化（SET_GAIN → volumeSetGain → createAudioState）を検証する。
 // 解放の順序契約は「track stop → ctx.close」。state 登録前の失敗では 30 秒のアイドル close まで
 // AudioContext が生き続けるため、失敗経路でも同じ順序で解放する。
+// 判定: 残す。解放順序・状態登録・失敗の巻き戻しは MediaStream・AudioContext の代役を介した vm 層でしか証明できない
+// （入力検証の純粋な分岐は volumeSetGain の入口で、押し下げ先となる速い純粋関数テストは無い）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { G, loadOffscreen, settle, STREAM_ID } = require("./_offscreen-harness");
@@ -232,6 +234,18 @@ describe("volumeSetGain", () => {
     const second = h.setGainPending({ streamId: undefined });
     assert.deepStrictEqual(await first, { ok: false, error: "getUserMedia 2 failed" });
     assert.deepStrictEqual(await second, rejected("invalid-stream-id"));
+  });
+
+  it("a request waiting for a pending init is rejected when a release-all starts meanwhile", async () => {
+    const h = loadOffscreen({ deferStream: true });
+    const first = h.setGainPending();
+    const second = h.setGainPending({ streamId: undefined });
+    const releasing = h.command(G.Offscreen.ACTION_VOLUME_RELEASE_ALL);
+    h.resolveStream();
+    assert.deepStrictEqual(await first, rejected("release-all-during-init"));
+    assert.deepStrictEqual(await second, rejected("release-all-in-progress"));
+    await releasing;
+    assert.deepStrictEqual(h.constraints.length, 1);
   });
 
   it("a state whose stream went inactive without an event is replaced by a new capture", async () => {

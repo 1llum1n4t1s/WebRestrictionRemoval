@@ -4,6 +4,9 @@
 // DOM は _instagram-dom.js の最小実装（本番のセレクターだけを解釈する）。
 // cccc 基準（max <= 5・正規表現なし）の関数（applyBodyClasses・syncBlockVideoPlaybackGuard など）は直接テストせず、
 // 呼び出し元の onSettingsChanged / sweepOnce の結果として確かめる。
+// 押し下げ判定: 対象は IIFE 内のクロージャで、DOM の走査・タイマー・購読状態に依存するため純粋関数へ移せない。
+// 全 describe を「残す（src は取り出し不可）」とする。取り出し候補は src/content/instagram-cleaner.js の
+// markCommentElements の判定部（コンテナ条件 :436 付近）・isCounterText（:567）で、取り出せれば純粋関数テストへ移せる。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -87,9 +90,10 @@ describe("onSettingsChanged", () => {
   it("master ON with a sweep feature starts the observer and both timers", () => {
     const env = createEnv();
     env.update(true, { vanity: true });
-    assert.equal(env.observers[0].targets[0].target, env.root);
-    assert.equal(env.observers[0].connected, true);
-    assert.deepStrictEqual(env.intervalDelays(), [5000, 300]);
+    assert.deepStrictEqual(
+      { target: env.observers[0].targets[0].target, connected: env.observers[0].connected, intervals: env.intervalDelays() },
+      { target: env.root, connected: true, intervals: [5000, 300] }
+    );
   });
 
   it("master ON with only a redirect feature keeps the observer off and the URL guard on", () => {
@@ -103,16 +107,20 @@ describe("onSettingsChanged", () => {
     const env = createEnv();
     env.update(true, { vanity: true, reels: true });
     env.update(true, { reels: true });
-    assert.equal(env.observers[0].connected, false);
-    assert.deepStrictEqual(env.intervalDelays(), [300]);
+    assert.deepStrictEqual(
+      { connected: env.observers[0].connected, intervals: env.intervalDelays() },
+      { connected: false, intervals: [300] }
+    );
   });
 
   it("master OFF stops every timer and the observer", () => {
     const env = createEnv();
     env.update(true, { vanity: true });
     env.update(false);
-    assert.equal(env.observers[0].connected, false);
-    assert.deepStrictEqual(env.intervalDelays(), []);
+    assert.deepStrictEqual(
+      { connected: env.observers[0].connected, intervals: env.intervalDelays() },
+      { connected: false, intervals: [] }
+    );
   });
 
   it("master OFF removes every marker class it added", () => {
@@ -151,8 +159,10 @@ describe("onSettingsChanged", () => {
   it("master ON when the context is already invalid creates no timer and no class", () => {
     const env = createEnv({ runtimeId: null });
     env.update(true, { reels: true });
-    assert.deepStrictEqual(env.intervalDelays(), []);
-    assert.deepStrictEqual([...env.root.classList.values], []);
+    assert.deepStrictEqual(
+      { intervals: env.intervalDelays(), rootClasses: [...env.root.classList.values] },
+      { intervals: [], rootClasses: [] }
+    );
   });
 
   it("blockVideos ON pauses a video already playing in a post", () => {
@@ -230,6 +240,8 @@ describe("checkI18nWatchdog", () => {
     env.update(true, features);
     return env;
   };
+  /** 警告文から機能キーだけを取り出す（本文はセレクターを含み長いため）。 */
+  const warnedKeys = (env) => env.warnings.map((message) => /機能 "(\w+)" のセレクタ/.exec(message)?.[1]);
 
   it("master OFF stays silent", () => {
     const env = createEnv();
@@ -270,27 +282,26 @@ describe("checkI18nWatchdog", () => {
   it("a feature whose selector matches nothing warns with the key", () => {
     const env = prepare({ reels: true });
     env.checkI18nWatchdog();
-    assert.equal(env.warnings.length, 1);
-    assert.match(env.warnings[0], /機能 "reels" のセレクタ/);
+    assert.deepStrictEqual(warnedKeys(env), ["reels"]);
   });
 
   it("the same feature warns only once", () => {
     const env = prepare({ reels: true });
     env.checkI18nWatchdog();
     env.checkI18nWatchdog();
-    assert.equal(env.warnings.length, 1);
+    assert.deepStrictEqual(warnedKeys(env), ["reels"]);
   });
 
   it("two features without links warn separately", () => {
     const env = prepare({ reels: true, explore: true });
     env.checkI18nWatchdog();
-    assert.equal(env.warnings.length, 2);
+    assert.deepStrictEqual(warnedKeys(env), ["reels", "explore"]);
   });
 
   it("master ON schedules the check 1.5 seconds later and it warns", () => {
     const env = prepare({ reels: true });
     env.runTimeout(1500);
-    assert.equal(env.warnings.length, 1);
+    assert.deepStrictEqual(warnedKeys(env), ["reels"]);
   });
 
   it("master OFF cancels the scheduled check", () => {
@@ -561,8 +572,16 @@ describe("markCommentElements", () => {
       assert.equal(marks(""), false);
     });
 
-    it("a link whose text is longer than 60 characters", () => {
-      assert.equal(marks("View all 12 comments" + " and more".repeat(6)), false);
+    it("a link whose text is exactly 60 characters", () => {
+      assert.equal(marks("View all 12 comments" + "x".repeat(40)), true);
+    });
+
+    it("a link whose text is 61 characters", () => {
+      assert.equal(marks("View all 12 comments" + "x".repeat(41)), false);
+    });
+
+    it("a link with three child elements", () => {
+      assert.equal(marks("View all 12 comments", [tree("i"), tree("i"), tree("i")]), true);
     });
 
     it("a link with four child elements", () => {
@@ -827,6 +846,12 @@ describe("markCounterButtons", () => {
       });
     }
 
+    it("the text of exactly 30 digits", () => {
+      const like = button("1".repeat(30));
+      run(post(like));
+      assert.equal(isHidden(like), true);
+    });
+
     for (const text of ["Share", "$5", "いいね 1234", "", "1".repeat(31)]) {
       it(`the text "${text}" is kept`, () => {
         const like = button(text);
@@ -887,8 +912,14 @@ describe("markCounterButtons", () => {
       assert.equal(isHidden(a), false);
     });
 
-    it("a link whose text is longer than 30 characters", () => {
-      const a = link("", [], "フォロワー" + "1".repeat(30) + "人");
+    it("a link whose text is exactly 30 characters", () => {
+      const a = link("", [], "フォロワー" + "1".repeat(24) + "人");
+      run(header(a));
+      assert.equal(isHidden(a), true);
+    });
+
+    it("a link whose text is 31 characters", () => {
+      const a = link("", [], "フォロワー" + "1".repeat(25) + "人");
       run(header(a));
       assert.equal(isHidden(a), false);
     });
@@ -954,8 +985,16 @@ describe("checkUrlRedirect", () => {
     assert.deepStrictEqual(at("/stories/someone/1/", { storiesAll: true }).redirects, ["/"]);
   });
 
-  it("reels OFF at the reels page", () => {
-    assert.deepStrictEqual(at("/reels/SC/", { explore: true }).redirects, []);
+  it("explore ON at the bare explore path", () => {
+    assert.deepStrictEqual(at("/explore", { explore: true }).redirects, ["/"]);
+  });
+
+  it("storiesAll ON at a path that only starts with stories", () => {
+    assert.deepStrictEqual(at("/storiesfoo/", { storiesAll: true }).redirects, []);
+  });
+
+  it("no feature at the reels page", () => {
+    assert.deepStrictEqual(at("/reels/SC/", {}).redirects, []);
   });
 
   it("explore ON at the reels page", () => {

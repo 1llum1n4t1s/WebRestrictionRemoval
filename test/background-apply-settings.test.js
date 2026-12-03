@@ -10,6 +10,8 @@ const A = G.Actions;
 const TOP_FRAME = { frameId: 0 };
 const COMMON = [A.APPLY_VIDEO_GAMMA_CS, A.APPLY_VIDEO_FILL_CS, A.APPLY_LOUPE_CS];
 const apply = (data, syncGeneration = null) => ({ action: A.APPLY_SETTINGS, data, syncGeneration });
+/** 保存内容から、同期の内部状態（_settingsSyncState）を除いたもの。 */
+const saved = (h) => Object.fromEntries(Object.entries(h.data).filter(([key]) => key !== K.SETTINGS_SYNC_STATE));
 /** active tab として返すタブ。 */
 const activeTab = (url, id = 11) => ({ tabs: { query: async () => [{ id, url }] } });
 /** active tab へ送った APPLY_*_CS のアクション名（送った順）。 */
@@ -28,13 +30,31 @@ describe("APPLY_SETTINGS", () => {
     const result = await h.send(apply({ loupeEnabled: true }), senders.popup());
     assert.deepStrictEqual(result, { returned: true, responses: [{ ok: true }] });
     assert.deepStrictEqual(h.writes, [{ [K.LOUPE_ENABLED]: true }]);
-    assert.equal(h.data[K.VIDEO_GAMMA_ENABLED], true);
+    assert.deepStrictEqual(saved(h), { [K.VIDEO_GAMMA_ENABLED]: true, [K.LOUPE_ENABLED]: true });
   });
 
   it("a feature object merges into the stored one", async () => {
     const h = await loadBackground({ data: { [K.SEARCH_FIXER_FEATURES]: { hideComments: true } } });
     await h.send(apply({ searchFixerFeatures: { hideLiveChat: true } }), senders.popup());
-    assert.deepStrictEqual([h.data[K.SEARCH_FIXER_FEATURES].hideComments, h.data[K.SEARCH_FIXER_FEATURES].hideLiveChat], [true, true]);
+    assert.deepStrictEqual(h.writes, [{ [K.SEARCH_FIXER_FEATURES]: { ...G.SearchFixer.mergeFeatures({ hideComments: true, hideLiveChat: true }) } }]);
+  });
+
+  it("the same change sent twice writes the same value twice", async () => {
+    const h = await loadBackground();
+    await h.send(apply({ loupeEnabled: true }), senders.popup());
+    const second = await h.send(apply({ loupeEnabled: true }), senders.popup());
+    assert.deepStrictEqual(second, { returned: true, responses: [{ ok: true }] });
+    assert.deepStrictEqual(h.writes, [{ [K.LOUPE_ENABLED]: true }, { [K.LOUPE_ENABLED]: true }]);
+  });
+
+  it("a change after a failed write is saved", async () => {
+    let failing = true;
+    const h = await loadBackground({ failSet: () => (failing ? new Error("quota exceeded") : undefined) });
+    await h.send(apply({ loupeEnabled: true }), senders.popup());
+    failing = false;
+    const result = await h.send(apply({ loupeEnabled: true }), senders.popup());
+    assert.deepStrictEqual(result, { returned: true, responses: [{ ok: true }] });
+    assert.deepStrictEqual(saved(h), { [K.LOUPE_ENABLED]: true });
   });
 
   it("a value that is not exactly true stays OFF", async () => {

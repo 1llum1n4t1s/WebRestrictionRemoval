@@ -2,6 +2,10 @@
 
 // x-cleaner.js（クラス付与・「フォロー中」タブ切替）と tiktok-cleaner.js（クラス付与）。
 // CleanerCore は購読設定を捕まえるだけの偽物にし、onUpdate を直接呼んで駆動する。
+// 押し下げ判定: 対象は IIFE 内のクロージャで、DOM・タイマー・observer に依存するため純粋関数へ移せない。
+// 全 describe を「残す（src は取り出し不可）」とする。取り出し候補は src/content/x-cleaner.js の
+// switchToFollowingTab（:141、cccc max=9。タブ選択状態と試行済みフラグの判定）。
+// x-cleaner の純粋部分（isHomePath・mergeFeatures）は actions のテストが持つ。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -139,7 +143,8 @@ describe("x-cleaner.js", () => {
     it("a document without a root element changes nothing", () => {
       const h = xEnv();
       h.document.documentElement = null;
-      assert.doesNotThrow(() => h.update(on("hideTrends")));
+      h.update(on("hideTrends"));
+      assert.deepStrictEqual(h.classes(), []);
     });
   });
 

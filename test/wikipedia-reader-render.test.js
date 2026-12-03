@@ -1,14 +1,18 @@
 "use strict";
 // wikipedia-reader.js の render（設定を html の印・スタイル・レイアウト・目次・各種 listener へ反映する）と後始末。
-const test = require("node:test");
+// 押し下げ判定: どのテストも render が html・DOM・listener へ反映する結果が対象で、src に純粋関数が無いため「残す」。
+// 設定値の正規化・マージ（mergeFeatures / normalizeAppearance）は共有ライブラリ側の純粋関数テストが持つ。
+// 取り出し候補（報告のみ）: render 内の dark 判定（テーマ名 → 真偽）、@font-face と変数の CSS 組み立て（書体設定 → 文字列）。
+const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { WikipediaReader } = require("./_load-actions");
+const { WikipediaReader, StorageKeys, Actions } = require("./_load-actions");
 const { loadWikipediaReader, buildArticlePage, el } = require("./_wikipedia-harness");
 
 const P = "__cpa-wiki-";
 const WIDE = "(min-width: 1000px)";
 const FLOATING = "(min-width: 1400px)";
 const DARK = "(prefers-color-scheme: dark)";
+const FACTS_OVERFLOW = "--cpa-wiki-facts-overflow";
 
 const setup = ({ features = {}, appearance = {}, page = {}, media = {}, enabled = true } = {}) => {
   const env = loadWikipediaReader({ media });
@@ -24,333 +28,602 @@ const setup = ({ features = {}, appearance = {}, page = {}, media = {}, enabled 
   const classes = () => ["active", "readable", "previews", "dark", "hide-appearance", "narrow", "modern", "contents"].filter((name) => root.classList.contains(P + name));
   return { env, doc, fns: env.fns, page: parts, root, classes };
 };
-
-test("render: マスターOFFや記事ではないページでは何も反映せず、記事ではなければ後始末する", () => {
-  const off = setup({ enabled: false });
-  off.fns.render();
-  const notArticle = setup();
-  notArticle.doc.body.className = "ns-1 action-view";
-  notArticle.root.classList.add(`${P}active`);
-  notArticle.fns.render();
-  assert.deepEqual([off.classes(), off.doc.head.children.length, notArticle.classes()], [[], 0, []]);
-});
-
-test("render: 拡張機能が失効していたら無効化して runner を止め、後始末する", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  delete ctx.env.chrome.runtime.id;
-  ctx.fns.render();
-  assert.deepEqual([ctx.fns.enabled, ctx.env.runners[0].calls, ctx.classes()], [false, ["stop"], []]);
-});
-
-test("render: 既定の設定では active・readable・previews・modern・contents の印と、外観の属性を付ける", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  const attrs = ["theme", "font", "heading-font", "links", "article-style"].map((name) => ctx.root.getAttribute(`data-cpa-wiki-${name}`));
-  assert.deepEqual([ctx.classes(), attrs], [["active", "readable", "previews", "modern", "contents"], ["original", "sans", "inherit", "color", "full"]]);
-});
-
-test("render: 個別機能の設定が、印とレイアウト・目次の有無へ反映される", () => {
-  const ctx = setup({ features: { readableLayout: false, stickyContents: false, linkPreview: false, hideAppearance: true, narrowContent: true } });
-  ctx.fns.render();
-  assert.deepEqual([ctx.classes(), ctx.fns.modern, ctx.fns.contents], [["active", "hide-appearance", "narrow"], null, null]);
-});
-
-test("render: 設定を切り替えると、レイアウトも目次も元へ戻る", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  ctx.fns.features = WikipediaReader.mergeFeatures({ readableLayout: false, stickyContents: false });
-  ctx.fns.render();
-  assert.deepEqual([ctx.classes(), ctx.fns.modern, ctx.fns.contents, ctx.doc.body.children.some((c) => c.className === `${P}shell`)], [["active", "previews"], null, null, false]);
-});
-
-test("render: 暗いテーマと、自動テーマで OS が暗いときだけ dark の印を付ける", () => {
-  const dark = (appearance, media = {}) => { const ctx = setup({ appearance, media }); ctx.fns.render(); return ctx.root.classList.contains(`${P}dark`); };
-  assert.deepEqual([
-    dark({ theme: "dracula" }), dark({ theme: "github-dark" }), dark({ theme: "one-light" }), dark({ theme: "original" }),
-    dark({ theme: "auto" }, { [DARK]: true }), dark({ theme: "auto" }, { [DARK]: false }), dark({ theme: "light" }, { [DARK]: true }),
-  ], [true, true, false, false, true, false, false]);
-});
-
-test("render: 選んだ書体だけを同梱ファイルの @font-face と変数にし、同じ書体は重複して宣言しない", () => {
-  const css = (appearance) => { const ctx = setup({ appearance }); ctx.fns.render(); return ctx.doc.head.children[0].textContent; };
-  const none = css({});
-  const both = css({ font: "noto-sans-jp", headingFont: "m-plus-2", fontSize: 20, contentWidth: 800, lineHeight: 1.5 });
-  const same = css({ font: "murecho", headingFont: "murecho" });
-  const headingOnly = css({ headingFont: "line-seed-jp" });
-  const faces = (text) => (text.match(/@font-face/g) ?? []).length;
-  assert.deepEqual([
-    faces(none), none.includes("--cpa-wiki-font:"), none.includes("--cpa-wiki-heading-font:"),
-    faces(both), both.includes(`font-family: "${P}noto-sans-jp"`), both.includes('url("chrome-extension://ext/src/fonts/wikipedia/NotoSansJP-Bold.woff2")'),
-    both.includes(`--cpa-wiki-font: "${P}noto-sans-jp", system-ui, sans-serif;`), both.includes(`--cpa-wiki-heading-font: "${P}m-plus-2", system-ui, sans-serif;`),
-    both.includes("--cpa-wiki-size: 20px; --cpa-wiki-width: 800px; --cpa-wiki-line-height: 1.5;"),
-    faces(same), faces(headingOnly), headingOnly.includes("--cpa-wiki-font:"), headingOnly.includes("--cpa-wiki-heading-font:"),
-  ], [0, false, false, 4, true, true, true, true, true, 2, 2, false, true]);
-});
-
-test("render: スタイル要素は1つだけ作って更新し、取り除かれていれば作り直す", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  ctx.fns.render();
-  const styleCount = ctx.doc.head.children.length;
-  ctx.fns.appearance = WikipediaReader.normalizeAppearance({ fontSize: 22 });
-  ctx.fns.render();
-  const updated = ctx.doc.head.children[0].textContent.includes("--cpa-wiki-size: 22px");
-  ctx.doc.head.children[0].remove();
-  ctx.fns.render();
-  assert.deepEqual([styleCount, updated, ctx.doc.head.children.length], [1, true, 1]);
-});
-
-test("render: listener は最初の1回だけ登録し、後始末で外す", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  const first = [ctx.doc.listeners.map((l) => l.type), ctx.env.windowListeners.map((l) => l.type), ctx.env.mediaListeners.map((l) => [l.query, l.type])];
-  ctx.fns.render();
-  const second = [ctx.doc.listeners.length, ctx.env.windowListeners.length, ctx.env.mediaListeners.length];
-  const signal = ctx.fns.listeners.signal;
-  ctx.fns.cleanup();
-  assert.deepEqual([first, second, signal.aborted, ctx.fns.listeners], [[
-    ["click", "click", "pointerover", "focusin", "pointerout", "focusout", "keydown"],
-    ["popstate", "pagehide", "scroll", "resize", "hashchange", "beforeprint", "afterprint"],
-    [[WIDE, "change"], [FLOATING, "change"], [DARK, "change"]],
-  ], [7, 7, 3], true, null]);
-});
-
-const listenerOf = (ctx, type) => ctx.env.windowListeners.find((l) => l.type === type).fn;
-
-test("render の keydown: Escape で参照プレビューを閉じ、言語メニューの代替が開いていれば閉じてフォーカスする", () => {
-  const ctx = setup();
+const rendered = (options) => { const ctx = setup(options); ctx.fns.render(); return ctx; };
+const appearanceAttrs = (root) => ["theme", "font", "heading-font", "links", "article-style"].map((name) => root.getAttribute(`data-cpa-wiki-${name}`));
+const styleText = (appearance) => rendered({ appearance }).doc.head.children[0].textContent;
+const faceCount = (text) => (text.match(/@font-face/g) ?? []).length;
+const windowListener = (ctx, type) => ctx.env.windowListeners.find((l) => l.type === type).fn;
+const mediaListener = (ctx, query) => ctx.env.mediaListeners.find((l) => l.query === query).fn;
+const withLanguageMenu = (ctx, checked) => {
   ctx.doc.body.classList.add("mw-interlanguage-selector-disabled");
   const checkbox = el(ctx.doc, "input", { id: "p-lang-btn-checkbox" });
-  checkbox.checked = true;
+  checkbox.checked = checked;
   ctx.doc.body.append(checkbox);
-  ctx.fns.render();
-  const prevented = [];
-  const event = (key) => ({ key, preventDefault: () => prevented.push(key) });
-  ctx.doc.dispatch("keydown", event("a"));
-  const afterOther = [prevented.length, checkbox.clicks];
-  ctx.doc.dispatch("keydown", event("Escape"));
-  assert.deepEqual([afterOther, prevented, checkbox.clicks, ctx.doc.activeElement === checkbox], [[0, undefined], ["Escape"], 1, true]);
-});
-
-test("render の keydown: 言語メニューが閉じている・代替が無効なページでは Escape を奪わない", () => {
-  const closed = setup();
-  closed.doc.body.classList.add("mw-interlanguage-selector-disabled");
-  const checkbox = el(closed.doc, "input", { id: "p-lang-btn-checkbox" });
-  closed.doc.body.append(checkbox);
-  closed.fns.render();
-  const prevented = [];
-  closed.doc.dispatch("keydown", { key: "Escape", preventDefault: () => prevented.push(1) });
-  const plain = setup();
-  const box = el(plain.doc, "input", { id: "p-lang-btn-checkbox" });
-  box.checked = true;
-  plain.doc.body.append(box);
-  plain.fns.render();
-  plain.doc.dispatch("keydown", { key: "Escape", preventDefault() { throw new Error("奪わない"); } });
-  assert.deepEqual([prevented, box.clicks], [[], undefined]);
-});
-
-test("render の window listener: scroll は参照を閉じて位置を再計算し、resize は位置・目次・基本情報を再計算する", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  ctx.env.flushFrames();
-  listenerOf(ctx, "scroll")();
-  const afterScroll = ctx.env.frames.length;
-  ctx.env.flushFrames();
-  listenerOf(ctx, "resize")();
-  assert.deepEqual([afterScroll, ctx.env.frames.length], [1, 2]);
-});
-
-test("render の hashchange: 開閉済みの祖先を辿って目標を開く", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  const target = el(ctx.doc, "span", { id: "t" });
-  ctx.page.infobox.append(target);
-  ctx.fns.modern.facts.open = false;
-  ctx.env.location.hash = "#t";
-  listenerOf(ctx, "hashchange")();
-  assert.equal(ctx.fns.modern.facts.open, true);
-});
-
-test("render の印刷: 印刷の間だけ基本情報を開き、印刷後に元の開閉へ戻す。基本情報が無ければ何もしない", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  ctx.fns.modern.facts.open = false;
-  listenerOf(ctx, "beforeprint")();
-  const during = ctx.fns.modern.facts.open;
-  listenerOf(ctx, "afterprint")();
-  const bare = setup();
-  bare.fns.render();
-  listenerOf(bare, "beforeprint")();
-  listenerOf(bare, "afterprint")();
-  assert.deepEqual([during, ctx.fns.modern.facts.open, bare.fns.modern.facts], [true, false, undefined]);
-});
-
-const mediaListener = (ctx, query) => ctx.env.mediaListeners.find((l) => l.query === query).fn;
-
-test("render の画面幅の変化: 新レイアウトの境界では目次と未操作の基本情報を既定の開閉へ合わせる", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  ctx.fns.contents.open = false;
-  ctx.fns.modern.facts.open = false;
-  ctx.env.media[WIDE] = true;
-  mediaListener(ctx, WIDE)();
-  assert.deepEqual([ctx.fns.contents.open, ctx.fns.modern.facts.open], [true, true]);
-});
-
-test("render の画面幅の変化: 利用者が基本情報を操作済みなら動かさず、もう一方の境界では目次の開閉を保つ", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  ctx.fns.contents.open = false;
-  ctx.fns.modern.facts.open = false;
-  ctx.fns.modern.factsTouched = true;
-  ctx.env.media[WIDE] = true;
-  ctx.env.media[FLOATING] = true;
-  mediaListener(ctx, FLOATING)();
-  mediaListener(ctx, WIDE)();
-  assert.deepEqual([ctx.fns.contents.open, ctx.fns.modern.facts.open], [true, false]);
-});
-
-test("render の画面幅の変化: 従来の浮動目次（新レイアウトOFF）では 1400px の境界で目次を合わせる", () => {
-  const ctx = setup({ features: { readableLayout: false } });
-  ctx.fns.render();
-  ctx.fns.contents.open = false;
-  ctx.env.media[FLOATING] = true;
-  mediaListener(ctx, WIDE)();
-  const untouched = ctx.fns.contents.open;
-  mediaListener(ctx, FLOATING)();
-  assert.deepEqual([untouched, ctx.fns.contents.open], [false, true]);
-});
-
-test("render の配色の変化: 自動テーマのときだけ再描画を予約する", () => {
-  const auto = setup({ appearance: { theme: "auto" } });
-  auto.fns.render();
-  mediaListener(auto, DARK)();
-  const fixed = setup({ appearance: { theme: "light" } });
-  fixed.fns.render();
-  mediaListener(fixed, DARK)();
-  assert.deepEqual([auto.env.runners[0].calls, fixed.env.runners[0].calls], [["render"], []]);
-});
-
-test("render: 目次は新レイアウトの左レールへ入れ、サイトメニューは目次があり未固定なら閉じ、固定済みか目次が無ければ開く", () => {
-  const withToc = setup();
-  withToc.fns.render();
-  const noToc = setup({ features: { stickyContents: false } });
-  noToc.fns.render();
-  const pinned = setup();
-  pinned.page.nativeMenu.append(el(pinned.doc, "div", { id: "vector-main-menu-pinned-container", children: [el(pinned.doc, "div")] }));
-  pinned.fns.render();
-  const rail = withToc.fns.modern.rail;
-  assert.deepEqual([
-    withToc.fns.contents.parentElement === rail, withToc.fns.modern.siteMenu.open, noToc.fns.modern.siteMenu.open, pinned.fns.modern.siteMenu.open,
-    withToc.fns.modern.hasContents, noToc.fns.modern.hasContents, pinned.fns.modern.menuPinned,
-  ], [true, false, true, true, true, false, true]);
-});
-
-test("render: メニューの開閉は固定・目次の有無が変わったときだけ更新し、利用者の操作を上書きしない", () => {
-  const ctx = setup();
-  ctx.fns.render();
-  ctx.fns.modern.siteMenu.open = true;
-  ctx.fns.render();
-  const kept = ctx.fns.modern.siteMenu.open;
-  ctx.fns.features = WikipediaReader.mergeFeatures({ stickyContents: false });
-  ctx.fns.render();
-  assert.deepEqual([kept, ctx.fns.modern.siteMenu.open], [true, true]);
-});
-
-test("render: 基本情報の高さの測定を予約し、はみ出しが無ければ 0px を設定する", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  assert.deepEqual([ctx.fns.modern.grid.style.values.get("--cpa-wiki-facts-overflow")[0], ctx.env.frames.length > 0], ["0px", true]);
-});
-
-test("syncFactsOverflow: 右列へ張り出す配置のときだけ、本文からはみ出す高さを切り上げて余白に設定する", () => {
-  const ctx = setup({ page: { infobox: true } });
-  ctx.fns.render();
-  const { facts, content, grid } = ctx.fns.modern;
-  facts.rect = { bottom: 1000.2 };
-  content.rect = { bottom: 900 };
-  ctx.env.styles.set(facts, { position: "absolute", marginBottom: "10px" });
-  ctx.fns.syncFactsOverflow();
-  const absolute = grid.style.values.get("--cpa-wiki-facts-overflow")[0];
-  ctx.env.styles.set(facts, { position: "static", marginBottom: "10px" });
-  ctx.fns.syncFactsOverflow();
-  const flowing = grid.style.values.get("--cpa-wiki-facts-overflow")[0];
-  ctx.env.styles.set(facts, { position: "absolute" });
-  content.rect = { bottom: 5000 };
-  ctx.fns.syncFactsOverflow();
-  assert.deepEqual([absolute, flowing, grid.style.values.get("--cpa-wiki-facts-overflow")[0]], ["111px", "0px", "0px"]);
-});
-
-test("render: リンクプレビューOFFなら表示中の参照を閉じ、画像ビューアOFF・本文だけの表示なら開いた画像を閉じる", () => {
-  const ctx = setup();
-  ctx.fns.render();
+  return checkbox;
+};
+const referenceLink = (ctx) => {
   const note = el(ctx.doc, "li", { id: "cite_note-1", children: [el(ctx.doc, "span", { classes: ["reference-text"], text: "Ref" })] });
   const anchor = el(ctx.doc, "a");
   anchor.href = "https://ja.wikipedia.org/wiki/Test#cite_note-1";
   ctx.doc.body.append(note, anchor);
-  const open = () => {
-    ctx.fns.showReference(anchor);
-    ctx.doc.canvasContext = { drawImage() {} };
-    ctx.fns.openImage({ closest: () => null, complete: true, naturalWidth: 200, naturalHeight: 100, src: "https://upload.wikimedia.org/a.png", alt: "" }, anchor);
-  };
-  open();
-  ctx.fns.render();
-  const keptBoth = [ctx.fns.reference !== null, ctx.fns.imageDialog !== null];
-  ctx.fns.features = WikipediaReader.mergeFeatures({ linkPreview: false });
-  ctx.fns.render();
-  const noPreview = [ctx.fns.reference, ctx.fns.imageDialog !== null];
-  ctx.fns.features = WikipediaReader.mergeFeatures({ imageViewer: false });
-  ctx.fns.render();
-  const noViewer = ctx.fns.imageDialog;
-  ctx.fns.features = WikipediaReader.mergeFeatures({});
-  open();
-  ctx.fns.appearance = WikipediaReader.normalizeAppearance({ articleStyle: "text" });
-  ctx.fns.render();
-  assert.deepEqual([keptBoth, noPreview, noViewer, ctx.fns.imageDialog], [[true, true], [null, true], null, null]);
-});
+  return anchor;
+};
+const openImage = (ctx, anchor) => {
+  ctx.doc.canvasContext = { drawImage() {} };
+  ctx.fns.openImage({ closest: () => null, complete: true, naturalWidth: 200, naturalHeight: 100, src: "https://upload.wikimedia.org/a.png", alt: "" }, anchor);
+};
 
-test("cleanup: 付けた印と属性・スタイル・目次・レイアウトをすべて外す", () => {
-  const ctx = setup({ features: { hideAppearance: true, narrowContent: true } });
-  ctx.fns.render();
-  ctx.fns.cleanup();
-  const attrs = ["theme", "font", "heading-font", "links", "article-style"].map((name) => ctx.root.getAttribute(`data-cpa-wiki-${name}`));
-  assert.deepEqual([ctx.classes(), attrs, ctx.doc.head.children.length, ctx.fns.contents, ctx.fns.modern, ctx.page.content.parentElement === ctx.page.inner], [[], [null, null, null, null, null], 0, null, null, true]);
-});
+describe("wikipedia-reader.js render", () => {
+  describe("render の前提", () => {
+    it("マスターOFFなら何も反映しない", () => {
+      const ctx = rendered({ enabled: false });
+      assert.deepStrictEqual({ classes: ctx.classes(), head: ctx.doc.head.children.length }, { classes: [], head: 0 });
+    });
 
-const { StorageKeys, Actions } = require("./_load-actions");
+    it("記事ではないページでは、付けていた印も後始末する", () => {
+      const ctx = setup();
+      ctx.doc.body.className = "ns-1 action-view";
+      ctx.root.classList.add(`${P}active`);
+      ctx.fns.render();
+      assert.deepStrictEqual({ classes: ctx.classes(), head: ctx.doc.head.children.length }, { classes: [], head: 0 });
+    });
 
-test("起動: 保存値の購読と runner を登録し、保存値に従って開始・停止する", () => {
-  const ctx = setup({ enabled: false });
-  const [subscription] = ctx.env.subscriptions;
-  subscription.onStored({ [StorageKeys.WIKIPEDIA_ENABLED]: true, [StorageKeys.WIKIPEDIA_FEATURES]: { linkPreview: false }, [StorageKeys.WIKIPEDIA_APPEARANCE]: { theme: "nord" } });
-  const started = [ctx.fns.enabled, ctx.fns.features.linkPreview, ctx.fns.appearance.theme, [...ctx.env.runners[0].calls]];
-  ctx.fns.render();
-  subscription.onStored({ [StorageKeys.WIKIPEDIA_ENABLED]: false });
-  assert.deepEqual([
-    subscription.keys, subscription.applyAction === Actions.APPLY_WIKIPEDIA_CS, started,
-    ctx.fns.enabled, ctx.env.runners[0].calls.slice(2), ctx.classes(),
-  ], [
-    [StorageKeys.WIKIPEDIA_ENABLED, StorageKeys.WIKIPEDIA_FEATURES, StorageKeys.WIKIPEDIA_APPEARANCE], true,
-    [true, false, "nord", ["start", "render"]], false, ["stop"], [],
-  ]);
-});
+    it("拡張機能が失効していたら無効化して runner を止め、後始末する", () => {
+      const ctx = rendered();
+      delete ctx.env.chrome.runtime.id;
+      ctx.fns.render();
+      assert.deepStrictEqual({ enabled: ctx.fns.enabled, calls: ctx.env.runners[0].calls, classes: ctx.classes() }, { enabled: false, calls: ["stop"], classes: [] });
+    });
+  });
 
-test("起動: 保存値が true 以外なら有効にならない", () => {
-  const ctx = setup({ enabled: false });
-  ctx.env.subscriptions[0].onStored({ [StorageKeys.WIKIPEDIA_ENABLED]: "yes" });
-  assert.deepEqual([ctx.fns.enabled, ctx.env.runners[0].calls], [false, ["stop"]]);
-});
+  describe("html の印と属性", () => {
+    it("既定の設定では active・readable・previews・modern・contents の印を付ける", () => {
+      assert.deepStrictEqual(rendered().classes(), ["active", "readable", "previews", "modern", "contents"]);
+    });
 
-test("起動: popstate は有効なときだけ再描画を予約し、pagehide は bfcache 以外で runner を止める", () => {
-  const ctx = setup({ enabled: false });
-  const fire = (type, event) => ctx.env.windowListeners.find((l) => l.type === type).fn(event);
-  fire("popstate");
-  const disabled = [...ctx.env.runners[0].calls];
-  ctx.fns.enabled = true;
-  fire("popstate");
-  fire("pagehide", { persisted: true });
-  const persisted = [...ctx.env.runners[0].calls];
-  fire("pagehide", { persisted: false });
-  assert.deepEqual([disabled, persisted, ctx.env.runners[0].calls], [[], ["render"], ["render", "stop"]]);
+    it("既定の設定では外観の属性を付ける", () => {
+      assert.deepStrictEqual(appearanceAttrs(rendered().root), ["original", "sans", "inherit", "color", "full"]);
+    });
+
+    it("個別機能の設定が、印へ反映される", () => {
+      const ctx = rendered({ features: { readableLayout: false, stickyContents: false, linkPreview: false, hideAppearance: true, narrowContent: true } });
+      assert.deepStrictEqual(ctx.classes(), ["active", "hide-appearance", "narrow"]);
+    });
+
+    it("新レイアウトOFF・目次OFFなら、レイアウトも目次も作らない", () => {
+      const ctx = rendered({ features: { readableLayout: false, stickyContents: false } });
+      assert.deepStrictEqual({ modern: ctx.fns.modern, contents: ctx.fns.contents }, { modern: null, contents: null });
+    });
+
+    it("設定を切り替えると、レイアウトも目次も元へ戻る", () => {
+      const ctx = rendered();
+      ctx.fns.features = WikipediaReader.mergeFeatures({ readableLayout: false, stickyContents: false });
+      ctx.fns.render();
+      assert.deepStrictEqual(
+        { classes: ctx.classes(), modern: ctx.fns.modern, contents: ctx.fns.contents, shell: ctx.doc.body.children.some((c) => c.className === `${P}shell`) },
+        { classes: ["active", "previews"], modern: null, contents: null, shell: false }
+      );
+    });
+
+    describe("dark の印", () => {
+      const cases = [
+        ["dracula", { theme: "dracula" }, {}, true],
+        ["github-dark", { theme: "github-dark" }, {}, true],
+        ["one-light", { theme: "one-light" }, {}, false],
+        ["original", { theme: "original" }, {}, false],
+        ["自動で OS が暗い", { theme: "auto" }, { [DARK]: true }, true],
+        ["自動で OS が明るい", { theme: "auto" }, { [DARK]: false }, false],
+        ["明るいテーマ指定は OS が暗くても付けない", { theme: "light" }, { [DARK]: true }, false],
+      ];
+      for (const [name, appearance, media, expected] of cases) {
+        it(`${name}なら${expected ? "付ける" : "付けない"}`, () => {
+          assert.equal(rendered({ appearance, media }).classes().includes("dark"), expected);
+        });
+      }
+    });
+  });
+
+  describe("スタイル要素", () => {
+    describe("書体", () => {
+      it("書体を選ばなければ @font-face も書体の変数も宣言しない", () => {
+        const css = styleText({});
+        assert.deepStrictEqual({ faces: faceCount(css), font: css.includes("--cpa-wiki-font:"), heading: css.includes("--cpa-wiki-heading-font:") }, { faces: 0, font: false, heading: false });
+      });
+
+      it("本文と見出しの別々の書体は、4つの @font-face を同梱ファイルから宣言する", () => {
+        const css = styleText({ font: "noto-sans-jp", headingFont: "m-plus-2" });
+        assert.deepStrictEqual({
+          faces: faceCount(css), family: css.includes(`font-family: "${P}noto-sans-jp"`), url: css.includes('url("chrome-extension://ext/src/fonts/wikipedia/NotoSansJP-Bold.woff2")'),
+        }, { faces: 4, family: true, url: true });
+      });
+
+      it("書体の変数を設定する", () => {
+        const css = styleText({ font: "noto-sans-jp", headingFont: "m-plus-2" });
+        assert.deepStrictEqual({
+          font: css.includes(`--cpa-wiki-font: "${P}noto-sans-jp", system-ui, sans-serif;`),
+          heading: css.includes(`--cpa-wiki-heading-font: "${P}m-plus-2", system-ui, sans-serif;`),
+        }, { font: true, heading: true });
+      });
+
+      it("文字サイズ・幅・行間を変数にする", () => {
+        assert.equal(styleText({ fontSize: 20, contentWidth: 800, lineHeight: 1.5 }).includes("--cpa-wiki-size: 20px; --cpa-wiki-width: 800px; --cpa-wiki-line-height: 1.5;"), true);
+      });
+
+      it("本文と見出しが同じ書体なら重複して宣言しない", () => {
+        assert.equal(faceCount(styleText({ font: "murecho", headingFont: "murecho" })), 2);
+      });
+
+      it("見出しだけの書体は、見出しの変数だけを設定する", () => {
+        const css = styleText({ headingFont: "line-seed-jp" });
+        assert.deepStrictEqual({ faces: faceCount(css), font: css.includes("--cpa-wiki-font:"), heading: css.includes("--cpa-wiki-heading-font:") }, { faces: 2, font: false, heading: true });
+      });
+
+      it("本文だけの書体は、本文の変数だけを設定する", () => {
+        const css = styleText({ font: "murecho" });
+        assert.deepStrictEqual({ faces: faceCount(css), font: css.includes("--cpa-wiki-font:"), heading: css.includes("--cpa-wiki-heading-font:") }, { faces: 2, font: true, heading: false });
+      });
+    });
+
+    describe("要素の管理", () => {
+      it("スタイル要素は1つだけ作り、再描画で増やさない", () => {
+        const ctx = rendered();
+        ctx.fns.render();
+        assert.equal(ctx.doc.head.children.length, 1);
+      });
+
+      it("設定が変われば同じ要素の内容を更新する", () => {
+        const ctx = rendered();
+        const style = ctx.doc.head.children[0];
+        ctx.fns.appearance = WikipediaReader.normalizeAppearance({ fontSize: 22 });
+        ctx.fns.render();
+        assert.deepStrictEqual({ same: ctx.doc.head.children[0] === style, size: style.textContent.includes("--cpa-wiki-size: 22px") }, { same: true, size: true });
+      });
+
+      it("取り除かれていれば作り直す", () => {
+        const ctx = rendered();
+        const style = ctx.doc.head.children[0];
+        style.remove();
+        ctx.fns.render();
+        assert.deepStrictEqual({ count: ctx.doc.head.children.length, recreated: ctx.doc.head.children[0] !== style }, { count: 1, recreated: true });
+      });
+    });
+  });
+
+  describe("listener", () => {
+    it("最初の render で document・window・メディアクエリへ登録する", () => {
+      const ctx = rendered();
+      assert.deepStrictEqual([ctx.doc.listeners.map((l) => l.type), ctx.env.windowListeners.map((l) => l.type), ctx.env.mediaListeners.map((l) => [l.query, l.type])], [
+        ["click", "click", "pointerover", "focusin", "pointerout", "focusout", "keydown"],
+        ["popstate", "pagehide", "scroll", "resize", "hashchange", "beforeprint", "afterprint"],
+        [[WIDE, "change"], [FLOATING, "change"], [DARK, "change"]],
+      ]);
+    });
+
+    it("2回目の render では登録を増やさない", () => {
+      const ctx = rendered();
+      ctx.fns.render();
+      assert.deepStrictEqual([ctx.doc.listeners.length, ctx.env.windowListeners.length, ctx.env.mediaListeners.length], [7, 7, 3]);
+    });
+
+    it("後始末で signal を中止し、保持を捨てる", () => {
+      const ctx = rendered();
+      const { signal } = ctx.fns.listeners;
+      ctx.fns.cleanup();
+      assert.deepStrictEqual({ aborted: signal.aborted, listeners: ctx.fns.listeners }, { aborted: true, listeners: null });
+    });
+  });
+
+  describe("keydown", () => {
+    const press = (ctx, key) => {
+      const prevented = [];
+      ctx.doc.dispatch("keydown", { key, preventDefault: () => prevented.push(key) });
+      return prevented;
+    };
+
+    it("Escape 以外のキーでは何もしない", () => {
+      const ctx = setup();
+      const checkbox = withLanguageMenu(ctx, true);
+      ctx.fns.render();
+      assert.deepStrictEqual({ prevented: press(ctx, "a"), clicks: checkbox.clicks }, { prevented: [], clicks: undefined });
+    });
+
+    it("Escape で表示中の参照プレビューを閉じる", () => {
+      const ctx = rendered();
+      ctx.fns.showReference(referenceLink(ctx));
+      press(ctx, "Escape");
+      assert.equal(ctx.fns.reference, null);
+    });
+
+    it("Escape で、開いた言語メニューの代替を閉じてフォーカスし、キーの既定動作を止める", () => {
+      const ctx = setup();
+      const checkbox = withLanguageMenu(ctx, true);
+      ctx.fns.render();
+      assert.deepStrictEqual({ prevented: press(ctx, "Escape"), clicks: checkbox.clicks, focused: ctx.doc.activeElement === checkbox }, { prevented: ["Escape"], clicks: 1, focused: true });
+    });
+
+    it("言語メニューが閉じていれば Escape を奪わない", () => {
+      const ctx = setup();
+      const checkbox = withLanguageMenu(ctx, false);
+      ctx.fns.render();
+      assert.deepStrictEqual({ prevented: press(ctx, "Escape"), clicks: checkbox.clicks }, { prevented: [], clicks: undefined });
+    });
+
+    it("言語セレクターの代替が無効なページでは Escape を奪わない", () => {
+      const ctx = setup();
+      const checkbox = withLanguageMenu(ctx, true);
+      ctx.doc.body.classList.remove("mw-interlanguage-selector-disabled");
+      ctx.fns.render();
+      assert.deepStrictEqual({ prevented: press(ctx, "Escape"), clicks: checkbox.clicks }, { prevented: [], clicks: undefined });
+    });
+  });
+
+  describe("window の listener", () => {
+    it("scroll は表示中の参照を閉じる", () => {
+      const ctx = rendered();
+      ctx.fns.showReference(referenceLink(ctx));
+      windowListener(ctx, "scroll")();
+      assert.equal(ctx.fns.reference, null);
+    });
+
+    it("scroll は現在位置の再計算を1回予約する", () => {
+      const ctx = rendered({ page: { infobox: true } });
+      ctx.env.flushFrames();
+      windowListener(ctx, "scroll")();
+      assert.equal(ctx.env.frames.length, 1);
+    });
+
+    it("resize は位置・目次・基本情報の再計算を予約する", () => {
+      const ctx = rendered({ page: { infobox: true } });
+      ctx.env.flushFrames();
+      windowListener(ctx, "resize")();
+      assert.equal(ctx.env.frames.length, 2);
+    });
+
+    it("hashchange は閉じた祖先を辿って目標を開く", () => {
+      const ctx = rendered({ page: { infobox: true } });
+      const target = el(ctx.doc, "span", { id: "t" });
+      ctx.page.infobox.append(target);
+      ctx.fns.modern.facts.open = false;
+      ctx.env.location.hash = "#t";
+      windowListener(ctx, "hashchange")();
+      assert.equal(ctx.fns.modern.facts.open, true);
+    });
+
+    describe("印刷", () => {
+      it("印刷の間だけ基本情報を開く", () => {
+        const ctx = rendered({ page: { infobox: true } });
+        ctx.fns.modern.facts.open = false;
+        windowListener(ctx, "beforeprint")();
+        assert.equal(ctx.fns.modern.facts.open, true);
+      });
+
+      it("印刷後に元の開閉へ戻す", () => {
+        const ctx = rendered({ page: { infobox: true } });
+        ctx.fns.modern.facts.open = false;
+        windowListener(ctx, "beforeprint")();
+        windowListener(ctx, "afterprint")();
+        assert.equal(ctx.fns.modern.facts.open, false);
+      });
+
+      it("印刷前の記録が無ければ、印刷後に開閉を変えない", () => {
+        const ctx = rendered({ page: { infobox: true } });
+        ctx.fns.modern.facts.open = true;
+        windowListener(ctx, "afterprint")();
+        assert.equal(ctx.fns.modern.facts.open, true);
+      });
+
+      it("基本情報が無ければ何もしない", () => {
+        const ctx = rendered();
+        windowListener(ctx, "beforeprint")();
+        windowListener(ctx, "afterprint")();
+        assert.equal(ctx.fns.modern.facts, undefined);
+      });
+    });
+  });
+
+  describe("画面幅・配色の変化", () => {
+    const withBoth = () => {
+      const ctx = rendered({ page: { infobox: true } });
+      ctx.fns.contents.open = false;
+      ctx.fns.modern.facts.open = false;
+      return ctx;
+    };
+
+    it("新レイアウトの境界では、目次を既定の開閉へ合わせる", () => {
+      const ctx = withBoth();
+      ctx.env.media[WIDE] = true;
+      mediaListener(ctx, WIDE)();
+      assert.equal(ctx.fns.contents.open, true);
+    });
+
+    it("新レイアウトの境界では、未操作の基本情報を既定の開閉へ合わせる", () => {
+      const ctx = withBoth();
+      ctx.env.media[WIDE] = true;
+      mediaListener(ctx, WIDE)();
+      assert.equal(ctx.fns.modern.facts.open, true);
+    });
+
+    it("利用者が基本情報を操作済みなら動かさない", () => {
+      const ctx = withBoth();
+      ctx.fns.modern.factsTouched = true;
+      ctx.env.media[WIDE] = true;
+      mediaListener(ctx, WIDE)();
+      assert.equal(ctx.fns.modern.facts.open, false);
+    });
+
+    it("新レイアウトでは、もう一方（1400px）の境界で目次の開閉を保つ", () => {
+      const ctx = withBoth();
+      ctx.env.media[FLOATING] = true;
+      mediaListener(ctx, FLOATING)();
+      assert.equal(ctx.fns.contents.open, false);
+    });
+
+    it("従来の浮動目次（新レイアウトOFF）では、1400px の境界で目次を合わせる", () => {
+      const ctx = rendered({ features: { readableLayout: false } });
+      ctx.fns.contents.open = false;
+      ctx.env.media[FLOATING] = true;
+      mediaListener(ctx, FLOATING)();
+      assert.equal(ctx.fns.contents.open, true);
+    });
+
+    it("従来の浮動目次では、1000px の境界で目次の開閉を保つ", () => {
+      const ctx = rendered({ features: { readableLayout: false } });
+      ctx.fns.contents.open = false;
+      ctx.env.media[FLOATING] = true;
+      mediaListener(ctx, WIDE)();
+      assert.equal(ctx.fns.contents.open, false);
+    });
+
+    it("目次が無ければ境界を跨いでも何も起こさない", () => {
+      const ctx = rendered({ features: { stickyContents: false } });
+      ctx.env.media[WIDE] = true;
+      mediaListener(ctx, WIDE)();
+      assert.equal(ctx.fns.contents, null);
+    });
+
+    it("自動テーマのときは、配色の変化で再描画を予約する", () => {
+      const ctx = rendered({ appearance: { theme: "auto" } });
+      mediaListener(ctx, DARK)();
+      assert.deepStrictEqual(ctx.env.runners[0].calls, ["render"]);
+    });
+
+    it("テーマを固定していれば、配色の変化で再描画を予約しない", () => {
+      const ctx = rendered({ appearance: { theme: "light" } });
+      mediaListener(ctx, DARK)();
+      assert.deepStrictEqual(ctx.env.runners[0].calls, []);
+    });
+  });
+
+  describe("目次とサイトメニュー", () => {
+    it("目次は新レイアウトの左レールへ入れる", () => {
+      const ctx = rendered();
+      assert.equal(ctx.fns.contents.parentElement, ctx.fns.modern.rail);
+    });
+
+    it("目次があり未固定なら、サイトメニューは閉じる", () => {
+      const ctx = rendered();
+      assert.deepStrictEqual({ open: ctx.fns.modern.siteMenu.open, hasContents: ctx.fns.modern.hasContents, pinned: ctx.fns.modern.menuPinned }, { open: false, hasContents: true, pinned: false });
+    });
+
+    it("目次が無ければ、サイトメニューは開く", () => {
+      const ctx = rendered({ features: { stickyContents: false } });
+      assert.deepStrictEqual({ open: ctx.fns.modern.siteMenu.open, hasContents: ctx.fns.modern.hasContents }, { open: true, hasContents: false });
+    });
+
+    it("メニューが固定済みなら、目次があっても開く", () => {
+      const ctx = setup();
+      ctx.page.nativeMenu.append(el(ctx.doc, "div", { id: "vector-main-menu-pinned-container", children: [el(ctx.doc, "div")] }));
+      ctx.fns.render();
+      assert.deepStrictEqual({ open: ctx.fns.modern.siteMenu.open, pinned: ctx.fns.modern.menuPinned }, { open: true, pinned: true });
+    });
+
+    it("左メニューが無いページでも render できる", () => {
+      const ctx = rendered({ page: { menu: false } });
+      assert.deepStrictEqual({ siteMenu: ctx.fns.modern.siteMenu, hasContents: ctx.fns.modern.hasContents }, { siteMenu: undefined, hasContents: true });
+    });
+
+    it("固定・目次の有無が変わらなければ、利用者の開閉を上書きしない", () => {
+      const ctx = rendered();
+      ctx.fns.modern.siteMenu.open = true;
+      ctx.fns.render();
+      assert.equal(ctx.fns.modern.siteMenu.open, true);
+    });
+
+    it("目次の有無が変わったときに開閉を更新する", () => {
+      const ctx = rendered();
+      ctx.fns.features = WikipediaReader.mergeFeatures({ stickyContents: false });
+      ctx.fns.render();
+      assert.equal(ctx.fns.modern.siteMenu.open, true);
+    });
+  });
+
+  describe("基本情報の高さの測定", () => {
+    it("render 時に測定を予約し、はみ出しが無ければ 0px を設定する", () => {
+      const ctx = rendered({ page: { infobox: true } });
+      assert.deepStrictEqual({ value: ctx.fns.modern.grid.style.values.get(FACTS_OVERFLOW)[0], scheduled: ctx.env.frames.length > 0 }, { value: "0px", scheduled: true });
+    });
+
+    describe("syncFactsOverflow", () => {
+      const factsContext = ({ factsBottom, contentBottom, style }) => {
+        const ctx = rendered({ page: { infobox: true } });
+        const { facts, content, grid } = ctx.fns.modern;
+        facts.rect = { bottom: factsBottom };
+        content.rect = { bottom: contentBottom };
+        ctx.env.styles.set(facts, style);
+        ctx.fns.syncFactsOverflow();
+        return { ctx, facts, grid, value: () => grid.style.values.get(FACTS_OVERFLOW)[0] };
+      };
+
+      it("右列へ張り出す配置のときは、本文からはみ出す高さを切り上げて余白に設定する", () => {
+        assert.equal(factsContext({ factsBottom: 1000.2, contentBottom: 900, style: { position: "absolute", marginBottom: "10px" } }).value(), "111px");
+      });
+
+      it("下の余白が未指定なら 0 として測る", () => {
+        assert.equal(factsContext({ factsBottom: 1000.2, contentBottom: 900, style: { position: "absolute" } }).value(), "101px");
+      });
+
+      it("本文に収まっていれば 0px", () => {
+        assert.equal(factsContext({ factsBottom: 800, contentBottom: 900, style: { position: "absolute", marginBottom: "10px" } }).value(), "0px");
+      });
+
+      it("本文列内に浮かべる配置（absolute 以外）では測らず 0px", () => {
+        assert.equal(factsContext({ factsBottom: 1000.2, contentBottom: 900, style: { position: "static", marginBottom: "10px" } }).value(), "0px");
+      });
+
+      it("値が変わらなければ設定し直さない", () => {
+        const { ctx, grid } = factsContext({ factsBottom: 1000.2, contentBottom: 900, style: { position: "absolute", marginBottom: "10px" } });
+        let sets = 0;
+        grid.style.setProperty = () => { sets += 1; };
+        ctx.fns.syncFactsOverflow();
+        assert.equal(sets, 0);
+      });
+
+      it("基本情報が無ければ 0px", () => {
+        const ctx = rendered();
+        ctx.fns.syncFactsOverflow();
+        assert.equal(ctx.fns.modern.grid.style.values.get(FACTS_OVERFLOW)[0], "0px");
+      });
+
+      it("レイアウトを組み込んでいなければ何もしない", () => {
+        const ctx = setup();
+        assert.doesNotThrow(() => ctx.fns.syncFactsOverflow());
+      });
+    });
+  });
+
+  describe("プレビューと画像ビューアの閉じ方", () => {
+    const withBoth = () => {
+      const ctx = rendered();
+      const anchor = referenceLink(ctx);
+      ctx.fns.showReference(anchor);
+      openImage(ctx, anchor);
+      return ctx;
+    };
+
+    it("設定が変わらなければ表示中の参照も画像も閉じない", () => {
+      const ctx = withBoth();
+      ctx.fns.render();
+      assert.deepStrictEqual({ reference: ctx.fns.reference !== null, image: ctx.fns.imageDialog !== null }, { reference: true, image: true });
+    });
+
+    it("リンクプレビューOFFなら表示中の参照を閉じ、画像は閉じない", () => {
+      const ctx = withBoth();
+      ctx.fns.features = WikipediaReader.mergeFeatures({ linkPreview: false });
+      ctx.fns.render();
+      assert.deepStrictEqual({ reference: ctx.fns.reference, image: ctx.fns.imageDialog !== null }, { reference: null, image: true });
+    });
+
+    it("画像ビューアOFFなら開いた画像を閉じ、参照は閉じない", () => {
+      const ctx = withBoth();
+      ctx.fns.features = WikipediaReader.mergeFeatures({ imageViewer: false });
+      ctx.fns.render();
+      assert.deepStrictEqual({ reference: ctx.fns.reference !== null, image: ctx.fns.imageDialog }, { reference: true, image: null });
+    });
+
+    it("本文だけの表示なら開いた画像を閉じる", () => {
+      const ctx = withBoth();
+      ctx.fns.appearance = WikipediaReader.normalizeAppearance({ articleStyle: "text" });
+      ctx.fns.render();
+      assert.equal(ctx.fns.imageDialog, null);
+    });
+  });
+
+  describe("cleanup", () => {
+    it("付けた印と属性・スタイルをすべて外す", () => {
+      const ctx = rendered({ features: { hideAppearance: true, narrowContent: true } });
+      ctx.fns.cleanup();
+      assert.deepStrictEqual({ classes: ctx.classes(), attrs: appearanceAttrs(ctx.root), head: ctx.doc.head.children.length }, { classes: [], attrs: [null, null, null, null, null], head: 0 });
+    });
+
+    it("目次とレイアウトを外し、実ノードを元の位置へ戻す", () => {
+      const ctx = rendered();
+      ctx.fns.cleanup();
+      assert.deepStrictEqual({ contents: ctx.fns.contents, modern: ctx.fns.modern, restored: ctx.page.content.parentElement === ctx.page.inner }, { contents: null, modern: null, restored: true });
+    });
+
+    it("表示中の参照を閉じる", () => {
+      const ctx = rendered();
+      ctx.fns.showReference(referenceLink(ctx));
+      ctx.fns.cleanup();
+      assert.equal(ctx.fns.reference, null);
+    });
+
+    it("開いた画像を閉じる", () => {
+      const ctx = rendered();
+      openImage(ctx, referenceLink(ctx));
+      ctx.fns.cleanup();
+      assert.equal(ctx.fns.imageDialog, null);
+    });
+
+    it("render していなくても何も起こさない", () => {
+      const ctx = setup();
+      assert.doesNotThrow(() => ctx.fns.cleanup());
+    });
+  });
+
+  describe("起動", () => {
+    const stored = (ctx, values) => ctx.env.subscriptions[0].onStored(values);
+
+    it("保存値の購読を3つのキーと適用アクションで登録する", () => {
+      const ctx = setup({ enabled: false });
+      const [subscription] = ctx.env.subscriptions;
+      assert.deepStrictEqual({ keys: subscription.keys, action: subscription.applyAction }, {
+        keys: [StorageKeys.WIKIPEDIA_ENABLED, StorageKeys.WIKIPEDIA_FEATURES, StorageKeys.WIKIPEDIA_APPEARANCE],
+        action: Actions.APPLY_WIKIPEDIA_CS,
+      });
+    });
+
+    it("保存値が有効なら、設定を取り込んで runner を開始し再描画を予約する", () => {
+      const ctx = setup({ enabled: false });
+      stored(ctx, { [StorageKeys.WIKIPEDIA_ENABLED]: true, [StorageKeys.WIKIPEDIA_FEATURES]: { linkPreview: false }, [StorageKeys.WIKIPEDIA_APPEARANCE]: { theme: "nord" } });
+      assert.deepStrictEqual(
+        { enabled: ctx.fns.enabled, linkPreview: ctx.fns.features.linkPreview, theme: ctx.fns.appearance.theme, calls: ctx.env.runners[0].calls },
+        { enabled: true, linkPreview: false, theme: "nord", calls: ["start", "render"] }
+      );
+    });
+
+    it("保存値が無効になれば、runner を止めて印を外す", () => {
+      const ctx = rendered();
+      stored(ctx, { [StorageKeys.WIKIPEDIA_ENABLED]: false });
+      assert.deepStrictEqual({ enabled: ctx.fns.enabled, calls: ctx.env.runners[0].calls, classes: ctx.classes() }, { enabled: false, calls: ["stop"], classes: [] });
+    });
+
+    it("保存値が true 以外なら有効にならない", () => {
+      const ctx = setup({ enabled: false });
+      stored(ctx, { [StorageKeys.WIKIPEDIA_ENABLED]: "yes" });
+      assert.deepStrictEqual({ enabled: ctx.fns.enabled, calls: ctx.env.runners[0].calls }, { enabled: false, calls: ["stop"] });
+    });
+
+    it("保存値が空なら既定の設定へ戻る", () => {
+      const ctx = setup({ enabled: false, features: { linkPreview: false }, appearance: { theme: "nord" } });
+      stored(ctx, {});
+      assert.deepStrictEqual({ linkPreview: ctx.fns.features.linkPreview, theme: ctx.fns.appearance.theme }, { linkPreview: true, theme: "original" });
+    });
+
+    describe("ページの履歴・離脱", () => {
+      it("popstate は有効なときだけ再描画を予約する", () => {
+        const ctx = setup({ enabled: true });
+        windowListener(ctx, "popstate")();
+        assert.deepStrictEqual(ctx.env.runners[0].calls, ["render"]);
+      });
+
+      it("popstate は無効なら何もしない", () => {
+        const ctx = setup({ enabled: false });
+        windowListener(ctx, "popstate")();
+        assert.deepStrictEqual(ctx.env.runners[0].calls, []);
+      });
+
+      it("pagehide は bfcache へ入るとき runner を止めない", () => {
+        const ctx = setup();
+        windowListener(ctx, "pagehide")({ persisted: true });
+        assert.deepStrictEqual(ctx.env.runners[0].calls, []);
+      });
+
+      it("pagehide は bfcache 以外で runner を止める", () => {
+        const ctx = setup();
+        windowListener(ctx, "pagehide")({ persisted: false });
+        assert.deepStrictEqual(ctx.env.runners[0].calls, ["stop"]);
+      });
+    });
+  });
 });

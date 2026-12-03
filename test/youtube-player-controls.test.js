@@ -1,6 +1,8 @@
 "use strict";
 // youtube-player-controls.js（isolated world 側の橋渡し・設定パネル）。
 // 本番ソースを vm で動かし、保存値の通知（onStored）・MAIN との postMessage・設定パネルの操作を外から検証する。
+// 押し下げ判定: 全テストを「残す」。対象は IIFE 内の関数で純粋関数として呼べず、DOM・chrome.runtime・postMessage への
+// 効果は UI の層でしか確かめられない。命令の検証（limits）は src 取り出し候補（onMessage の無名関数、cccc 6）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -200,7 +202,7 @@ describe("MAIN との橋渡し（onBridge）", () => {
     env.apply(enabledStored());
     const before = env.posted.length;
     env.bridge("available");
-    assert.equal(env.posted.length, before + 2);
+    assert.deepEqual(env.types().slice(before), ["start", "settings"]);
   });
 
   it("状態がまだ無い間の available では何もしない", () => {
@@ -216,13 +218,20 @@ describe("MAIN との橋渡し（onBridge）", () => {
     assert.deepEqual(env.types().slice(-1), ["settings"]);
   });
 
-  it("別のセッションの ready・expired は無視する", () => {
+  it("別のセッションの ready は無視する", () => {
     const env = load();
     env.apply(enabledStored());
     const before = env.posted.length;
     env.bridge("ready", { session: "other" });
+    assert.deepEqual(env.posted.slice(before), []);
+  });
+
+  it("別のセッションの expired は無視する", () => {
+    const env = load();
+    env.apply(enabledStored());
+    const before = env.posted.length;
     env.bridge("expired", { session: "other" });
-    assert.equal(env.posted.length, before);
+    assert.deepEqual(env.posted.slice(before), []);
   });
 
   it("同じセッションの expired を受けたら、停止してから新しいセッションで開始し直す", () => {
@@ -232,18 +241,60 @@ describe("MAIN との橋渡し（onBridge）", () => {
     assert.deepEqual(env.posted.slice(2).map((p) => [p.type, p.session]), [["stop", "uuid-1"], ["start", "uuid-2"], ["settings", "uuid-2"]]);
   });
 
-  it("別のオリジン・別の送信元・長すぎる・JSON でない・別チャンネルのメッセージは無視する", () => {
-    const env = load();
-    env.apply(enabledStored());
-    const before = env.posted.length;
-    const message = { channel: CHANNEL, type: "ready", session: "uuid-1" };
-    env.send(message, { origin: "https://evil.example" });
-    env.send(message, { source: {} });
-    env.send(JSON.stringify({ ...message, pad: "x".repeat(300) }));
-    env.send("{not json");
-    env.send({ ...message, channel: "other" });
-    env.send({ ...message, data: 1 }, { data: 1 });
-    assert.equal(env.posted.length, before);
+  describe("受信メッセージの検証", () => {
+    const ready = { channel: CHANNEL, type: "ready", session: "uuid-1" };
+    /** ちょうど length 文字の ready メッセージ */
+    const sized = (length) => {
+      const base = JSON.stringify({ ...ready, pad: "" });
+      return JSON.stringify({ ...ready, pad: "x".repeat(length - base.length) });
+    };
+    const loaded = () => {
+      const env = load();
+      env.apply(enabledStored());
+      return { env, before: env.posted.length };
+    };
+
+    it("別のオリジンのメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send(ready, { origin: "https://evil.example" });
+      assert.deepEqual(env.posted.slice(before), []);
+    });
+
+    it("別の送信元のメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send(ready, { source: {} });
+      assert.deepEqual(env.posted.slice(before), []);
+    });
+
+    it("256 文字ちょうどのメッセージは受け付ける", () => {
+      const { env, before } = loaded();
+      env.send(sized(256));
+      assert.deepEqual(env.types().slice(before), ["settings"]);
+    });
+
+    it("257 文字のメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send(sized(257));
+      assert.deepEqual(env.posted.slice(before), []);
+    });
+
+    it("JSON でないメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send("{not json");
+      assert.deepEqual(env.posted.slice(before), []);
+    });
+
+    it("別チャンネルのメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send({ ...ready, channel: "other" });
+      assert.deepEqual(env.posted.slice(before), []);
+    });
+
+    it("文字列でない data のメッセージは無視する", () => {
+      const { env, before } = loaded();
+      env.send(ready, { data: 1 });
+      assert.deepEqual(env.posted.slice(before), []);
+    });
   });
 });
 
@@ -315,7 +366,7 @@ describe("heartbeat と画面遷移・ページの出入り", () => {
     env.document.dispatch("yt-navigate-finish");
     env.apply(enabledStored());
     env.command({ action: "YOUTUBE_PLAYER_COMMAND", kind: "volume", index: 1 });
-    assert.equal(env.posted.length, before);
+    assert.deepEqual(env.posted.slice(before), []);
   });
 });
 
@@ -357,7 +408,7 @@ describe("background からの操作命令", () => {
       env.apply(enabledStored());
       const before = env.posted.length;
       env.command(value);
-      assert.equal(env.posted.length, before);
+      assert.deepEqual(env.posted.slice(before), []);
     });
   }
 
@@ -366,12 +417,17 @@ describe("background からの操作命令", () => {
     env.apply(enabledStored());
     const before = env.posted.length;
     env.command(request("volume", 1), { fromBackground: false });
-    assert.equal(env.posted.length, before);
+    assert.deepEqual(env.posted.slice(before), []);
   });
 
-  it("セッションが無いとき・対象外のページでは中継しない", () => {
+  it("セッションが無いときは中継しない", () => {
     const env = load();
     env.command(request("volume", 1));
+    assert.deepEqual(env.posted, []);
+  });
+
+  it("対象外のページでは中継しない", () => {
+    const env = load();
     env.apply(enabledStored());
     env.location.pathname = "/results";
     env.command(request("volume", 1));

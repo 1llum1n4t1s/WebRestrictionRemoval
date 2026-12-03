@@ -117,8 +117,8 @@ describe("VOLUME_BOOSTER_SET_GAIN", () => {
         const fake = offscreenFake();
         const h = await load({ runtimeSend: fake.runtimeSend });
         const result = await setGain(h, { tabId: 7, gain: 100, [flag]: true });
-        assert.equal(result.responses[0].ok, true);
-        assert.equal(sentOf(h, O.ACTION_VOLUME_SET_GAIN).length, 1);
+        assert.deepStrictEqual(result.responses, [{ ok: true, gain: 100 }]);
+        assert.deepStrictEqual(sentOf(h, O.ACTION_VOLUME_SET_GAIN).map((message) => message.gain), [100]);
       });
     }
 
@@ -173,7 +173,7 @@ describe("VOLUME_BOOSTER_SET_GAIN", () => {
       const result = await setGain(h, BOOST);
       assert.deepStrictEqual(result.responses, [{ ok: false, error: "offscreen-unavailable" }]);
       assert.deepStrictEqual(streamRequests(h), []);
-      assert.equal(h.warnings.length, 1);
+      assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] createDocument failed: denied"]);
     });
 
     it("an offscreen document that already exists is not an error", async () => {
@@ -267,8 +267,8 @@ describe("VOLUME_BOOSTER_SET_GAIN", () => {
       const h = await load({ runtimeSend: fake.runtimeSend });
       const result = await setGain(h, BOOST);
       assert.deepStrictEqual(result.responses, [{ ok: true, gain: 150 }]);
-      assert.equal(streamRequests(h).length, 1);
-      assert.equal(h.warnings.length, 1);
+      assert.deepStrictEqual(streamRequests(h), [{ targetTabId: 7 }]);
+      assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] existing-path sendMessage failed, falling through: restarting"]);
     });
 
     it("a gain query that fails is treated as no stream", async () => {
@@ -374,7 +374,9 @@ describe("VOLUME_BOOSTER_SET_GAIN", () => {
       h.listeners.tabsOnRemoved[0](7);
       gate.resolve({ ok: true, gain: 150 });
       assert.deepStrictEqual((await pending).responses, [{ ok: false, error: "tab-closed-during-init" }]);
-      assert.ok(sentOf(h, O.ACTION_VOLUME_RELEASE_TAB).length >= 1);
+      // 意図どおりの二重解放: onRemoved のキュー済み解放（src/background/background.js:915）と、
+      // SET 完了後に閉じられたタブを検出した markVolumeBoosterTabActive の解放（同:1393-1396）の2通。offscreen 側は冪等。
+      assert.deepStrictEqual(sentOf(h, O.ACTION_VOLUME_RELEASE_TAB).map((message) => message.tabId), [7, 7]);
     });
 
     it("is released but an existing stream still reports success", async () => {
@@ -386,8 +388,9 @@ describe("VOLUME_BOOSTER_SET_GAIN", () => {
       h.listeners.tabsOnRemoved[0](7);
       gate.resolve({ ok: true, gain: 150 });
       const result = await pending;
-      assert.equal(result.responses[0].ok, true);
-      assert.ok(sentOf(h, O.ACTION_VOLUME_RELEASE_TAB).length >= 1);
+      assert.deepStrictEqual(result.responses, [{ ok: true, gain: 150 }]);
+      // 意図どおりの二重解放（根拠は上のテストと同じ: background.js:915 と :1393-1396）。
+      assert.deepStrictEqual(sentOf(h, O.ACTION_VOLUME_RELEASE_TAB).map((message) => message.tabId), [7, 7]);
     });
   });
 });
@@ -487,10 +490,8 @@ describe("VOLUME_STREAM_ENDED", () => {
 
   it("an ended stream schedules the close of the offscreen document", async () => {
     const h = await load({ runtimeSend: offscreenFake().runtimeSend });
-    const before = h.pendingTimers(IDLE).length;
     await ended(h, 7);
     assert.equal(h.pendingTimers(IDLE).length, 1);
-    assert.ok(before <= 1);
   });
 });
 
@@ -656,11 +657,17 @@ describe("ensureOffscreenDocument", () => {
   });
 
   it("a new document is created with the offscreen path, reasons and justification", async () => {
+    const h = await loadBackground();
     const created = [];
-    const h = await loadBackground({ createDocument: () => created.push(1) });
+    const original = h.context.chrome.offscreen.createDocument;
+    h.context.chrome.offscreen.createDocument = (params) => { created.push(params); return original(params); };
     await ensure(h);
     assert.equal(h.calls.createDocument, 1);
-    assert.equal(created.length, 1);
+    assert.deepStrictEqual(created.map((params) => ({ ...params, reasons: [...params.reasons] })), [{
+      url: O.PATH,
+      reasons: [...O.REASONS],
+      justification: "音量ブースター機能の AudioContext 維持と tabCapture ストリーム保持のため",
+    }]);
   });
 
   it("two callers at the same time create one document", async () => {
@@ -693,7 +700,7 @@ describe("ensureOffscreenDocument", () => {
     const h = await loadBackground({ getContexts: () => { throw new Error("busy"); } });
     assert.equal(await ensure(h), true);
     assert.equal(h.calls.createDocument, 1);
-    assert.equal(h.warnings.length, 1);
+    assert.deepStrictEqual(h.warnings, ["[WebViewingAssist] getContexts failed: busy"]);
   });
 
   it("a context list that fails once the document is known to be open does not create another", async () => {
@@ -788,8 +795,9 @@ describe("automatic reapplication on tab activation", () => {
     h.changed({ [K.VOLUME_BOOSTER_LAST_GAIN]: { oldValue: 150, newValue: 250 } });
     await settle();
     await activate(h);
-    assert.ok(gainsSent(h).every((gain) => gain === 250));
-    assert.ok(gainsSent(h).length >= 1);
+    // 意図どおりの二重送信: 設定変更で onChanged が boost 中の全タブへ再適用（src/background/background.js:986-988）し、
+    // その後のタブ切替でも autoApplyVolumeBooster が再適用する（同:937-940）。どちらも 250 で冪等。
+    assert.deepStrictEqual(gainsSent(h), [250, 250]);
   });
 
   it("a change that lands while the settings are being read is not overwritten by the old read", async () => {
@@ -798,8 +806,9 @@ describe("automatic reapplication on tab activation", () => {
     h.data[K.VOLUME_BOOSTER_LAST_GAIN] = 250;
     h.changed({ [K.VOLUME_BOOSTER_LAST_GAIN]: { oldValue: 150, newValue: 250 } });
     await settle();
-    assert.ok(gainsSent(h).length >= 1);
-    assert.ok(gainsSent(h).every((gain) => gain === 250));
+    // 意図どおりの二重送信: 古い読み取りは破棄されて再取得し（src/background/background.js:964-966）、
+    // onChanged 側の再適用（同:986-988）も走るため 250 が2通。どちらも最新値で冪等。
+    assert.deepStrictEqual(gainsSent(h), [250, 250]);
   });
 
   it("two activations at the same time read the settings once", async () => {

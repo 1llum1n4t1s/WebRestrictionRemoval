@@ -37,7 +37,7 @@ class FakeSelect {
 class FakeOption { constructor(name, value) { this.name = name; this.value = value; } }
 
 /** 拡張ページ（既定）・content script（href をページ側）を組み立てる。 */
-const load = ({ stored = {}, native = {}, href = `${EXTENSION_URL}popup.html`, local = {}, elements = [], fetchOk = true, withStorage = true, withGetUrl = true, getFails = false } = {}) => {
+const load = ({ stored = {}, native = {}, href = `${EXTENSION_URL}popup.html`, local = {}, elements = [], fetchOk = true, withStorage = true, withGetUrl = true, getFails = false, setFails = false, localGetFails = false, localSetFails = false } = {}) => {
   const data = { ...stored };
   const removed = [];
   const changeListeners = [];
@@ -56,7 +56,10 @@ const load = ({ stored = {}, native = {}, href = `${EXTENSION_URL}popup.html`, l
           if (getFails) throw new Error("storage down");
           return Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]]));
         },
-        set: async (patch) => { Object.assign(data, patch); },
+        set: async (patch) => {
+          if (setFails) throw new Error("storage write failed");
+          Object.assign(data, patch);
+        },
         remove: async (keys) => { removed.push(keys); for (const k of keys) delete data[k]; },
       },
       onChanged: { addListener: (fn) => changeListeners.push(fn) },
@@ -69,8 +72,14 @@ const load = ({ stored = {}, native = {}, href = `${EXTENSION_URL}popup.html`, l
     chrome, document, Option: FakeOption,
     location: { href, reload: () => reloads.push(true) },
     localStorage: {
-      getItem: (k) => localStorageData[k] ?? null,
-      setItem: (k, v) => { localStorageData[k] = v; },
+      getItem: (k) => {
+        if (localGetFails) throw new Error("localStorage blocked");
+        return localStorageData[k] ?? null;
+      },
+      setItem: (k, v) => {
+        if (localSetFails) throw new Error("localStorage blocked");
+        localStorageData[k] = v;
+      },
       removeItem: (k) => { delete localStorageData[k]; },
     },
     fetch: async (url) => ({ ok: fetchOk, json: async () => ({ hello: { message: `from ${url}` } }) }),
@@ -109,6 +118,12 @@ describe("Localizer.t", () => {
     assert.equal(h.Localizer.t("missing"), "");
   });
 
+  it("a chosen entry without a text falls through to the browser", async () => {
+    const h = load({ native: { hello: "native hello" }, stored: { uiLanguage: "de", uiMessages: { hello: { m: 3 } } } });
+    await h.Localizer.ready;
+    assert.equal(h.Localizer.t("hello"), "native hello");
+  });
+
   it("a native getMessage that throws uses the fallback", async () => {
     const h = load();
     h.chrome.i18n.getMessage = () => { throw new Error("context invalidated"); };
@@ -122,13 +137,39 @@ describe("Localizer.save", () => {
     const h = load();
     await h.Localizer.ready;
     await h.Localizer.save("de");
-    assert.deepStrictEqual(plain(h.data), {
-      uiLanguage: "de",
-      uiMessages: { hello: { m: `from ${EXTENSION_URL}_locales/de/messages.json` } },
-      uiMessagesVersion: "9.9.9",
+    assert.deepStrictEqual(plain({ data: h.data, local: h.localStorageData, code: h.Localizer.code }), {
+      data: {
+        uiLanguage: "de",
+        uiMessages: { hello: { m: `from ${EXTENSION_URL}_locales/de/messages.json` } },
+        uiMessagesVersion: "9.9.9",
+      },
+      local: { cpaUiLanguage: "de" },
+      code: "de",
     });
-    assert.equal(h.localStorageData.cpaUiLanguage, "de");
+  });
+
+  it("a storage write failure is rejected and leaves the local copy alone", async () => {
+    const h = load({ setFails: true });
+    await h.Localizer.ready;
+    await assert.rejects(h.Localizer.save("de"), new Error("storage write failed"));
+    assert.deepStrictEqual(plain({ data: h.data, local: h.localStorageData, code: h.Localizer.code }), { data: {}, local: {}, code: null });
+  });
+
+  it("a blocked local copy does not stop the save", async () => {
+    const h = load({ localSetFails: true });
+    await h.Localizer.ready;
+    await h.Localizer.save("de");
     assert.equal(h.Localizer.code, "de");
+  });
+
+  it("saving the same language twice notifies once", async () => {
+    const h = load();
+    await h.Localizer.ready;
+    const seen = [];
+    h.Localizer.onChange((code) => seen.push(code));
+    await h.Localizer.save("de");
+    await h.Localizer.save("de");
+    assert.deepStrictEqual(seen, ["de"]);
   });
 
   it("an unsupported language is rejected", async () => {
@@ -162,9 +203,19 @@ describe("Localizer.clear", () => {
     const h = load({ stored: { uiLanguage: "de", uiMessages: { hello: { m: "Hallo" } }, uiMessagesVersion: "1" }, local: { cpaUiLanguage: "de" } });
     await h.Localizer.ready;
     await h.Localizer.clear();
-    assert.deepStrictEqual(plain(h.removed), [["uiLanguage", "uiMessages", "uiMessagesVersion"]]);
-    assert.deepStrictEqual({ ...h.localStorageData }, {});
-    assert.equal(h.Localizer.code, null);
+    assert.deepStrictEqual(plain({ removed: h.removed, local: h.localStorageData, code: h.Localizer.code }), {
+      removed: [["uiLanguage", "uiMessages", "uiMessagesVersion"]],
+      local: {},
+      code: null,
+    });
+  });
+
+  it("clearing twice leaves the same automatic state", async () => {
+    const h = load({ stored: { uiLanguage: "de", uiMessages: { hello: { m: "Hallo" } } }, local: { cpaUiLanguage: "de" } });
+    await h.Localizer.ready;
+    await h.Localizer.clear();
+    await h.Localizer.clear();
+    assert.deepStrictEqual(plain({ data: h.data, local: h.localStorageData, code: h.Localizer.code }), { data: {}, local: {}, code: null });
   });
 
   it("a content script context is rejected", async () => {
@@ -239,32 +290,33 @@ describe("Localizer.onChange", () => {
 describe("Localizer.applyDocumentLang", () => {
   it("a chosen language in the local copy", async () => {
     const h = load({ local: { cpaUiLanguage: "zh_CN" } });
-    assert.equal(h.Localizer.applyDocumentLang(), "zh-CN");
-    assert.equal(h.documentElement.lang, "zh-CN");
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: "zh-CN", lang: "zh-CN" });
   });
 
   it("an invalid local copy falls back to the browser language", async () => {
     const h = load({ local: { cpaUiLanguage: "xx" } });
-    assert.equal(h.Localizer.applyDocumentLang(), "ja");
-    assert.equal(h.documentElement.lang, "ja");
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: "ja", lang: "ja" });
   });
 
   it("no local copy uses the browser language", async () => {
     const h = load();
-    assert.equal(h.Localizer.applyDocumentLang(), "ja");
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: "ja", lang: "ja" });
+  });
+
+  it("a blocked local copy falls back to the browser language", async () => {
+    const h = load({ local: { cpaUiLanguage: "de" }, localGetFails: true });
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: "ja", lang: "ja" });
   });
 
   it("a page outside the extension is left alone", async () => {
     const h = load({ href: "https://example.com/page", local: { cpaUiLanguage: "de" } });
-    assert.equal(h.Localizer.applyDocumentLang(), null);
-    assert.equal(h.documentElement.lang, "");
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: null, lang: "" });
   });
 
   it("no browser language and no local copy sets nothing", async () => {
     const h = load();
     h.chrome.i18n.getUILanguage = () => "";
-    assert.equal(h.Localizer.applyDocumentLang(), null);
-    assert.equal(h.documentElement.lang, "");
+    assert.deepStrictEqual({ returned: h.Localizer.applyDocumentLang(), lang: h.documentElement.lang }, { returned: null, lang: "" });
   });
 });
 
@@ -326,9 +378,18 @@ describe("Localizer.mountLanguageSelect", () => {
     await h.Localizer.ready;
     const select = new FakeSelect();
     h.Localizer.mountLanguageSelect(select);
-    assert.deepStrictEqual(select.options.map((o) => o.value), ["auto", "en", "ja", "zh_CN", "zh_TW", "ko", "es", "fr", "de", "pt_BR"]);
-    assert.equal(select.options[0].name, "Automatic");
-    assert.equal(select.value, "auto");
+    assert.deepStrictEqual(
+      { values: select.options.map((o) => o.value), autoName: select.options[0].name, value: select.value },
+      { values: ["auto", "en", "ja", "zh_CN", "zh_TW", "ko", "es", "fr", "de", "pt_BR"], autoName: "Automatic", value: "auto" },
+    );
+  });
+
+  it("auto without a translation is labelled Auto", async () => {
+    const h = load();
+    await h.Localizer.ready;
+    const select = new FakeSelect();
+    h.Localizer.mountLanguageSelect(select);
+    assert.equal(select.options[0].name, "Auto");
   });
 
   it("the chosen language is preselected", async () => {
@@ -345,8 +406,7 @@ describe("Localizer.mountLanguageSelect", () => {
     const select = new FakeSelect();
     h.Localizer.mountLanguageSelect(select);
     await select.choose("de");
-    assert.equal(h.data.uiLanguage, "de");
-    assert.equal(h.reloads.length, 1);
+    assert.deepStrictEqual({ uiLanguage: h.data.uiLanguage, reloads: h.reloads.length }, { uiLanguage: "de", reloads: 1 });
   });
 
   it("choosing auto clears the language and reloads the page", async () => {
@@ -355,8 +415,7 @@ describe("Localizer.mountLanguageSelect", () => {
     const select = new FakeSelect();
     h.Localizer.mountLanguageSelect(select);
     await select.choose("auto");
-    assert.deepStrictEqual(plain(h.removed), [["uiLanguage", "uiMessages", "uiMessagesVersion"]]);
-    assert.equal(h.reloads.length, 1);
+    assert.deepStrictEqual(plain({ removed: h.removed, reloads: h.reloads.length }), { removed: [["uiLanguage", "uiMessages", "uiMessagesVersion"]], reloads: 1 });
   });
 
   it("onApplied replaces the reload and re-enables the select", async () => {
@@ -376,6 +435,15 @@ describe("Localizer.mountLanguageSelect", () => {
     h.Localizer.mountLanguageSelect(select);
     await select.choose("de");
     assert.deepStrictEqual({ value: select.value, disabled: select.disabled, reloads: h.reloads.length }, { value: "auto", disabled: false, reloads: 0 });
+  });
+
+  it("an onApplied that fails keeps the saved language selected and re-enables the select", async () => {
+    const h = load();
+    await h.Localizer.ready;
+    const select = new FakeSelect();
+    h.Localizer.mountLanguageSelect(select, { onApplied: async () => { throw new Error("apply failed"); } });
+    await select.choose("fr");
+    assert.deepStrictEqual({ value: select.value, disabled: select.disabled, reloads: h.reloads.length }, { value: "fr", disabled: false, reloads: 0 });
   });
 
   it("the returned function detaches the handler", async () => {
@@ -424,7 +492,7 @@ describe("Localizer.ensureFresh", () => {
     const h = load({ href: "https://example.com/page", stored: { uiLanguage: "de", uiMessagesVersion: "1.0.0" } });
     await h.Localizer.ready;
     await h.Localizer.ensureFresh();
-    assert.equal(h.data.uiMessagesVersion, "1.0.0");
+    assert.deepStrictEqual(plain(h.data), { uiLanguage: "de", uiMessagesVersion: "1.0.0" });
   });
 
   it("no chosen language writes nothing", async () => {

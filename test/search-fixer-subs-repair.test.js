@@ -97,100 +97,102 @@ const page = ({ pathname = "/feed/channels" } = {}) => {
   return api;
 };
 
-describe("a menu opened on another section while the old group exists", () => {
-  it("the old request is unfinished", () => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    const other = p.addSection();
-    p.press(other.button);
-    p.open();
-    assert.deepEqual([p.fns.subsSortFrozen, p.fns.subsSortRepair], [true, null]);
+describe("startSubsSortLabelRepair", () => {
+  describe("a menu opened on another section while the old group exists", () => {
+    it("the old request is unfinished", () => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      const other = p.addSection();
+      p.press(other.button);
+      p.open();
+      assert.deepEqual([p.fns.subsSortFrozen, p.fns.subsSortRepair], [true, null]);
+    });
+
+    it("the old group is fully settled", () => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      const state = p.fns.subsSortRepair;
+      state.pending = null;
+      state.group.requests.clear();
+      const other = p.addSection();
+      p.press(other.button);
+      p.open();
+      assert.deepEqual(
+        [p.fns.subsSortFrozen, state.group, state.timer, p.timers[0].cancelled, state.section === other.section],
+        [false, null, 0, true, true],
+      );
+    });
+
+    it("the old request is unfinished but the menu is on the same section", () => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      p.press();
+      p.open();
+      assert.deepEqual([p.fns.subsSortFrozen, p.fns.subsSortRepair === null], [false, false]);
+    });
   });
 
-  it("the old group is fully settled", () => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    const state = p.fns.subsSortRepair;
-    state.pending = null;
-    state.group.requests.clear();
-    const other = p.addSection();
-    p.press(other.button);
-    p.open();
-    assert.deepEqual(
-      [p.fns.subsSortFrozen, state.group, state.timer, p.timers[0].cancelled, state.section === other.section],
-      [false, null, 0, true, true],
-    );
+  describe("the written header text when its node is detached", () => {
+    /** 補正を済ませ（見出しが LABEL になり）、section を外して update を 1 回走らせる。 */
+    const repairedThenDetached = (mutate = () => {}) => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      p.complete();
+      p.finish();
+      assert.equal(p.text.data, LABEL);
+      mutate(p);
+      p.section.remove();
+      p.follower().callback([]);
+      return p;
+    };
+
+    it("a node that is detached and still holds the written label", () => {
+      const p = repairedThenDetached((q) => { q.text.isConnected = false; });
+      assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size], [ORIGINAL, 0]);
+    });
+
+    it("a node that is detached and was changed by the site", () => {
+      const p = repairedThenDetached((q) => { q.text.isConnected = false; q.text.data = "別の文字"; });
+      assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size], ["別の文字", 0]);
+    });
+
+    it("a node that is still connected", () => {
+      const p = repairedThenDetached();
+      assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size, p.owner().observed.at(-1).target === p.text], [LABEL, 1, true]);
+    });
   });
 
-  it("the old request is unfinished but the menu is on the same section", () => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    p.press();
-    p.open();
-    assert.deepEqual([p.fns.subsSortFrozen, p.fns.subsSortRepair === null], [false, false]);
-  });
-});
+  describe("the header label after leaving /feed/channels", () => {
+    it("the page changed before the finish event", () => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      p.complete();
+      p.location.pathname = "/feed/subscriptions";
+      p.finish();
+      assert.equal(p.text.data, ORIGINAL);
+    });
 
-describe("the written header text when its node is detached", () => {
-  /** 補正を済ませ（見出しが LABEL になり）、section を外して update を 1 回走らせる。 */
-  const repairedThenDetached = (mutate = () => {}) => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    p.complete();
-    p.finish();
-    assert.equal(p.text.data, LABEL);
-    mutate(p);
-    p.section.remove();
-    p.follower().callback([]);
-    return p;
-  };
-
-  it("a node that is detached and still holds the written label", () => {
-    const p = repairedThenDetached((q) => { q.text.isConnected = false; });
-    assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size], [ORIGINAL, 0]);
-  });
-
-  it("a node that is detached and was changed by the site", () => {
-    const p = repairedThenDetached((q) => { q.text.isConnected = false; q.text.data = "別の文字"; });
-    assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size], ["別の文字", 0]);
-  });
-
-  it("a node that is still connected", () => {
-    const p = repairedThenDetached();
-    assert.deepEqual([p.text.data, p.fns.subsSortRepair.writes.size, p.owner().observed.at(-1).target === p.text], [LABEL, 1, true]);
-  });
-});
-
-describe("the header label after leaving /feed/channels", () => {
-  it("the page changed before the finish event", () => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    p.complete();
-    p.location.pathname = "/feed/subscriptions";
-    p.finish();
-    assert.equal(p.text.data, ORIGINAL);
-  });
-
-  it("the page changed while following the header", () => {
-    const p = page();
-    p.press();
-    p.open();
-    p.send();
-    p.complete();
-    p.finish();
-    p.location.pathname = "/feed/subscriptions";
-    p.text.data = ORIGINAL;
-    p.follower().callback([]);
-    assert.equal(p.text.data, ORIGINAL);
+    it("the page changed while following the header", () => {
+      const p = page();
+      p.press();
+      p.open();
+      p.send();
+      p.complete();
+      p.finish();
+      p.location.pathname = "/feed/subscriptions";
+      p.text.data = ORIGINAL;
+      p.follower().callback([]);
+      assert.equal(p.text.data, ORIGINAL);
+    });
   });
 });

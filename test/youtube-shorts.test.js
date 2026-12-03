@@ -1,4 +1,9 @@
 "use strict";
+// 押し下げ判定: apply・scheduleScan・purgeShortsDom は IIFE 非公開で vm 経由でしか動かせないため全テスト「残す」。
+// Cases 対応表（欠落 0）: 読込、機能フラグ（onUpdate）、html のクラス、観察の開始と停止、削除の対象（:is() 有無のフォールバック込み）、
+// スキャンの予約、/shorts/ URL のリダイレクト（ポーリング・失効・例外）を同名の describe が覆う。
+// 省いた low 関数（max）: computeFlags 1、onUpdate 2、startObserver 3、stopObserver 2、onYtNavigateFinish 0、
+// startUrlRedirectPoll 1、stopUrlRedirectPoll 1、maybeRedirectShortsUrl 4（いずれも上の describe 経由で状態遷移として確認済み）。
 // YouTube Shorts 関連の content script（youtube-shorts.js）を、本番ソースをそのまま実行して検証する。
 // 設定通知（CleanerCore.subscribe の onUpdate）・MutationObserver・yt-navigate-finish・タイマーを手で駆動し、
 // DOM の削除・html のクラス・/shorts/ URL のリダイレクトを結果として確かめる。
@@ -548,8 +553,8 @@ describe("/shorts/ URL のリダイレクト", () => {
 
   it("置き換えが例外でも握りつぶして次の周期に任せる", () => {
     const h = createHarness({ pathname: "/shorts/abcdef", replaceThrows: true });
-    assert.doesNotThrow(() => h.set(true, REDIRECT_ON));
-    assert.equal(h.intervals.size, 1);
+    h.set(true, REDIRECT_ON);
+    assert.deepEqual([h.intervals.size, h.replaced], [1, []]);
   });
 
   it("棚の削除とは独立に動く", () => {

@@ -1,5 +1,7 @@
 "use strict";
 // popup のメモ帳欄（src/popup/memo.js）が background の port とどう対話するかを、偽の DOM と chrome で確かめる。
+// 押し下げ判定: memo.js は IIFE（直下 max 14）の中の関数群を DOM と port 越しにしか呼べないため、全テスト「残す（cccc基準で押し下げ不可）」。
+// 省いた low 関数: showUsage 0・connect/send/request の分岐は結合テストが通る（書込み系ではない）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -55,279 +57,384 @@ const setup = async ({ cursor = null, connectFails = false, statusReply = { ok: 
   return { el, log, send, disconnect: () => onDisconnect(), reply: (message) => onMessage(message) };
 };
 
-describe("the memo section", () => {
-  it("connects to the memo port and asks for the current state", async () => {
-    const { log } = await setup();
+const state = (extra = {}) => ({ event: "state", text: "", bytes: 0, limit: 24576, sync: "off", conflict: false, ...extra });
+const type = (el, value) => {
+  el.memoText.value = value;
+  el.memoText.fire("input");
+};
+const edits = (log) => log.posted.filter((m) => m.type === "edit");
 
-    assert.deepEqual(log.connects, ["vuora-memo"]);
-    assert.equal(log.posted[0].type, "status");
+describe("popup のメモ帳欄 (memo.js)", () => {
+  describe("起動", () => {
+    it("memo の port へ接続する", async () => {
+      const { log } = await setup();
+      assert.deepEqual(log.connects, ["vuora-memo"]);
+    });
+
+    it("接続したら現在の状態を status で尋ねる", async () => {
+      const { log } = await setup();
+      assert.equal(log.posted[0].type, "status");
+    });
+
+    it("status の応答が unreadable なら本文を空にして読み取り専用にする", async () => {
+      const { el } = await setup({ statusReply: { ok: true, text: "secret", unreadable: true, sync: "off" } });
+      assert.deepEqual([el.memoText.value, el.memoText.readOnly, el.memoSaveState.textContent], ["", true, "memoUnreadable"]);
+    });
+
+    it("status の応答が unreadable なら edit を送らない", async () => {
+      const { log } = await setup({ statusReply: { ok: true, text: "secret", unreadable: true, sync: "off" } });
+      assert.equal(edits(log).length, 0);
+    });
   });
 
-  it("applies a state event to the text, usage, sync status and conflict band", async () => {
-    const { el, send } = await setup();
+  describe("applyState（state イベント）", () => {
+    it("本文を反映する", async () => {
+      const { el, send } = await setup();
+      await send(state({ text: "hello", bytes: 5 }));
+      assert.equal(el.memoText.value, "hello");
+    });
 
-    await send({ event: "state", text: "hello", bytes: 5, limit: 24576, sync: "ready", conflict: true });
+    it("使用量を bytes/limit で表示する", async () => {
+      const { el, send } = await setup();
+      await send(state({ text: "hello", bytes: 5 }));
+      assert.equal(el.memoUsage.textContent, "memoUsage:5/24576");
+    });
 
-    assert.equal(el.memoText.value, "hello");
-    assert.equal(el.memoUsage.textContent, "memoUsage:5/24576");
-    assert.equal(el.memoSaveState.textContent, "memoSaved");
-    assert.equal(el.memoSyncState.textContent, "memoSyncReady");
-    assert.equal(el.memoConflict.hidden, false);
+    it("保存状態を「保存済み」にする", async () => {
+      const { el, send } = await setup();
+      await send(state({ text: "hello", bytes: 5 }));
+      assert.equal(el.memoSaveState.textContent, "memoSaved");
+    });
+
+    it("同期状態 ready を表示する", async () => {
+      const { el, send } = await setup();
+      await send(state({ sync: "ready" }));
+      assert.equal(el.memoSyncState.textContent, "memoSyncReady");
+    });
+
+    it("未知の同期状態は off として表示する", async () => {
+      const { el, send } = await setup();
+      await send(state({ sync: "weird" }));
+      assert.equal(el.memoSyncState.textContent, "memoSyncOff");
+    });
+
+    it("conflict が true なら競合帯を表示する", async () => {
+      const { el, send } = await setup();
+      await send(state({ conflict: true }));
+      assert.equal(el.memoConflict.hidden, false);
+    });
+
+    it("conflict が false なら競合帯を隠す", async () => {
+      const { el, send } = await setup();
+      await send(state());
+      assert.equal(el.memoConflict.hidden, true);
+    });
+
+    it("入力中の未保存の編集は、違う本文の state で上書きしない", async () => {
+      const { el, send } = await setup();
+      type(el, "typing");
+      await send(state({ text: "old", bytes: 3 }));
+      assert.equal(el.memoText.value, "typing");
+    });
+
+    it("入力中の本文と同じ本文の state が来たら、保存済みにする", async () => {
+      const { el, send } = await setup();
+      type(el, "typing");
+      await send(state({ text: "typing", bytes: 6 }));
+      assert.equal(el.memoSaveState.textContent, "memoSaved");
+    });
+
+    it("unreadable の state は本文を空にし、読み取り専用にする", async () => {
+      const { el, send } = await setup();
+      await send({ event: "state", text: "secret", unreadable: true, sync: "ready", conflict: false });
+      assert.deepEqual([el.memoText.value, el.memoText.readOnly, el.memoSaveState.textContent, el.memoSyncState.textContent], ["", true, "memoUnreadable", "memoSyncReady"]);
+    });
+
+    it("unreadable の間は edit を送らない", async () => {
+      const { log, send } = await setup();
+      await send({ event: "state", text: "secret", unreadable: true, sync: "ready", conflict: false });
+      assert.equal(edits(log).length, 0);
+    });
+
+    it("unreadable の間は saved が来ても表示を変えない", async () => {
+      const { el, send } = await setup();
+      await send({ event: "state", text: "secret", unreadable: true, sync: "ready", conflict: false });
+      await send({ event: "saved" });
+      assert.equal(el.memoSaveState.textContent, "memoUnreadable");
+    });
+
+    it("カーソル位置だけを復元し、本文の長さで切り詰める", async () => {
+      const { el, send } = await setup({ cursor: [3, 99] });
+      await send(state({ text: "abcde", bytes: 5 }));
+      assert.deepEqual([el.memoText.selectionStart, el.memoText.selectionEnd], [3, 5]);
+    });
   });
 
-  it("words the conflict band by where the kept-aside version came from", async () => {
-    const { el, send } = await setup();
-    const note = makeElement();
-    el.memoConflict.querySelector = (selector) => (selector === ".memo-note" ? note : null);
+  describe("showConflict（競合帯の文言）", () => {
+    const noteOf = (el) => {
+      const note = makeElement();
+      el.memoConflict.querySelector = (selector) => (selector === ".memo-note" ? note : null);
+      return note;
+    };
 
-    await send({ event: "state", text: "a", bytes: 1, limit: 24576, sync: "ready", conflict: true, conflictOrigin: "local" });
-    assert.equal(note.textContent, "memoConflictLocal");
+    it("origin が local ならこの PC の版を退避した文言", async () => {
+      const { el, send } = await setup();
+      const note = noteOf(el);
+      await send(state({ conflict: true, conflictOrigin: "local" }));
+      assert.equal(note.textContent, "memoConflictLocal");
+    });
 
-    await send({ event: "state", text: "a", bytes: 1, limit: 24576, sync: "ready", conflict: true, conflictOrigin: "remote" });
-    assert.equal(note.textContent, "memoConflict");
+    it("origin が remote なら別 PC の版を退避した文言", async () => {
+      const { el, send } = await setup();
+      const note = noteOf(el);
+      await send(state({ conflict: true, conflictOrigin: "remote" }));
+      assert.equal(note.textContent, "memoConflict");
+    });
 
-    await send({ event: "state", text: "a", bytes: 1, limit: 24576, sync: "ready", conflict: true, conflictOrigin: "local" });
-    await send({ event: "state", text: "a", bytes: 1, limit: 24576, sync: "ready", conflict: true, conflictOrigin: "mixed" });
-    assert.equal(note.textContent, "memoConflict");
+    it("origin が mixed なら別 PC の版を退避した文言", async () => {
+      const { el, send } = await setup();
+      const note = noteOf(el);
+      await send(state({ conflict: true, conflictOrigin: "mixed" }));
+      assert.equal(note.textContent, "memoConflict");
+    });
 
-    await send({ event: "state", text: "a", bytes: 1, limit: 24576, sync: "ready", conflict: true });
-    assert.equal(note.textContent, "memoConflict");
+    it("origin が無ければ別 PC の版を退避した文言", async () => {
+      const { el, send } = await setup();
+      const note = noteOf(el);
+      await send(state({ conflict: true }));
+      assert.equal(note.textContent, "memoConflict");
+    });
   });
 
-  it("treats an unknown sync status as off and hides the conflict band", async () => {
-    const { el, send } = await setup();
+  describe("入力（input）", () => {
+    it("edit に本文を載せて送る", async () => {
+      const { el, log } = await setup();
+      type(el, "あい");
+      assert.equal(edits(log).at(-1).text, "あい");
+    });
 
-    await send({ event: "state", text: "", bytes: 0, limit: 24576, sync: "weird", conflict: false });
+    it("保存状態を「保存中」にする", async () => {
+      const { el } = await setup();
+      type(el, "あい");
+      assert.equal(el.memoSaveState.textContent, "memoSaving");
+    });
 
-    assert.equal(el.memoSyncState.textContent, "memoSyncOff");
-    assert.equal(el.memoConflict.hidden, true);
+    it("使用量を UTF-8 のバイト数で表示する", async () => {
+      const { el } = await setup();
+      type(el, "あい");
+      assert.equal(el.memoUsage.textContent, "memoUsage:6/24576");
+    });
+
+    it("改行と引用符は JSON のエスケープ分まで数える（4 文字で 6 バイト）", async () => {
+      const { el, send } = await setup();
+      await send(state({ limit: 5 }));
+      type(el, 'a\n"b');
+      assert.equal(el.memoUsage.textContent, "memoUsage:6/5");
+    });
+
+    it("上限を超えたら is-over を付ける", async () => {
+      const { el, send } = await setup();
+      const toggles = [];
+      el.memoUsage.classList.toggle = (name, on) => toggles.push([name, on]);
+      await send(state({ limit: 5 }));
+      type(el, 'a\n"b');
+      assert.deepEqual(toggles.at(-1), ["is-over", true]);
+    });
+
+    it("seq を編集ごとに 1 ずつ増やして送る", async () => {
+      const { el, log } = await setup();
+      type(el, "a");
+      type(el, "ab");
+      assert.deepEqual(edits(log).map((m) => m.seq), [1, 2]);
+    });
+
+    it("port に送れないときは保存エラーを表示する（依存の失敗）", async () => {
+      const { el } = await setup({ connectFails: true });
+      type(el, "x");
+      assert.equal(el.memoSaveState.textContent, "memoSaveError");
+    });
+
+    it("keyup でカーソル位置だけを sessionStorage に保存する", async () => {
+      const { el, log } = await setup();
+      el.memoText.value = "secret";
+      el.memoText.selectionStart = 2;
+      el.memoText.selectionEnd = 4;
+      el.memoText.fire("keyup");
+      assert.equal(log.session.vuoraMemoCursor, "[2,4]");
+    });
+
+    it("sessionStorage に本文を保存しない", async () => {
+      const { el, log } = await setup();
+      el.memoText.value = "secret";
+      el.memoText.fire("keyup");
+      assert.equal(JSON.stringify(log.session).includes("secret"), false);
+    });
   });
 
-  it("sends an edit and measures the usage in UTF-8 bytes", async () => {
-    const { el, log } = await setup();
-    el.memoText.value = "あい";
+  describe("saved イベント", () => {
+    it("最後に送った seq の通知で保存済みにする", async () => {
+      const { el, send } = await setup();
+      type(el, "typing");
+      await send({ event: "saved", seq: 1 });
+      assert.equal(el.memoSaveState.textContent, "memoSaved");
+    });
 
-    el.memoText.fire("input");
+    it("最後の seq の通知を受けると、以降の他端末の本文を受け入れる", async () => {
+      const { el, send } = await setup();
+      type(el, "typing");
+      await send({ event: "saved", seq: 1 });
+      await send(state({ text: "from another device", bytes: 19 }));
+      assert.equal(el.memoText.value, "from another device");
+    });
 
-    assert.equal(log.posted.at(-1).type, "edit");
-    assert.equal(log.posted.at(-1).text, "あい");
-    assert.equal(el.memoSaveState.textContent, "memoSaving");
-    assert.equal(el.memoUsage.textContent, "memoUsage:6/24576");
+    it("通知を受ける前は、他端末の本文で入力中の本文を上書きしない", async () => {
+      const { el, send } = await setup();
+      type(el, "typing");
+      await send(state({ text: "other", bytes: 5 }));
+      assert.equal(el.memoText.value, "typing");
+    });
+
+    it("古い seq の通知では保存中のままにする", async () => {
+      const { el, send } = await setup();
+      type(el, "a");
+      type(el, "ab");
+      await send({ event: "saved", seq: 1 });
+      assert.equal(el.memoSaveState.textContent, "memoSaving");
+    });
+
+    it("古い seq の通知の後も、未保存の編集を他端末の本文から守る", async () => {
+      const { el, send } = await setup();
+      type(el, "a");
+      type(el, "ab");
+      await send({ event: "saved", seq: 1 });
+      await send(state({ text: "other", bytes: 5 }));
+      assert.equal(el.memoText.value, "ab");
+    });
+
+    it("最後の seq の通知で保存済みに戻る（古い通知の後）", async () => {
+      const { el, send } = await setup();
+      type(el, "a");
+      type(el, "ab");
+      await send({ event: "saved", seq: 1 });
+      await send({ event: "saved", seq: 2 });
+      assert.equal(el.memoSaveState.textContent, "memoSaved");
+    });
   });
 
-  it("does not overwrite an unsaved edit with a different incoming text", async () => {
-    const { el, send } = await setup();
-    el.memoText.value = "typing";
-    el.memoText.fire("input");
+  describe("saveError イベント", () => {
+    it("tooLarge は容量超過の文言を表示する", async () => {
+      const { el, send } = await setup();
+      await send({ event: "saveError", reason: "tooLarge" });
+      assert.equal(el.memoSaveState.textContent, "memoTooLarge");
+    });
 
-    await send({ event: "state", text: "old", bytes: 3, limit: 24576, sync: "off", conflict: false });
-    assert.equal(el.memoText.value, "typing");
-
-    await send({ event: "state", text: "typing", bytes: 6, limit: 24576, sync: "off", conflict: false });
-    assert.equal(el.memoSaveState.textContent, "memoSaved");
+    it("io は保存エラーの文言を表示する", async () => {
+      const { el, send } = await setup();
+      await send({ event: "saveError", reason: "io" });
+      assert.equal(el.memoSaveState.textContent, "memoSaveError");
+    });
   });
 
-  it("a saved event marks the text saved, clears edited and lets later states through", async () => {
-    const { el, send } = await setup();
-    el.memoText.value = "typing";
-    el.memoText.fire("input");
-    assert.equal(el.memoSaveState.textContent, "memoSaving");
-    await send({ event: "state", text: "other", bytes: 5, limit: 24576, sync: "off", conflict: false });
-    assert.equal(el.memoText.value, "typing");
+  describe("baseId の引き継ぎ", () => {
+    it("最後に採用した state の baseId を edit に載せる", async () => {
+      const { el, log, send } = await setup();
+      await send(state({ text: "one", bytes: 3, baseId: "b1" }));
+      type(el, "typing");
+      assert.equal(edits(log).at(-1).baseId, "b1");
+    });
 
-    await send({ event: "saved", seq: 1 });
-    assert.equal(el.memoSaveState.textContent, "memoSaved");
-    await send({ event: "state", text: "from another device", bytes: 19, limit: 24576, sync: "off", conflict: false });
+    it("採用しなかった state の baseId は edit に載せない", async () => {
+      const { el, log, send } = await setup();
+      await send(state({ text: "one", bytes: 3, baseId: "b1" }));
+      type(el, "typing");
+      await send(state({ text: "other", bytes: 5, baseId: "b2" }));
+      type(el, "typing more");
+      assert.equal(edits(log).at(-1).baseId, "b1");
+    });
 
-    assert.equal(el.memoText.value, "from another device");
-    assert.equal(el.memoUsage.textContent, "memoUsage:19/24576");
+    it("本文を採用した state の baseId は次の edit に載せる", async () => {
+      const { el, log, send } = await setup();
+      type(el, "typing");
+      await send({ event: "saved", seq: 1 });
+      await send(state({ text: "adopted", bytes: 7, baseId: "b3" }));
+      type(el, "adopted!");
+      assert.equal(edits(log).at(-1).baseId, "b3");
+    });
+
+    it("最後の seq に一致する saved の baseId を取り込む", async () => {
+      const { el, log, send } = await setup();
+      await send(state({ text: "one", bytes: 3, baseId: "b1" }));
+      type(el, "a");
+      await send({ event: "saved", seq: 1, baseId: "mine" });
+      type(el, "ab");
+      assert.equal(edits(log).at(-1).baseId, "mine");
+    });
+
+    it("古い seq の saved の baseId は取り込まない", async () => {
+      const { el, log, send } = await setup();
+      await send(state({ text: "one", bytes: 3, baseId: "b1" }));
+      type(el, "a");
+      type(el, "ab");
+      await send({ event: "saved", seq: 1, baseId: "stale" });
+      type(el, "abc");
+      assert.equal(edits(log).at(-1).baseId, "b1");
+    });
   });
 
-  it("sends an increasing seq with each edit", async () => {
-    const { el, log } = await setup();
-    el.memoText.value = "a";
-    el.memoText.fire("input");
-    el.memoText.value = "ab";
-    el.memoText.fire("input");
+  describe("resolveConflict（競合帯のボタン）", () => {
+    it("append を要求 ID つきで送る", async () => {
+      const { el, log } = await setup();
+      el.memoConflictAppend.fire("click");
+      const { type: kind, action } = log.posted.at(-1);
+      assert.deepEqual([kind, action], ["resolveConflict", "append"]);
+    });
 
-    const edits = log.posted.filter((m) => m.type === "edit");
-    assert.deepEqual(edits.map((m) => m.seq), [1, 2]);
-  });
+    it("応答を待つ間はボタンを無効にする", async () => {
+      const { el } = await setup();
+      el.memoConflictAppend.fire("click");
+      assert.equal(el.memoConflictAppend.disabled, true);
+    });
 
-  it("ignores a saved event for an older seq and keeps the unsaved edit protected", async () => {
-    const { el, send } = await setup();
-    el.memoText.value = "a";
-    el.memoText.fire("input");
-    el.memoText.value = "ab";
-    el.memoText.fire("input");
+    it("成功したら競合帯を隠してボタンを戻す", async () => {
+      const { el, log, reply } = await setup();
+      el.memoConflict.hidden = false;
+      el.memoConflictAppend.fire("click");
+      reply({ id: log.posted.at(-1).id, ok: true });
+      await settle();
+      assert.deepEqual([el.memoConflict.hidden, el.memoConflictAppend.disabled], [true, false]);
+    });
 
-    await send({ event: "saved", seq: 1 });
-    assert.equal(el.memoSaveState.textContent, "memoSaving");
-    await send({ event: "state", text: "other", bytes: 5, limit: 24576, sync: "off", conflict: false });
-    assert.equal(el.memoText.value, "ab");
+    it("discard を送る", async () => {
+      const { el, log } = await setup();
+      el.memoConflictDiscard.fire("click");
+      assert.equal(log.posted.at(-1).action, "discard");
+    });
 
-    await send({ event: "saved", seq: 2 });
-    assert.equal(el.memoSaveState.textContent, "memoSaved");
-  });
+    it("失敗の応答では競合帯を残し、保存エラーを表示する（依存の失敗）", async () => {
+      const { el, log, reply } = await setup();
+      el.memoConflict.hidden = false;
+      el.memoConflictDiscard.fire("click");
+      reply({ id: log.posted.at(-1).id, ok: false });
+      await settle();
+      assert.deepEqual([el.memoConflict.hidden, el.memoSaveState.textContent], [false, "memoSaveError"]);
+    });
 
-  it("sends the baseId of the last adopted state, not of a state it did not adopt", async () => {
-    const { el, log, send } = await setup();
-    await send({ event: "state", text: "one", bytes: 3, limit: 24576, sync: "off", conflict: false, baseId: "b1" });
-    el.memoText.value = "typing";
-    el.memoText.fire("input");
-    assert.equal(log.posted.at(-1).baseId, "b1");
+    it("切断で待っていた要求は失敗し、競合帯を残す", async () => {
+      const { el, disconnect } = await setup();
+      el.memoConflict.hidden = false;
+      el.memoConflictAppend.fire("click");
+      disconnect();
+      await settle();
+      assert.equal(el.memoConflict.hidden, false);
+    });
 
-    await send({ event: "state", text: "other", bytes: 5, limit: 24576, sync: "off", conflict: false, baseId: "b2" });
-    el.memoText.value = "typing more";
-    el.memoText.fire("input");
-    assert.equal(log.posted.at(-1).baseId, "b1");
-
-    await send({ event: "saved", seq: 2 });
-    await send({ event: "state", text: "adopted", bytes: 7, limit: 24576, sync: "off", conflict: false, baseId: "b3" });
-    el.memoText.value = "adopted!";
-    el.memoText.fire("input");
-    assert.equal(log.posted.at(-1).baseId, "b3");
-  });
-
-  it("takes the baseId from a matching saved event and ignores that of a stale one", async () => {
-    const { el, log, send } = await setup();
-    await send({ event: "state", text: "one", bytes: 3, limit: 24576, sync: "off", conflict: false, baseId: "b1" });
-    el.memoText.value = "a";
-    el.memoText.fire("input");
-    el.memoText.value = "ab";
-    el.memoText.fire("input");
-
-    await send({ event: "saved", seq: 1, baseId: "stale" });
-    el.memoText.value = "abc";
-    el.memoText.fire("input");
-    assert.equal(log.posted.at(-1).baseId, "b1");
-
-    await send({ event: "saved", seq: 3, baseId: "mine" });
-    el.memoText.value = "abcd";
-    el.memoText.fire("input");
-    assert.equal(log.posted.at(-1).baseId, "mine");
-  });
-
-  it("measures the usage like the background: JSON.stringify length minus the quotes, flagging overflow", async () => {
-    const { el, send } = await setup();
-    const toggles = [];
-    el.memoUsage.classList.toggle = (name, on) => toggles.push([name, on]);
-    await send({ event: "state", text: "", bytes: 0, limit: 5, sync: "off", conflict: false });
-    el.memoText.value = 'a\n"b';
-
-    el.memoText.fire("input");
-
-    // 改行と引用符は JSON で 2 バイトになるため 4 文字でも 6 バイト。
-    assert.equal(el.memoUsage.textContent, "memoUsage:6/5");
-    assert.deepEqual(toggles.at(-1), ["is-over", true]);
-  });
-
-  it("an unreadable state event empties the text, makes it read-only and sends no edit", async () => {
-    const { el, log, send } = await setup();
-
-    await send({ event: "state", text: "secret", unreadable: true, sync: "ready", conflict: false });
-
-    assert.equal(el.memoText.value, "");
-    assert.equal(el.memoText.readOnly, true);
-    assert.equal(el.memoSaveState.textContent, "memoUnreadable");
-    assert.equal(el.memoSyncState.textContent, "memoSyncReady");
-    assert.equal(log.posted.some((m) => m.type === "edit"), false);
-
-    await send({ event: "saved" });
-    assert.equal(el.memoSaveState.textContent, "memoUnreadable");
-  });
-
-  it("an unreadable status response also leaves the text empty and read-only", async () => {
-    const { el, log } = await setup({ statusReply: { ok: true, text: "secret", unreadable: true, sync: "off" } });
-
-    assert.equal(el.memoText.value, "");
-    assert.equal(el.memoText.readOnly, true);
-    assert.equal(el.memoSaveState.textContent, "memoUnreadable");
-    assert.equal(log.posted.some((m) => m.type === "edit"), false);
-  });
-
-  it("shows the save error reason", async () => {
-    const { el, send } = await setup();
-
-    await send({ event: "saveError", reason: "tooLarge" });
-    assert.equal(el.memoSaveState.textContent, "memoTooLarge");
-
-    await send({ event: "saveError", reason: "io" });
-    assert.equal(el.memoSaveState.textContent, "memoSaveError");
-  });
-
-  it("restores only the cursor position, clamped to the text length", async () => {
-    const { el, send } = await setup({ cursor: [3, 99] });
-
-    await send({ event: "state", text: "abcde", bytes: 5, limit: 24576, sync: "off", conflict: false });
-
-    assert.equal(el.memoText.selectionStart, 3);
-    assert.equal(el.memoText.selectionEnd, 5);
-  });
-
-  it("stores the cursor position in sessionStorage and never the text", async () => {
-    const { el, log } = await setup();
-    el.memoText.value = "secret";
-    el.memoText.selectionStart = 2;
-    el.memoText.selectionEnd = 4;
-
-    el.memoText.fire("keyup");
-
-    assert.equal(log.session.vuoraMemoCursor, "[2,4]");
-    assert.equal(JSON.stringify(log.session).includes("secret"), false);
-  });
-
-  it("shows a save error when the port cannot be used", async () => {
-    const { el } = await setup({ connectFails: true });
-    el.memoText.value = "x";
-
-    el.memoText.fire("input");
-
-    assert.equal(el.memoSaveState.textContent, "memoSaveError");
-  });
-});
-
-describe("the conflict band", () => {
-  it("sends the chosen action with a request id and hides on success", async () => {
-    const { el, log, reply } = await setup();
-    el.memoConflict.hidden = false;
-
-    el.memoConflictAppend.fire("click");
-    const request = log.posted.at(-1);
-    assert.equal(request.type, "resolveConflict");
-    assert.equal(request.action, "append");
-    assert.equal(el.memoConflictAppend.disabled, true);
-    reply({ id: request.id, ok: true });
-    await settle();
-
-    assert.equal(el.memoConflict.hidden, true);
-    assert.equal(el.memoConflictAppend.disabled, false);
-  });
-
-  it("sends discard, and a failed response keeps the band and shows the error", async () => {
-    const { el, log, reply } = await setup();
-    el.memoConflict.hidden = false;
-
-    el.memoConflictDiscard.fire("click");
-    const request = log.posted.at(-1);
-    assert.equal(request.action, "discard");
-    reply({ id: request.id, ok: false });
-    await settle();
-
-    assert.equal(el.memoConflict.hidden, false);
-    assert.equal(el.memoSaveState.textContent, "memoSaveError");
-  });
-
-  it("a disconnect fails the pending request and the next action reconnects", async () => {
-    const { el, log, disconnect } = await setup();
-    el.memoConflict.hidden = false;
-
-    el.memoConflictAppend.fire("click");
-    disconnect();
-    await settle();
-    assert.equal(el.memoConflict.hidden, false);
-
-    el.memoConflictAppend.fire("click");
-    assert.equal(log.connects.length, 2);
+    it("切断後の次の操作で接続し直す（繰り返し）", async () => {
+      const { el, log, disconnect } = await setup();
+      el.memoConflictAppend.fire("click");
+      disconnect();
+      await settle();
+      el.memoConflictAppend.fire("click");
+      assert.equal(log.connects.length, 2);
+    });
   });
 });

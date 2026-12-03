@@ -12,6 +12,12 @@ const G = require("./_load-actions");
 const { loadPopupFunctions } = require("./_popup-source");
 const K = G.StorageKeys;
 const read = (name) => fs.readFileSync(path.join(__dirname, "../src", name), "utf8");
+// 毎テストの読み込みと再コンパイルを避けるため、ファイル単位でコンパイル済みの Script を使い回す。
+const compiled = new Map();
+const compile = (name) => {
+  if (!compiled.has(name)) compiled.set(name, new vm.Script(read(name)));
+  return compiled.get(name);
+};
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
 
@@ -50,13 +56,13 @@ const host = async (initial = {}, firefox = false) => {
     },
   });
   // 表示言語の共通モジュール（background は先頭で読み込む）。
-  vm.runInContext(read("shared/ui-localizer.js"), context);
+  compile("shared/ui-localizer.js").runInContext(context);
   for (const file of ["actions-core.js", "actions-video.js", "actions-loupe.js", "actions-volume.js", "actions.js"]) {
-    vm.runInContext(read(`lib/${file}`), context);
+    compile(`lib/${file}`).runInContext(context);
   }
-  vm.runInContext(read("lib/settings-backup.js"), context);
-  vm.runInContext(read("background/settings-sync.js"), context);
-  vm.runInContext(read("background/background.js"), context);
+  compile("lib/settings-backup.js").runInContext(context);
+  compile("background/settings-sync.js").runInContext(context);
+  compile("background/background.js").runInContext(context);
   vm.runInContext("notifyContentScripts = async () => {};", context);
   await settle();
   writes.length = 0;
@@ -233,6 +239,90 @@ describe("handleApplySettings", () => {
   });
 });
 
+describe("handleApplySettings when a dependency fails or is called twice", () => {
+  const countNotifications = (h) => h.run("globalThis.notified = 0; notifyContentScripts = async () => { notified++; };");
+  const failWrites = (h) => { h.context.chrome.storage.local.set = async () => { throw new Error("quota exceeded"); }; };
+
+  it("the storage write fails", async () => {
+    const h = await host({ searchFixerEnabled: false });
+    failWrites(h);
+
+    await assert.rejects(h.run("handleApplySettings({searchFixerEnabled:true}, null)"), /quota exceeded/);
+
+    assert.equal(h.data.searchFixerEnabled, false);
+  });
+
+  it("the storage write fails and no content script is notified", async () => {
+    const h = await host();
+    countNotifications(h);
+    failWrites(h);
+
+    await assert.rejects(h.run("handleApplySettings({searchFixerEnabled:true}, null)"), /quota exceeded/);
+
+    assert.equal(h.context.notified, 0);
+  });
+
+  it("the queue keeps working after a failed storage write", async () => {
+    const h = await host();
+    const original = h.context.chrome.storage.local.set;
+    failWrites(h);
+    await assert.rejects(h.run("handleApplySettings({searchFixerEnabled:true}, null)"), /quota exceeded/);
+    h.context.chrome.storage.local.set = original;
+
+    await h.run("handleApplySettings({amazonDeliveryTotalEnabled:true}, null)");
+
+    assert.equal(h.data.amazonDeliveryTotalEnabled, true);
+  });
+
+  it("the notification fails after the value was stored", async () => {
+    const h = await host();
+    h.run("notifyContentScripts = async () => { throw new Error('no tab'); };");
+
+    await assert.rejects(h.run("handleApplySettings({searchFixerEnabled:true}, null)"), /no tab/);
+
+    assert.equal(h.data.searchFixerEnabled, true);
+  });
+
+  it("the queue keeps working after a failed notification", async () => {
+    const h = await host();
+    h.run("notifyContentScripts = async () => { throw new Error('no tab'); };");
+    await assert.rejects(h.run("handleApplySettings({searchFixerEnabled:true}, null)"), /no tab/);
+    countNotifications(h);
+
+    await h.run("handleApplySettings({amazonDeliveryTotalEnabled:true}, null)");
+
+    assert.equal(h.context.notified, 1);
+  });
+
+  it("the same save sent twice writes the same value twice", async () => {
+    const h = await host();
+
+    await Promise.all([h.run("handleApplySettings({searchFixerEnabled:true}, null)"),
+      h.run("handleApplySettings({searchFixerEnabled:true}, null)")]);
+
+    assert.deepStrictEqual(h.writes, [{ searchFixerEnabled: true }, { searchFixerEnabled: true }]);
+  });
+
+  it("a save without a payload writes nothing but still notifies", async () => {
+    const h = await host();
+    countNotifications(h);
+
+    await h.run("handleApplySettings(undefined, null)");
+
+    assert.deepStrictEqual(h.writes, [{}]);
+    assert.equal(h.context.notified, 1);
+  });
+
+  it("a field that is not in the settings schema is ignored", async () => {
+    const h = await host({ searchFixerEnabled: false });
+
+    await h.run("handleApplySettings({unknownSetting:true}, null)");
+
+    assert.deepStrictEqual(h.writes, [{}]);
+    assert.equal(h.data.unknownSetting, undefined);
+  });
+});
+
 describe("volume settings changes", () => {
   const boosting = async (firefox = false) => {
     const h = await host({ [K.VOLUME_BOOSTER_ENABLED]: true, [K.VOLUME_BOOSTER_LAST_GAIN]: 160,
@@ -260,6 +350,62 @@ describe("volume settings changes", () => {
         [10, 20].map((id) => [id, 160, false, false, false, true, true, Array(10).fill(3), -2, true]));
     });
   }
+
+  it("an unrelated key neither reapplies nor releases", async () => {
+    const h = await boosting();
+    h.run("releaseAllVolumeBoosterTabs = () => calls.push('release');");
+
+    h.emit({ loupeEnabled: { newValue: true } }); await settle();
+
+    assert.equal(h.context.calls.length, 0);
+  });
+
+  it("turning the master on reapplies the settings to every boosted tab", async () => {
+    const h = await boosting();
+
+    h.emit({ [K.VOLUME_BOOSTER_ENABLED]: { newValue: true } }); await settle();
+
+    assert.deepEqual(copy(h.context.calls).map(([tabId]) => tabId), [10, 20]);
+  });
+
+  it("a reapply that fails for one tab does not stop the others", async () => {
+    const h = await boosting();
+    h.run("globalThis.tried = []; autoApplyVolumeBooster = async (tabId) => { tried.push(tabId); throw new Error('tab gone'); };");
+
+    h.emit({ [K.VOLUME_BOOSTER_LAST_GAIN]: { newValue: 160 } }); await settle();
+
+    assert.deepEqual(copy(h.context.tried), [10, 20]);
+  });
+
+  it("a volume key change drops the cached settings and advances the cache sequence", async () => {
+    const h = await boosting();
+    h.run("boostedTabIds.clear(); cachedVolumeSettings = { stale: true };");
+    const before = h.run("cacheSeqId");
+
+    h.emit({ [K.VOLUME_BOOSTER_LAST_GAIN]: { newValue: 160 } }); await settle();
+
+    assert.equal(h.run("cachedVolumeSettings"), null);
+    assert.equal(h.run("cacheSeqId"), before + 1);
+  });
+
+  it("an unrelated key keeps the cached settings", async () => {
+    const h = await boosting();
+    h.run("cachedVolumeSettings = { fresh: true };");
+
+    h.emit({ loupeEnabled: { newValue: true } }); await settle();
+
+    assert.deepEqual(copy(h.run("cachedVolumeSettings")), { fresh: true });
+  });
+
+  it("a volume key change on Firefox keeps the cached settings and reapplies nothing", async () => {
+    const h = await boosting(true);
+    h.run("cachedVolumeSettings = { fresh: true };");
+
+    h.emit({ [K.VOLUME_BOOSTER_LAST_GAIN]: { newValue: 200 } }); await settle();
+
+    assert.deepEqual(copy(h.run("cachedVolumeSettings")), { fresh: true });
+    assert.equal(h.context.calls.length, 0);
+  });
 
   it("turning the master off releases every tab on Chrome", async () => {
     const h = await host({});
@@ -557,7 +703,7 @@ describe("popup controls", () => {
     const bindingStart = source.indexOf('  $searchFixerToggle.addEventListener("change"');
     const bindings = source.slice(bindingStart, source.indexOf("  // ルーペ: 倍率セグメント", bindingStart));
     const featureStart = source.indexOf("  function bindFeatureInputs(", bindingStart);
-    assert.ok(featureStart >= 0, "feature change登録の共通ヘルパーが存在する");
+    assert.notEqual(featureStart, -1, "feature change登録の共通ヘルパーが存在する");
     const featureBindings = source.slice(featureStart, source.indexOf("  // ----- DOM 構築", featureStart));
     for (const name of new Set((bindings + featureBindings).match(/\$\w+/g))) context[name] = control(name);
     for (const name of new Set((bindings + featureBindings).match(/update\w+/g))) context[name] = () => {};

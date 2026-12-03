@@ -2,6 +2,7 @@
 // youtube-game-crop.js の描画（render / applyToVideo）と範囲指定の流れ。
 // 計算そのもの（GAME_CROP）は youtube-game-crop.test.js が持つ。ここでは本番ソースを vm で動かし、
 // 最小の DOM・localStorage・rAF で、保存した範囲が映像へ当たる／戻る条件を確かめる。
+// 押し下げ判定: 全テスト「残す」（IIFE 内の関数で直接呼べる純粋関数が無い。計算は GAME_CROP 側で確かめ済み）。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -97,7 +98,7 @@ describe("起動条件", () => {
   });
 });
 
-describe("render（チップと映像への適用）", () => {
+describe("render / applyToVideo（チップと映像への適用）", () => {
   it("設定が OFF の間は、チップも拡大も出さない", () => {
     const env = load({ saved: { "@patra": HALF } });
     env.set({});
@@ -389,6 +390,24 @@ describe("範囲の指定と保存", () => {
     env.click(env.chip.children[1]);
     env.flush();
     assert.deepEqual([env.saved(), env.prop("scale")], [{ "@patra": { ...HALF, on: false } }, ["", ""]]);
+  });
+
+  it("保存先（localStorage）が書き込みを拒否しても、例外にせず拡大の切り替えは反映する", () => {
+    const env = load({ saved: { "@patra": HALF } });
+    env.set(ON);
+    env.window.localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
+    assert.doesNotThrow(() => env.click(env.chip.children[1]));
+    env.flush();
+    assert.deepEqual([env.saved(), env.prop("scale")], [{ "@patra": HALF }, ["", ""]]);
+  });
+
+  it("『拡大』のボタンを続けて 2 回押すと、元の ON に戻る", () => {
+    const env = load({ saved: { "@patra": HALF } });
+    env.set(ON);
+    env.click(env.chip.children[1]);
+    env.click(env.chip.children[1]);
+    env.flush();
+    assert.deepEqual([env.saved(), env.prop("scale")], [{ "@patra": HALF }, ["2", "important"]]);
   });
 
   it("『削除』のボタンで保存した範囲を消し、映像を戻す", () => {

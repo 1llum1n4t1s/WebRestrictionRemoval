@@ -10,9 +10,22 @@ const { createPopupDocument, loadPopupCallback } = require("./_popup-ui-env");
 
 const K = G.StorageKeys;
 const copy = (value) => JSON.parse(JSON.stringify(value));
+/**
+ * popup.js の全文の構文解析（約 8 ms）を、ファイル内で 1 回にする。
+ * ハンドラーの評価結果は共有し、依存（globals）はテストごとに新しい物へ入れ替える。
+ */
+const sharedCallback = (match) => {
+  const { callback, context } = loadPopupCallback(match, {});
+  return (globals) => {
+    for (const key of Object.keys(context)) delete context[key];
+    Object.assign(context, { console }, globals);
+    return { callback, context };
+  };
+};
 
 describe("the category menu keydown", () => {
   const NAMES = [["tabTune", "Tune"], ["tabYoutube", "YouTube"], ["tabX", "X"], ["tabInstagram", "Instagram"], ["tabTikTok", "TikTok"]];
+  const bind = sharedCallback((call) => call.startsWith('$categoryMenu.addEventListener("keydown"'));
 
   const setup = ({ active = 0 } = {}) => {
     const document = createPopupDocument();
@@ -21,7 +34,7 @@ describe("the category menu keydown", () => {
     const menu = document.getElementById("categoryMenu");
     menu.popoverOpen = true;
     const clock = { now: 1_000_000 };
-    const { callback, context } = loadPopupCallback((call) => call.startsWith('$categoryMenu.addEventListener("keydown"'), {
+    const { callback, context } = bind({
       document, TAB_REGISTRY: tabs.map((tab) => ({ tab })), $categoryMenu: menu, $categoryTrigger: trigger,
       categorySearch: "", categorySearchTime: 0, Date: { now: () => clock.now },
     });
@@ -62,6 +75,18 @@ describe("the category menu keydown", () => {
       const s = setup({ active: null });
       s.press("ArrowDown");
       assert.equal(s.focusedName(), "Tune");
+    });
+
+    it("ArrowUp with the focus outside the tabs (現状: 4 番目の Instagram へ移る)", () => {
+      const s = setup({ active: null });
+      s.press("ArrowUp");
+      assert.equal(s.focusedName(), "Instagram");
+    });
+
+    it("ArrowUp with the focus outside the tabs moves to the last tab", { skip: "フォーカスがタブ外のとき index -1 から (−1−1+5)%5 で 3 になる。最後のタブ（TikTok）が正しい可能性がある" }, () => {
+      const s = setup({ active: null });
+      s.press("ArrowUp");
+      assert.equal(s.focusedName(), "TikTok");
     });
 
     it("Home moves to the first tab", () => {
@@ -112,6 +137,12 @@ describe("the category menu keydown", () => {
 
     it("a letter shared by the current tab and an earlier tab", () => {
       const s = setup({ active: 4 });
+      s.press("t");
+      assert.equal(s.focusedName(), "Tune");
+    });
+
+    it("a letter with the focus outside the tabs starts from the first tab", () => {
+      const s = setup({ active: null });
       s.press("t");
       assert.equal(s.focusedName(), "Tune");
     });
@@ -179,6 +210,7 @@ describe("the category menu keydown", () => {
 describe("the storage change listener", () => {
   const HISTORY = [{ hex: "#ff8000", ts: 1_700_000_000_000 }];
 
+  const bindStorage = sharedCallback((call) => call.startsWith("chrome.storage.onChanged.addListener") && call.includes("COLOR_PICKER_HISTORY"));
   const setup = (state = {}) => {
     const calls = [];
     const spy = (name) => (...args) => { calls.push([name, ...args.map(copy)]); };
@@ -199,7 +231,7 @@ describe("the storage change listener", () => {
       updateLoupeRowVisibility: spy("updateLoupeRowVisibility"),
       ...state,
     };
-    const { callback, context } = loadPopupCallback((call) => call.startsWith("chrome.storage.onChanged.addListener") && call.includes("COLOR_PICKER_HISTORY"), globals);
+    const { callback, context } = bindStorage(globals);
     return { context, calls, radios, change: (changes, area = "local") => callback(changes, area) };
   };
 
@@ -298,6 +330,57 @@ describe("the storage change listener", () => {
     const s = setup();
     s.change({ [K.LOUPE_ENABLED]: { newValue: true } });
     assert.deepEqual([s.context.$loupeToggle.checked, s.calls], [true, [["updateLoupeRowVisibility"]]]);
+  });
+
+  it("the default color format removed from storage", () => {
+    const s = setup({ defaultFormat: "rgb" });
+    s.change({ [K.COLOR_PICKER_DEFAULT_FORMAT]: { newValue: undefined } });
+    assert.deepEqual([s.context.defaultFormat, s.radios.map((r) => r.checked)], ["hex", [true, false, false]]);
+  });
+
+  it("the hash option turned on", () => {
+    const s = setup({ hexIncludeHash: false });
+    s.change({ [K.COLOR_PICKER_HEX_HASH]: { newValue: true } });
+    assert.deepEqual([s.context.hexIncludeHash, s.context.$hexHashCheck.checked], [true, true]);
+  });
+
+  it("the color history removed from storage", () => {
+    const s = setup({ history: HISTORY });
+    s.change({ [K.COLOR_PICKER_HISTORY]: { newValue: undefined } });
+    assert.deepEqual([copy(s.context.history), s.calls], [[], [["renderHistory"], ["renderCurrentHistory"]]]);
+  });
+
+  for (const [label, key, field] of [
+    ["the anti-clip option", K.VOLUME_BOOSTER_ANTI_CLIP_ENABLED, "$volumeAntiClipToggle"],
+    ["the night mode option", K.VOLUME_BOOSTER_NIGHT_MODE_ENABLED, "$volumeNightModeToggle"],
+    ["the bass cut option", K.VOLUME_BOOSTER_BASS_CUT_ENABLED, "$volumeBassCutToggle"],
+    ["the equalizer", K.VOLUME_BOOSTER_EQ_ENABLED, "$volumeEqToggle"],
+    ["the loupe", K.LOUPE_ENABLED, "$loupeToggle"],
+  ]) {
+    it(`${label} removed from storage`, () => {
+      const s = setup();
+      s.context[field].checked = true;
+      s.change({ [key]: { newValue: undefined } });
+      assert.equal(s.context[field].checked, false);
+    });
+  }
+
+  it("the mute state removed from storage", () => {
+    const s = setup({ volumeMuted: true });
+    s.change({ [K.VOLUME_BOOSTER_MUTED_ENABLED]: { newValue: undefined } });
+    assert.deepEqual([s.context.volumeMuted, s.calls], [false, [["updateMuteBtnVisual"]]]);
+  });
+
+  it("the blocked channel list removed from storage", () => {
+    const s = setup({ blockedChannels: [{ key: "@a", name: "a" }] });
+    s.change({ [K.SEARCH_FIXER_BLOCKED_CHANNELS]: { newValue: undefined } });
+    assert.deepEqual([copy(s.context.blockedChannels), s.context.blockedChannelsRevision, s.calls], [[], 1, [["renderBlockedChannels"]]]);
+  });
+
+  it("two mirrored keys changed at once", () => {
+    const s = setup();
+    s.change({ [K.LOUPE_ENABLED]: { newValue: true }, [K.VOLUME_BOOSTER_MUTED_ENABLED]: { newValue: true } });
+    assert.deepEqual(s.calls, [["updateMuteBtnVisual"], ["updateLoupeRowVisibility"]]);
   });
 
   it("a key the popup does not mirror", () => {

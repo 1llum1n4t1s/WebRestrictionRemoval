@@ -153,6 +153,31 @@ const Loupe = Object.freeze({
     if (/MAX_CAPTURE|quota/i.test(s)) return "loupeErrorQuota";
     return "loupeErrorUnknown";
   },
+
+  /**
+   * data URL を MIME とバイト列へ復号する pure function。
+   * 画像 MIME（jpeg / png / webp / gif）以外は octet-stream へ落とし、Blob URL 経路が XSS の入口にならないようにする。
+   * data URL として解釈できない、または復号に失敗したときは null（呼び出し側が fetch へ切り替える）。
+   *
+   * @param {string} dataUrl
+   * @returns {{mime: string, bytes: Uint8Array}|null}
+   */
+  decodeDataUrl(dataUrl) {
+    try {
+      const m = dataUrl.match(/^data:([^;,]+)(;base64)?,(.*)$/);
+      if (!m) return null;
+      const mime = /^image\/(jpeg|png|webp|gif)$/.test(m[1]) ? m[1] : "application/octet-stream";
+      if (m[2]) {
+        const binary = atob(m[3]);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return { mime, bytes };
+      }
+      return { mime, bytes: new TextEncoder().encode(decodeURIComponent(m[3])) };
+    } catch {
+      return null;
+    }
+  },
 });
 
   globalThis.Loupe = Loupe;

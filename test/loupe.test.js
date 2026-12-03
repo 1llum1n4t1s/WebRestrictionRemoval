@@ -2,6 +2,9 @@
 // loupe.js のライフサイクル（設定の読み取りと反映・起動・撤去）、キャプチャの取得と Blob URL 管理、入力と環境変化への追従。
 // body の無い文書は loupe-bodyless.test.js が見る。倍率・サイズ・位置の計算（Loupe の純粋関数）は actions.test.js が見る。
 // 実ブラウザの描画（背景画像の見た目）は対象外で、ここでは背景に設定した値と要素の有無を確かめる。
+// 判定: 残す。倍率・位置の計算は actions 側の純粋関数テストが覆い済みで、ここは設定通知・capture の世代管理・
+// Blob URL の解放・リスナーの後始末など、vm 上の content script でしか証明できない層だけを持つ。
+// dataUrlToBlobURL の MIME 判定・復号は Loupe.decodeDataUrl（src/lib/actions-loupe.js）へ取り出し済みで、その純粋関数テストは actions-loupe-volume.test.js が持つ。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -43,6 +46,7 @@ const loadLoupe = async ({ stored = { [K.LOUPE_ENABLED]: true }, hidden = false,
   const revoked = [];
   const warnings = [];
   const fetched = [];
+  const hooks = {};
   let timerId = 0;
   let reads = 0;
   let onChanged;
@@ -74,7 +78,7 @@ const loadLoupe = async ({ stored = { [K.LOUPE_ENABLED]: true }, hidden = false,
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
     clearTimeout: (id) => { timers.delete(id); },
     URL: {
-      createObjectURL: (blob) => { blobs.push(blob); return `blob:${blobs.length}`; },
+      createObjectURL: (blob) => { blobs.push(blob); hooks.afterBlob?.(); return `blob:${blobs.length}`; },
       revokeObjectURL: (url) => { revoked.push(url); },
     },
     Blob, TextEncoder, atob, Uint8Array, decodeURIComponent,
@@ -97,7 +101,7 @@ const loadLoupe = async ({ stored = { [K.LOUPE_ENABLED]: true }, hidden = false,
   vm.runInContext(source, context);
   await settle();
   const h = {
-    document, window, runtime, storage, writes, body, captures, blobs, revoked, warnings, fetched, observers,
+    document, window, runtime, storage, writes, body, captures, blobs, revoked, warnings, fetched, observers, hooks,
     documentListeners, windowListeners, timers, frames,
     reads: () => reads,
     lens: () => body.children[0] ?? null,
@@ -292,6 +296,17 @@ describe("requestCaptureAndUpdate", () => {
     h.respond(1, okCapture());
     await settle();
     assert.deepStrictEqual({ blobs: h.blobs.length, lens: h.lens() }, { blobs: 1, lens: null });
+  });
+
+  it("a loupe turned off while the image is being converted revokes the new blob URL", async () => {
+    const h = await loadLoupe();
+    h.hooks.afterBlob = () => {
+      h.document.hidden = true;
+      h.documentListeners.get("visibilitychange")();
+    };
+    h.respond(0, okCapture());
+    await settle();
+    assert.deepStrictEqual({ revoked: h.revoked, lens: h.lens() }, { revoked: ["blob:1"], lens: null });
   });
 
   it("a result from a previous session does not reach the new lens", async () => {

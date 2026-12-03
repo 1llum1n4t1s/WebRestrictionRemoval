@@ -3,6 +3,9 @@
 // amazon-delivery-total.js（定期おトク便の配送合計）。
 // 関数は seam（IIFE 末尾へ差し込む式）から直接呼ぶ。DOM は FakeNode にセレクタ文字列で結果を登録する方式で、
 // 分岐・計算・取得の制御は検証できるが、「セレクタが実 Amazon の HTML に当たるか」は未検証（実ブラウザ要）。
+// 押し下げ判定: money・itemData・expectedCount・subscriptionId は IIFE 内の関数だが DOM 読み取りを含み、
+// 純粋関数へ移すと FakeNode 経由の検証が失われるため「残す」。totalItems（cccc max=5）は low だが既存テストは維持。
+// showTotal・renderAllTotals は DOM と fetch を伴うため「残す（src は取り出し不可）」。重複は無く、削除したテストは無い。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -308,47 +311,55 @@ describe("amazon-delivery-total.js", () => {
     });
 
     it("falls back to the aria-label of a price without text", () => {
-      assert.equal(read({ price: "", priceLabel: "￥980" }).price, 980);
+      assert.deepStrictEqual(read({ price: "", priceLabel: "￥980" }), { price: 980, quantity: null, discount: null, id: null });
     });
 
     it("a tile without a price element has no price", () => {
-      assert.equal(read({ qty: "1個" }).price, null);
+      assert.deepStrictEqual(read({ qty: "1個" }), { price: null, quantity: 1, discount: null, id: null });
     });
 
     it("a quantity in 個", () => {
-      assert.equal(read({ qty: "2個" }).quantity, 2);
+      assert.deepStrictEqual(read({ qty: "2個" }), { price: null, quantity: 2, discount: null, id: null });
     });
 
     it("a quantity in units", () => {
-      assert.equal(read({ qty: "4 Units" }).quantity, 4);
+      assert.deepStrictEqual(read({ qty: "4 Units" }), { price: null, quantity: 4, discount: null, id: null });
+    });
+
+    it("a quantity in a single unit", () => {
+      assert.deepStrictEqual(read({ qty: "1 unit" }), { price: null, quantity: 1, discount: null, id: null });
     });
 
     it("a quantity text without a unit has no quantity", () => {
-      assert.equal(read({ qty: "毎月" }).quantity, null);
+      assert.deepStrictEqual(read({ qty: "毎月" }), { price: null, quantity: null, discount: null, id: null });
     });
 
     it("a tile without a quantity element has no quantity", () => {
-      assert.equal(read({ price: "100" }).quantity, null);
+      assert.deepStrictEqual(read({ price: "100" }), { price: 100, quantity: null, discount: null, id: null });
     });
 
     it("a decimal discount", () => {
-      assert.equal(read({ savings: "7.5%" }).discount, 7.5);
+      assert.deepStrictEqual(read({ savings: "7.5%" }), { price: null, quantity: null, discount: 7.5, id: null });
+    });
+
+    it("a discount of exactly 0", () => {
+      assert.deepStrictEqual(read({ savings: "0%" }), { price: null, quantity: null, discount: 0, id: null });
     });
 
     it("a discount of exactly 100", () => {
-      assert.equal(read({ savings: "100%" }).discount, 100);
+      assert.deepStrictEqual(read({ savings: "100%" }), { price: null, quantity: null, discount: 100, id: null });
     });
 
     it("a discount above 100 is rejected", () => {
-      assert.equal(read({ savings: "101%" }).discount, null);
+      assert.deepStrictEqual(read({ savings: "101%" }), { price: null, quantity: null, discount: null, id: null });
     });
 
     it("two numbers in the savings text are ambiguous", () => {
-      assert.equal(read({ savings: "5% / 10%" }).discount, null);
+      assert.deepStrictEqual(read({ savings: "5% / 10%" }), { price: null, quantity: null, discount: null, id: null });
     });
 
     it("a tile without savings has no discount", () => {
-      assert.equal(read({ price: "100" }).discount, null);
+      assert.deepStrictEqual(read({ price: "100" }), { price: 100, quantity: null, discount: null, id: null });
     });
   });
 
@@ -542,7 +553,8 @@ describe("amazon-delivery-total.js", () => {
       });
 
       it("the same product linked twice is one product", () => {
-        assert.equal(detailOf([productUrl(), `${productUrl()}/ref=y`]).asin, "B012345678");
+        assert.deepStrictEqual(detailOf([productUrl(), `${productUrl()}/ref=y`]),
+          { asin: "B012345678", productUrl: productUrl(), historyUrl: null });
       });
 
       it("no product link is ambiguous", () => {
@@ -554,19 +566,22 @@ describe("amazon-delivery-total.js", () => {
       });
 
       it("a link outside the allowed range is ignored", () => {
-        assert.equal(detailOf(["https://evil.example/dp/B000000000", productUrl()]).asin, "B012345678");
+        assert.deepStrictEqual(detailOf(["https://evil.example/dp/B000000000", productUrl()]),
+          { asin: "B012345678", productUrl: productUrl(), historyUrl: null });
       });
 
       it("no history link gives a null history url", () => {
-        assert.equal(detailOf([productUrl()]).historyUrl, null);
+        assert.deepStrictEqual(detailOf([productUrl()]), { asin: "B012345678", productUrl: productUrl(), historyUrl: null });
       });
 
       it("two different history links give a null history url", () => {
-        assert.equal(detailOf([productUrl()], [historyUrl("a"), historyUrl("b")]).historyUrl, null);
+        assert.deepStrictEqual(detailOf([productUrl()], [historyUrl("a"), historyUrl("b")]),
+          { asin: "B012345678", productUrl: productUrl(), historyUrl: null });
       });
 
       it("an invalid history link is ignored", () => {
-        assert.equal(detailOf([productUrl()], [`${historyUrl()}&extra=1`]).historyUrl, null);
+        assert.deepStrictEqual(detailOf([productUrl()], [`${historyUrl()}&extra=1`]),
+          { asin: "B012345678", productUrl: productUrl(), historyUrl: null });
       });
     });
 
@@ -597,11 +612,11 @@ describe("amazon-delivery-total.js", () => {
         }), "product", null);
 
       it("reads the ASIN", () => {
-        assert.equal(pageOf({ asin: "B0AAAAAAAA" }).asin, "B0AAAAAAAA");
+        assert.deepStrictEqual(pageOf({ asin: "B0AAAAAAAA" }), { asin: "B0AAAAAAAA", blocks: [], ambiguousDiscount: false });
       });
 
       it("a page without an ASIN field has an undefined ASIN", () => {
-        assert.equal(pageOf({ asin: "" }).asin, undefined);
+        assert.deepStrictEqual(pageOf({ asin: "" }), { asin: undefined, blocks: [], ambiguousDiscount: false });
       });
 
       it("the base block takes the base discounts and a price from whole and fraction", () => {

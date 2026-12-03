@@ -1,5 +1,6 @@
 "use strict";
 // offscreen.js のメッセージ入口（onMessage）と、タブ単位・全体の解放（RELEASE_TAB / RELEASE_ALL / pagehide）を検証する。
+// 判定: 残す。送信元・target の振り分けと非同期応答、保留中の初期化との順序は offscreen.js を vm で動かす層でしか証明できない。
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { G, loadOffscreen, senders, settle } = require("./_offscreen-harness");

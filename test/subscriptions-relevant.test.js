@@ -1,4 +1,6 @@
 "use strict";
+// 押し下げ判定: applySubscriptionsRelevant を search-fixer.js から切り出して動かす純粋寄りのテストで、これ以上押し下げられないため「残す」。
+// Cases 対応表: describe「applySubscriptionsRelevant」の各 it が、全分岐・空・境界を 1 例ずつ覆う（欠落 0）。
 // 登録フィードの「関連が強い」欄を隠す applySubscriptionsRelevant を、本番ソースの該当関数だけ切り出して検証する。
 // 関数は search-fixer.js の IIFE 内にあり公開されていない（search-fixer.js は別担当の所有で取り出せない）ため、
 // 切り出して実行する形を残している。

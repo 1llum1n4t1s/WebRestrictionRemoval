@@ -3,6 +3,11 @@
 // instagram-video-controls.js: シークバーの挿入・撤去と Space 再生切替。
 // 設定の購読（CleanerCore）は偽物で捕まえ、起動は onUpdate、再走査は MutationObserver の callback と rAF の実行で駆動する。
 // cccc 基準（max <= 5）の start・stop・syncControl・pickVideo などは、挿入された DOM とキー操作の結果として確かめる。
+// 押し下げ判定: 対象は IIFE 内のクロージャで、DOM・キーイベント・タイマー・observer に依存するため純粋関数へ移せない。
+// 全 describe を「残す（src は取り出し不可）」とする。取り出し候補は src/content/instagram-video-controls.js の
+// findPlayerOverlay（:201、位置・サイズの許容差判定）と onKeyDown（:321、キー判定の分岐）。
+// 重複として消した「the master OFF with the feature ON stops everything」は、
+// 「disabling removes the listeners, ...」が同じ手順で覆い、stop の keydown 撤去を外すと赤くなることを確認済み。
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
@@ -707,13 +712,6 @@ describe("start and stop", () => {
   it("disabling before ever enabling does nothing", () => {
     const env = createEnv();
     assert.doesNotThrow(() => env.disable());
-  });
-
-  it("the master OFF with the feature ON stops everything", () => {
-    const env = createEnv();
-    env.enable();
-    env.disable();
-    assert.equal(env.windowListeners.get("keydown").length, 0);
   });
 
   it("the context check timer stops everything after the context is lost", () => {
