@@ -491,6 +491,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     { id: PopupTabs.TIKTOK, tab: $tabTikTok, panel: $panelTikTok },
     { id: PopupTabs.WIKIPEDIA, tab: document.getElementById("tabWikipedia"), panel: document.getElementById("panelWikipedia") },
     { id: PopupTabs.PICKER, tab: $tabPicker, panel: $panelPicker },
+    { id: PopupTabs.MEMO, tab: document.getElementById("tabMemo"), panel: document.getElementById("panelMemo") },
     { id: PopupTabs.SETTINGS, tab: document.getElementById("tabSettings"), panel: document.getElementById("panelSettings") },
   ];
   const $categoryTrigger = document.getElementById("categoryTrigger");
@@ -601,7 +602,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const below = window.innerHeight - rect.bottom - 16;
     const above = rect.top - 16;
     const opensAbove = below < 220 && above > below;
-    const height = Math.max(80, Math.min(368, opensAbove ? above : below));
+    const height = Math.max(80, Math.min(412, opensAbove ? above : below));
     $categoryMenu.style.width = rect.width + "px";
     $categoryMenu.style.left = rect.left + "px";
     $categoryMenu.style.maxHeight = height + "px";

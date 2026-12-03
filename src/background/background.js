@@ -3,7 +3,7 @@
 // manifest.firefox.json の background.scripts に定義ファイルを併記してあり、
 // background.js 実行時には既に評価済みなのでここでは skip する。
 if (typeof importScripts === "function") {
-  importScripts("/src/shared/ui-localizer.js", "/src/lib/actions-core.js", "/src/lib/actions-video.js", "/src/lib/actions-loupe.js", "/src/lib/actions-volume.js", "/src/lib/actions.js", "/src/lib/settings-backup.js", "/src/background/settings-sync.js");
+  importScripts("/src/shared/ui-localizer.js", "/src/lib/actions-core.js", "/src/lib/actions-video.js", "/src/lib/actions-loupe.js", "/src/lib/actions-volume.js", "/src/lib/actions.js", "/src/lib/settings-backup.js", "/src/background/settings-sync.js", "/src/lib/memo-crypto.js", "/src/background/memo-service.js", "/src/background/memo-sync.js");
 }
 
 // 音量ブースターの tabCapture → offscreen 経路は offscreen + tabCapture API に依存する

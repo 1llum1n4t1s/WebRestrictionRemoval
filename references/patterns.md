@@ -8,7 +8,7 @@
 
 ### Firefox AMO 対応 (2026-05-16 確立、ReplaceFontSelect の知見ベース)
 
-WebRestrictionRemoval は Chrome + Firefox 両対応。**音量ブースターは per-browser 2 実装** — Chrome は tabCapture → offscreen 経路 (Firefox MV3 は `chrome.tabCapture` / `chrome.offscreen` 未対応)、Firefox は専用 MES パイプライン (`volume-booster-mes.js`、manifest.firefox.json のみに登録、2026-07-02 追加) で、Firefox でも全 13 機能が動作する (DRM サイトでは音量ブースターのみ無効)。background の音量関連処理は `HAS_VOLUME_BOOSTER` guard で Firefox では全 skip。Firefox 版ビルドの不変条件:
+WebRestrictionRemoval は Chrome + Firefox 両対応。**音量ブースターは per-browser 2 実装** — Chrome は tabCapture → offscreen 経路 (Firefox MV3 は `chrome.tabCapture` / `chrome.offscreen` 未対応)、Firefox は専用 MES パイプライン (`volume-booster-mes.js`、manifest.firefox.json のみに登録、2026-07-02 追加) で、Firefox でも全 14 機能が動作する (DRM サイトでは音量ブースターのみ無効)。background の音量関連処理は `HAS_VOLUME_BOOSTER` guard で Firefox では全 skip。Firefox 版ビルドの不変条件:
 
 1. **専用 manifest 分割** — `manifest.firefox.json` を別ファイルで持ち、zip スクリプトが Firefox xpi 生成時に `manifest.json` として同梱する。Chrome 版とは以下が違う:
    - `offscreen` / `tabCapture` permission を **除外** (Firefox MV3 未対応)

@@ -3,7 +3,7 @@
     "message": "Einstellungen zwischen PCs synchronisieren"
   },
   "settingsSyncDescription": {
-    "message": "Auf jedem PC im selben Browser mit demselben Konto anmelden, die Erweiterungssynchronisierung im Browser aktivieren und diese Option einschalten. Beim Aktivieren haben bereits synchronisierte Einstellungen Vorrang; spätere Konflikte werden pro Einstellung anhand der neueren Änderung gelöst. Chrome und Firefox können nicht miteinander synchronisieren. Authentifizierung, Zielkonten, Farbverlauf und Panelpositionen bleiben auf diesem PC. Beim Ausschalten werden keine Cloud-Daten gelöscht."
+    "message": "Auf jedem PC im selben Browser mit demselben Konto anmelden, die Erweiterungssynchronisierung im Browser aktivieren und diese Option einschalten. Beim Aktivieren haben bereits synchronisierte Einstellungen Vorrang; spätere Konflikte werden pro Einstellung anhand der neueren Änderung gelöst. Chrome und Firefox können nicht miteinander synchronisieren. Authentifizierung, Zielkonten, Farbverlauf und Panelpositionen bleiben auf diesem PC. Beim Ausschalten werden keine Cloud-Daten gelöscht. Notizen (Chiffretext und Schlüssel) werden ebenfalls synchronisiert."
   },
   "settingsSyncOff": {
     "message": "Synchronisierung aus. Einstellungen werden auf diesem PC gespeichert."
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "Sprache" },
   "languageSelectTitle": { "message": "Sprache (geöffnete Seiten übernehmen sie nach dem Neuladen)" },
   "kagayoiSupportContact": { "message": "Support kontaktieren" },
-  "kagayoiSupportRate": { "message": "Bitte bewerten Sie uns!" }
+  "kagayoiSupportRate": { "message": "Bitte bewerten Sie uns!" },
+  "tabMemo": { "message": "Notiz" },
+  "memoIntro": { "message": "Eine einzelne Notiz, die auf diesem Gerät gespeichert wird. Immer geöffnet und bearbeitbar." },
+  "memoPlaceholder": { "message": "Notiz hier schreiben" },
+  "memoSaved": { "message": "Gespeichert" },
+  "memoSaving": { "message": "Speichern…" },
+  "memoSaveError": { "message": "Die Notiz konnte nicht gespeichert werden. Ihr Text steht noch in diesem Feld." },
+  "memoUnreadable": { "message": "Die gespeicherte Notiz kann auf diesem Gerät nicht entschlüsselt werden. Die Bearbeitung ist gesperrt, damit sie nicht überschrieben wird." },
+  "memoTooLarge": { "message": "Die Notiz ist zu groß und wurde nicht gespeichert. Kürzen Sie sie, damit sie ins Limit passt." },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ belegt",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "Synchronisierung ist aus. Die Notiz wird nur auf diesem PC gespeichert." },
+  "memoSyncWorking": { "message": "Synchronisierte Notiz wird geprüft…" },
+  "memoSyncReady": { "message": "Notiz im Browser-Sync-Speicher gespeichert." },
+  "memoSyncError": { "message": "Notizsynchronisierung fehlgeschlagen. Die lokale Notiz bleibt erhalten; neuer Versuch läuft." },
+  "memoSyncQuota": { "message": "Die Notiz überschreitet das Sync-Kontingent des Browsers. Sie wird nur auf diesem PC behalten." },
+  "memoSyncKeyNote": { "message": "Bei aktivierter Einstellungssynchronisierung wird der Schlüssel zusammen mit der Notiz synchronisiert. Jeder, der sich bei Ihrem Google-Konto anmelden kann, kann sie lesen." },
+  "memoConflict": { "message": "Von einem anderen PC ist eine abweichende Version der Notiz eingetroffen." },
+  "memoConflictAppend": { "message": "Am Ende anfügen" },
+  "memoConflictDiscard": { "message": "Verwerfen" },
+  "memoConflictSeparator": { "message": "----- Version des anderen PCs -----" },
+  "memoConflictLocal": { "message": "Die frühere Version der Notiz auf diesem PC wurde beiseitegelegt, weil von einem anderen PC eine neuere eingetroffen ist." },
+  "memoConflictSeparatorLocal": { "message": "----- Frühere Version dieses PCs -----" },
+  "memoEncryptedNote": { "message": "Auf diesem Gerät wird die Notiz mit AES-256-GCM verschlüsselt gespeichert." }
 }

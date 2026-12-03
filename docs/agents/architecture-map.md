@@ -21,7 +21,7 @@
 
 ## 設定キーと保存経路
 
-設定キーや保存経路を変更するときは、DESIGN.md の[任意の PC 間同期](../../DESIGN.md#任意のpc間同期)と[手動の設定バックアップ](../../DESIGN.md#手動の設定バックアップ)を読み、`src/background/settings-sync.js` の同期対象・競合解決単位と `src/lib/settings-backup.js` の許可リスト・既定値・検証規則を確認する。共有スクリプトの追加時は Chrome の `importScripts` と Firefox manifest の `background.scripts` の読み込み順を照合する。
+設定キーや保存経路を変更するときは、DESIGN.md の[任意の PC 間同期](../../DESIGN.md#任意のpc間同期)と[手動の設定バックアップ](../../DESIGN.md#手動の設定バックアップ)を読み、`src/background/settings-sync.js` の同期対象・競合解決単位と `src/lib/settings-backup.js` の許可リスト・既定値・検証規則を確認する。メモ帳（`memoVault` / `memoKey`）は許可リスト方式のバックアップに含めず、設定同期とは別系統の `src/background/memo-sync.js`（`vuora.memo.v1.`）が扱う（[docs/design/memo.md](../design/memo.md)）。共有スクリプトの追加時は Chrome の `importScripts` と Firefox manifest の `background.scripts` の読み込み順を照合する。
 
 ## Instagram
 
@@ -29,5 +29,5 @@
 
 ## popup と設定・ローカライズ
 
-- popup は 8 カテゴリをカスタムドロップダウンで切り替える。順序は `PopupTabs.ALL`、最後のタブは `POPUP_LAST_TAB` に永続化。サブタブ（調整の オーディオ / 映像 / Amazon、YouTube / Instagram のカテゴリ）は `POPUP_LAST_SUBTAB`（親タブ id → サブタブ id）に永続化し、`PopupTabs.normalizeSubTabs` で形を正規化、保存済み id が無ければ先頭にフォールバック。1 キーに複数タブ分が相乗りするので書き戻し前に storage の現在値を再取得してマージする。
+- popup は 9 カテゴリをカスタムドロップダウンで切り替える。順序は `PopupTabs.ALL`、最後のタブは `POPUP_LAST_TAB` に永続化。サブタブ（調整の オーディオ / 映像 / Amazon、YouTube / Instagram のカテゴリ）は `POPUP_LAST_SUBTAB`（親タブ id → サブタブ id）に永続化し、`PopupTabs.normalizeSubTabs` で形を正規化、保存済み id が無ければ先頭にフォールバック。1 キーに複数タブ分が相乗りするので書き戻し前に storage の現在値を再取得してマージする。
 - 設定は `chrome.storage.local` の boolean / 数値キー。UI は Chrome i18n API で 9 言語（en / ja / zh_CN / zh_TW / ko / es / fr / de / pt_BR。合う言語が無ければ英語）。`_locales/<言語>/messages.json`（`en` が正本）が単一情報源で、popup 静的テキストは `data-i18n`、動的テキストと content script の注入テキストは `chrome.i18n.getMessage()`、言語選択は `Localizer`（`src/shared/ui-localizer.js`）が担う。コードコメント / `console.log` は日本語のまま。

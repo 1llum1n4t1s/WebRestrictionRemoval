@@ -3,7 +3,7 @@
     "message": "PC 간 설정 동기화"
   },
   "settingsSyncDescription": {
-    "message": "각 PC에서 같은 브라우저에 같은 계정으로 로그인하고, 브라우저의 확장 프로그램 동기화를 켠 뒤 이 옵션을 켜세요. 켤 때는 기존 동기화 설정이 우선하며, 이후 충돌은 설정별로 더 최근의 업데이트 정보를 따릅니다. Chrome과 Firefox 간에는 동기화할 수 없습니다. 인증 정보, 전송 대상 계정, 색상 기록, 패널 위치는 이 PC에만 보관됩니다. 끄더라도 클라우드 데이터는 삭제되지 않습니다."
+    "message": "각 PC에서 같은 브라우저에 같은 계정으로 로그인하고, 브라우저의 확장 프로그램 동기화를 켠 뒤 이 옵션을 켜세요. 켤 때는 기존 동기화 설정이 우선하며, 이후 충돌은 설정별로 더 최근의 업데이트 정보를 따릅니다. Chrome과 Firefox 간에는 동기화할 수 없습니다. 인증 정보, 전송 대상 계정, 색상 기록, 패널 위치는 이 PC에만 보관됩니다. 끄더라도 클라우드 데이터는 삭제되지 않습니다. 메모(암호문과 키)도 함께 동기화됩니다."
   },
   "settingsSyncOff": {
     "message": "동기화가 꺼져 있습니다. 설정은 이 PC에 저장됩니다."
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "언어" },
   "languageSelectTitle": { "message": "언어(열려 있는 페이지는 새로고침 후 적용)" },
   "kagayoiSupportContact": { "message": "문의하기" },
-  "kagayoiSupportRate": { "message": "평가해 주세요!" }
+  "kagayoiSupportRate": { "message": "평가해 주세요!" },
+  "tabMemo": { "message": "메모" },
+  "memoIntro": { "message": "이 기기에 저장되는 메모 1개입니다. 항상 열려 있어 바로 편집할 수 있습니다." },
+  "memoPlaceholder": { "message": "여기에 메모를 입력하세요" },
+  "memoSaved": { "message": "저장됨" },
+  "memoSaving": { "message": "저장 중…" },
+  "memoSaveError": { "message": "메모를 저장하지 못했습니다. 입력한 내용은 이 입력란에 남아 있습니다." },
+  "memoUnreadable": { "message": "저장된 메모를 이 기기에서 복호화할 수 없습니다. 덮어쓰지 않도록 편집을 잠갔습니다." },
+  "memoTooLarge": { "message": "메모가 너무 커서 저장되지 않았습니다. 한도에 맞게 줄여 주세요." },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ 사용",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "동기화가 꺼져 있습니다. 메모는 이 PC에만 저장됩니다." },
+  "memoSyncWorking": { "message": "동기화된 메모를 확인하는 중…" },
+  "memoSyncReady": { "message": "메모를 브라우저 동기화 저장소에 저장했습니다." },
+  "memoSyncError": { "message": "메모 동기화에 실패했습니다. 로컬 메모는 유지되며 다시 시도 중입니다." },
+  "memoSyncQuota": { "message": "메모가 브라우저 동기화 용량을 초과했습니다. 이 PC에만 보관됩니다." },
+  "memoSyncKeyNote": { "message": "설정 동기화가 켜져 있으면 암호화 키도 메모와 함께 동기화되므로, Google 계정에 로그인할 수 있는 사람은 메모를 읽을 수 있습니다." },
+  "memoConflict": { "message": "다른 PC에서 다른 버전의 메모가 도착했습니다." },
+  "memoConflictAppend": { "message": "끝에 추가" },
+  "memoConflictDiscard": { "message": "버리기" },
+  "memoConflictSeparator": { "message": "----- 다른 PC의 버전 -----" },
+  "memoConflictLocal": { "message": "다른 PC에서 더 새로운 버전이 도착하여 이 PC의 이전 메모 버전을 따로 보관했습니다." },
+  "memoConflictSeparatorLocal": { "message": "----- 이 PC의 이전 버전 -----" },
+  "memoEncryptedNote": { "message": "이 기기에서는 메모를 AES-256-GCM으로 암호화하여 저장합니다." }
 }

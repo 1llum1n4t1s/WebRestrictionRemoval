@@ -2117,9 +2117,10 @@ const PopupTabs = Object.freeze({
   TIKTOK: "tiktok",
   X: "x",
   PICKER: "picker",
+  MEMO: "memo",
   SETTINGS: "settings",
-  /** UI の並び順と一致させる（矢印キー巡回の順序に使われる）。X は YouTube の次に置く。 */
-  ALL: Object.freeze(["tune", "youtube", "x", "instagram", "tiktok", "wikipedia", "picker", "settings"]),
+  /** UI の並び順と一致させる（矢印キー巡回の順序に使われる）。X は YouTube の次、メモは picker と settings の間に置く。 */
+  ALL: Object.freeze(["tune", "youtube", "x", "instagram", "tiktok", "wikipedia", "picker", "memo", "settings"]),
 
   /** タブ識別子のいずれかなら true */
   isValid(value) {

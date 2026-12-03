@@ -11,6 +11,10 @@
 | `test/kagayoi-support.test.js` | 同梱した問い合わせ部品と popup / manifest / プライバシーポリシーの契約・正本一致 |
 | `test/settings-backup.test.js` | 設定 JSON の往復・許可リスト・型と容量 |
 | `test/settings-sync.test.js` | 設定同期のオプトイン・競合解決・削除伝播・再起動回復・容量超過時の保持 |
+| `test/memo-crypto.test.js` | `MemoCrypto` の往復、AAD・改訂番号の改ざんと別鍵での復号失敗、容量上限、チャンク分割・結合 |
+| `test/memo-service.test.js` | メモの暗号化保存: 平文が storage に現れない、popup 以外の接続拒否、デバウンス保存・容量超過の拒否 |
+| `test/memo-sync.test.js` | メモ同期: 1 アップロード = `storage.sync.set` 1 回、古い更新印の無視、競合で全文が残る、鍵 ID 不一致、失敗時の再試行と local 保持 |
+| `test/popup-memo.test.js` | popup のメモ帳タブ: 表示・使用量・保存状態・競合帯の操作 |
 | `test/settings-application.test.js` | popup の部分更新・同期世代と保存キュー・音量設定の全ブーストタブ反映 |
 | `test/actions-loading.test.js` | 分割定義の読み込み順・依存閉包・再評価時の参照同一性 |
 | `test/localizer.test.js` | `Localizer` の文言差し込み・`chrome.i18n` 差し替えとフォールバック・storage 変更の反映 |

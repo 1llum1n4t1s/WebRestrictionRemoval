@@ -148,6 +148,10 @@
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M15 5v14" />
     </symbol>
+    <symbol id="ic-note" viewBox="0 0 24 24">
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M15 3v4h4M9 12h7M9 16h7" />
+    </symbol>
   </svg>
 
   <div class="popup-shell">
@@ -210,6 +214,12 @@
               role="option" aria-selected="false" aria-controls="panelPicker" tabindex="-1">
         <svg class="ic" aria-hidden="true"><use href="#ic-compass"></use></svg>
         <span class="category-option-name" data-i18n="tabPicker">カラーピッカー</span>
+        <span class="category-check" aria-hidden="true">✓</span>
+      </button>
+      <button type="button" id="tabMemo" class="category-option"
+              role="option" aria-selected="false" aria-controls="panelMemo" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-note"></use></svg>
+        <span class="category-option-name" data-i18n="tabMemo">メモ</span>
         <span class="category-check" aria-hidden="true">✓</span>
       </button>
       <button type="button" id="tabSettings" class="category-option"
@@ -873,6 +883,25 @@
 
     </div><!-- /panel.picker -->
 
+    <div class="panel panel--memo" id="panelMemo" role="region" aria-labelledby="tabMemo" hidden>
+    <section class="grp memo">
+      <p class="memo-note" data-i18n="memoIntro"></p>
+      <textarea id="memoText" class="memo-text" rows="10" spellcheck="false" autocorrect="off" autocapitalize="off" translate="no"
+                data-i18n-attr="placeholder:memoPlaceholder;aria-label:tabMemo"></textarea>
+      <p class="memo-meta"><span id="memoUsage" role="status"></span><span id="memoSaveState" role="status" aria-live="polite"></span></p>
+      <div id="memoConflict" class="memo-conflict" role="alert" hidden>
+        <p class="memo-note" data-i18n="memoConflict"></p>
+        <div class="memo-conflict-buttons">
+          <button type="button" id="memoConflictAppend" data-i18n="memoConflictAppend"></button>
+          <button type="button" id="memoConflictDiscard" data-i18n="memoConflictDiscard"></button>
+        </div>
+      </div>
+      <p id="memoSyncState" class="memo-note" role="status" aria-live="polite"></p>
+      <p class="memo-note" data-i18n="memoSyncKeyNote"></p>
+      <p class="memo-note" data-i18n="memoEncryptedNote"></p>
+    </section>
+    </div><!-- /panel.memo -->
+
     <div class="panel panel--settings" id="panelSettings" role="region" aria-labelledby="tabSettings" hidden>
     <section class="grp settings-sync" aria-labelledby="settingsSyncTitle">
       <label class="settings-sync-label" for="settingsSyncToggle">
@@ -922,6 +951,7 @@
   <script src="../lib/settings-backup.js"></script>
   <script src="settings-backup.js"></script>
   <script src="popup.js"></script>
+  <script src="memo.js"></script>
   <script src="settings-sync.js"></script>
   <script type="module" src="../shared/kagayoi-support-popup.js"></script>
   <script type="module" src="../shared/kagayoi-support-footer.js"></script>

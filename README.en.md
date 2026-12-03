@@ -2,7 +2,7 @@
 
 > [日本語版](README.md) もあります。
 
-A Chrome / Firefox extension that consolidates **13 features for comfortable browsing** into a single popup.
+A Chrome / Firefox extension that consolidates **14 features for comfortable browsing** into a single popup.
 All features start OFF — opt in only to what you need. Normal browsing assistance stays on-device; network requests run only for the features you explicitly enable or operate.
 The interface follows your browser's UI language (9 languages: English, Japanese, Simplified Chinese, Traditional Chinese, Korean, Spanish, French, German, and Brazilian Portuguese; English otherwise). You can also switch to a different language with the selector next to the popup title.
 
@@ -25,6 +25,7 @@ The interface follows your browser's UI language (9 languages: English, Japanese
 | 🔍 **Loupe** | Cursor-following circular magnifier — perfect for pausing a video and inspecting fine details |
 | 📖 **Wikipedia reading settings** | Rebuild Wikipedia articles around search, contents and reading. Adjust width, body and heading typefaces (including seven bundled fonts), size, line spacing and editor-inspired themes; use sticky contents, collapse article information, hide Appearance and reclaim its space, enlarge loaded images, and preview links and references. Switching off restores the original structure. No external viewer or new article fetches |
 | 🎨 **Color Picker** | Pick a color from the screen and copy as HEX / RGB / HSL, with up to 20 history entries |
+| 📝 **Memo** | A single note you can jot down in the popup (up to 24,576 bytes). Stored encrypted on this device; with settings sync ON, the ciphertext and its key are synced too, so anyone with access to your Google account can read it. Not included in settings export |
 
 > 📥 **Image download** is provided as a sub-feature of the Instagram / TikTok / X cleaners (overlays a download button on hover for post photos and video thumbnails). For X, enable the master toggle and the image download option under "Extras" in the X tab to save post images in original quality. Not available on YouTube.
 
@@ -40,7 +41,7 @@ Search for **"Vuora"** on the [Chrome Web Store](https://chrome.google.com/webst
 
 Search for **"Vuora"** on [addons.mozilla.org](https://addons.mozilla.org/).
 
-> **All 13 features work on Firefox.** The Volume Booster runs on a Firefox-only in-page audio pipeline (MediaElementSource): settings apply to all tabs automatically without opening the popup, and no tab-sharing banner appears. The only limitation: it has no effect on DRM-protected video sites (Netflix, Prime Video, DAZN, Disney+, etc.) — those videos still play normally.
+> **All 14 features work on Firefox.** The Volume Booster runs on a Firefox-only in-page audio pipeline (MediaElementSource): settings apply to all tabs automatically without opening the popup, and no tab-sharing banner appears. The only limitation: it has no effect on DRM-protected video sites (Netflix, Prime Video, DAZN, Disney+, etc.) — those videos still play normally.
 
 ---
 
@@ -57,7 +58,7 @@ Archive broadcast time appears outside the settings section in the same overlay.
 
 ### Popup tabs
 
-Use the category dropdown at the top to switch between eight tabs. Your last tab and subcategory are remembered.
+Use the category dropdown at the top to switch between nine tabs. Your last tab and subcategory are remembered.
 
 - **Tune**: Audio / Video / Amazon features and their settings
 - **YouTube**: 40 YouTube Enhancements sub-features
@@ -66,6 +67,7 @@ Use the category dropdown at the top to switch between eight tabs. Your last tab
 - **TikTok**: 3 TikTok cleaner sub-features
 - **Wikipedia**: Reading settings toggle, themes, typefaces, article display, and reading aids
 - **Color Picker**: Pick, enter, adjust, and copy colors + history
+- **Memo**: One encrypted note, always available (no master toggle)
 - **Settings**: Settings sync across PCs + settings export / import
 
 The YouTube / X / Instagram / TikTok / Wikipedia master toggles are in their respective tabs.

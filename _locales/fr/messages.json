@@ -3,7 +3,7 @@
     "message": "Synchroniser les réglages entre PC"
   },
   "settingsSyncDescription": {
-    "message": "Sur chaque PC, connectez-vous au même compte dans le même navigateur, activez la synchronisation des extensions dans le navigateur, puis activez cette option. À l’activation, les réglages déjà synchronisés ont priorité ; ensuite, en cas de conflit, la mise à jour la plus récente de chaque réglage l’emporte. Chrome et Firefox ne peuvent pas se synchroniser entre eux. L’authentification, les comptes de destination, l’historique des couleurs et la position des panneaux restent sur ce PC. Désactiver l’option ne supprime pas les données dans le cloud."
+    "message": "Sur chaque PC, connectez-vous au même compte dans le même navigateur, activez la synchronisation des extensions dans le navigateur, puis activez cette option. À l’activation, les réglages déjà synchronisés ont priorité ; ensuite, en cas de conflit, la mise à jour la plus récente de chaque réglage l’emporte. Chrome et Firefox ne peuvent pas se synchroniser entre eux. L’authentification, les comptes de destination, l’historique des couleurs et la position des panneaux restent sur ce PC. Désactiver l’option ne supprime pas les données dans le cloud. Les notes (texte chiffré et clé) sont également synchronisées."
   },
   "settingsSyncOff": {
     "message": "Synchronisation désactivée. Les réglages sont enregistrés sur ce PC."
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "Langue" },
   "languageSelectTitle": { "message": "Langue (les pages ouvertes se mettent à jour au rechargement)" },
   "kagayoiSupportContact": { "message": "Contacter le support" },
-  "kagayoiSupportRate": { "message": "Évaluez-nous !" }
+  "kagayoiSupportRate": { "message": "Évaluez-nous !" },
+  "tabMemo": { "message": "Note" },
+  "memoIntro": { "message": "Une seule note conservée sur cet appareil. Toujours ouverte et modifiable." },
+  "memoPlaceholder": { "message": "Écrivez une note ici" },
+  "memoSaved": { "message": "Enregistré" },
+  "memoSaving": { "message": "Enregistrement…" },
+  "memoSaveError": { "message": "Impossible d’enregistrer la note. Votre texte reste dans cette zone." },
+  "memoUnreadable": { "message": "La note enregistrée ne peut pas être déchiffrée sur cet appareil. La modification est verrouillée pour éviter de l’écraser." },
+  "memoTooLarge": { "message": "La note est trop volumineuse et n’a pas été enregistrée. Raccourcissez-la pour respecter la limite." },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ utilisés",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "La synchronisation est désactivée. La note est enregistrée uniquement sur ce PC." },
+  "memoSyncWorking": { "message": "Vérification de la note synchronisée…" },
+  "memoSyncReady": { "message": "Note enregistrée dans le stockage de synchronisation du navigateur." },
+  "memoSyncError": { "message": "Échec de la synchronisation de la note. La note locale est conservée ; nouvelle tentative en cours." },
+  "memoSyncQuota": { "message": "La note dépasse le quota de synchronisation du navigateur. Elle est conservée uniquement sur ce PC." },
+  "memoSyncKeyNote": { "message": "Lorsque la synchronisation des réglages est activée, la clé de chiffrement est synchronisée avec la note : toute personne pouvant se connecter à votre compte Google peut la lire." },
+  "memoConflict": { "message": "Une version différente de la note est arrivée depuis un autre PC." },
+  "memoConflictAppend": { "message": "Ajouter à la fin" },
+  "memoConflictDiscard": { "message": "Ignorer" },
+  "memoConflictSeparator": { "message": "----- Version de l’autre PC -----" },
+  "memoConflictLocal": { "message": "L’ancienne version de la note de ce PC a été mise de côté, car une version plus récente est arrivée d’un autre PC." },
+  "memoConflictSeparatorLocal": { "message": "----- Ancienne version de ce PC -----" },
+  "memoEncryptedNote": { "message": "Sur cet appareil, la note est enregistrée chiffrée avec AES-256-GCM." }
 }

@@ -38,6 +38,9 @@
       "src/lib/actions.js",
       "src/lib/settings-backup.js",
       "src/background/settings-sync.js",
+      "src/lib/memo-crypto.js",
+      "src/background/memo-service.js",
+      "src/background/memo-sync.js",
       "src/background/background.js"
     ]
   },

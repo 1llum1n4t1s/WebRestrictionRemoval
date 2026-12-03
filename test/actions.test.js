@@ -813,8 +813,8 @@ describe("ColorPicker.hexToPaletteHsv", () => {
 // ---------- PopupTabs ----------
 
 describe("PopupTabs", () => {
-  it("has 8 tabs (the single source for the documents)", () => {
-    assert.equal(G.PopupTabs.ALL.length, 8);
+  it("has 9 tabs (the single source for the documents)", () => {
+    assert.equal(G.PopupTabs.ALL.length, 9);
   });
 
   it("every listed tab is valid", () => {
@@ -1019,8 +1019,8 @@ describe("webstore/store-assets.json", () => {
   // 全言語の文言が同じ件数を示す（訳し漏れ・件数だけの更新漏れを検知）
   const missing = (texts, count) => texts.filter((text) => !text.includes(String(count)));
 
-  it("the hero chip says 13 features in every language", () => {
-    assert.deepStrictEqual(missing(variants(hero.chips[0]), 13), []);
+  it("the hero chip says 14 features in every language", () => {
+    assert.deepStrictEqual(missing(variants(hero.chips[0]), 14), []);
   });
 
   it("the YouTube slide says the SearchFixer feature count in every language", () => {
@@ -1031,8 +1031,8 @@ describe("webstore/store-assets.json", () => {
     assert.deepStrictEqual(missing(variants(picker.body), G.ColorPicker.HISTORY_LIMIT), []);
   });
 
-  it("the tile tagline says 13 features", () => {
-    assert.equal(cfg.tiles.tagline.includes("13"), true);
+  it("the tile tagline says 14 features", () => {
+    assert.equal(cfg.tiles.tagline.includes("14"), true);
   });
 
   it("the hero text has 9 languages", () => {

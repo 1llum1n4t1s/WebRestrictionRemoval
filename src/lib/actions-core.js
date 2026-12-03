@@ -194,6 +194,16 @@ const StorageKeys = Object.freeze({
   UI_MESSAGES: "uiMessages",
   /** `uiMessages` を作ったときの拡張機能の版。更新で文言が変わったら、新しい版の文言へ作り直す判定に使う。 */
   UI_VERSION: "uiMessagesVersion",
+  /** メモ帳: 暗号化済みの保管庫（local。`{v, keyId, rev, stamp, iv, ct}`）。平文は保存しない。設定バックアップ対象外。 */
+  MEMO_VAULT: "memoVault",
+  /** メモ帳: 暗号鍵（local。`{keyId, raw(base64)}`）。設定同期 ON のときは同期にも載せる。 */
+  MEMO_KEY: "memoKey",
+  /** メモ帳: 同期の内部状態（端末 ID・最後に送受信した rev など）。 */
+  MEMO_SYNC_STATE: "_memoSyncState",
+  /** メモ帳: 同期の状態表示用 ("off" | "working" | "ready" | "error" | "quota") */
+  MEMO_SYNC_STATUS: "memoSyncStatus",
+  /** メモ帳: 同期で競合して負けた側の暗号文の退避先。popup が追加 / 破棄を提示する。 */
+  MEMO_CONFLICT: "memoConflict",
 });
 
   globalThis.Actions = Actions;

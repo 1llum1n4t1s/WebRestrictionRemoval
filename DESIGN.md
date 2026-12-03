@@ -6,7 +6,7 @@ Vuora の設計の正本の要約です。利用方法は [README.md](README.md)
 
 ## 目的と範囲
 
-Manifest V3 の Chrome / Firefox 拡張機能です。YouTube・Amazon・Instagram・TikTok・X と汎用動画ページの閲覧支援、音量処理、ルーペ、カラーピッカーを1つのポップアップに統合します。12機能が独立マスタートグルを持ち、初期値はすべて OFF です。
+Manifest V3 の Chrome / Firefox 拡張機能です。YouTube・Amazon・Instagram・TikTok・X と汎用動画ページの閲覧支援、音量処理、ルーペ、カラーピッカーを1つのポップアップに統合します。カラーピッカーとメモ帳を加えた14機能のうち、12機能が独立マスタートグルを持ち、初期値はすべて OFF です（カラーピッカーとメモ帳は popup タブとして常時利用可）。
 
 ## 主要部品と責務
 
@@ -20,6 +20,10 @@ popup（設定 UI）、background（sender 検証・設定配布・権限処理�
 
 明示的に ON にした端末だけが、設定キーを `storage.sync` と項目単位の LWW で照合します。削除は tombstone を残し、認証・履歴・表示位置は対象外です。詳細は [任意のPC間同期](docs/design/settings-sync.md)。
 
+### メモ帳
+
+popup の常時利用できるタブで、メモは 1 つです。本文は端末内で AES-256-GCM の暗号文だけを保存し、設定同期が ON のときは暗号文と鍵も別系統で `storage.sync` へ載せます。鍵も同期するため、Google アカウントにアクセスできる人には読めます。詳細は [メモ帳](docs/design/memo.md)。
+
 ### 手動の設定バックアップ
 
 許可リスト方式のJSONを書き出し、読み込み時は popup と background が同じ検証を行い、`import:` 世代で保存します。詳細は [手動の設定バックアップ](docs/design/settings-backup.md)。
@@ -30,7 +34,7 @@ Chrome は tabCapture と offscreen、Firefox は MediaElementSource を使い�
 
 ## 重要な不変条件
 
-マスタートグルは既定 OFF、両 manifest の content scripts は一致、message は `SenderCheck` で検証、context 失効時は注入物を撤去、文言は `chrome.i18n` 経由、実行コードは同梱のみ、外部通信はプライバシーポリシーの6例外だけ、版は `v<version>` タグで公開します。詳細は [重要な不変条件](docs/design/invariants.md)。
+マスタートグルは既定 OFF、両 manifest の content scripts は一致、message は `SenderCheck` で検証、context 失効時は注入物を撤去、文言は `chrome.i18n` 経由、実行コードは同梱のみ、メモ帳の平文は保存・同期しない、外部通信はプライバシーポリシーの6例外だけ、版は `v<version>` タグで公開します。詳細は [重要な不変条件](docs/design/invariants.md)。
 
 ## 採用した設計判断
 

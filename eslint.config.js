@@ -41,6 +41,7 @@ const ACTIONS_GLOBALS = {
   WikipediaReader: "readonly",
   ColorPicker: "readonly",
   PopupTabs: "readonly",
+  MemoCrypto: "readonly",       // src/lib/memo-crypto.js
   // /rere B1-007/B2-I002/D-002 + B1-004/B2-I001/D-001 で追加した共通モジュール
   ScanRunner: "readonly",       // src/lib/scan-runner.js
   AudioPipeline: "readonly",    // src/lib/audio-pipeline.js

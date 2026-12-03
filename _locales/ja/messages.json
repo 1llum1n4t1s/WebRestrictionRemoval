@@ -3,7 +3,7 @@
     "message": "複数PC間で設定を同期"
   },
   "settingsSyncDescription": {
-    "message": "各PCで同じブラウザの同じアカウントにログインし、ブラウザ側の拡張機能の同期と、この設定をONにしてください。初回は保存済みの同期設定を優先し、その後は項目ごとに更新情報が新しい設定を採用します。ChromeとFirefoxの間では同期できません。認証情報・送信先アカウント・採色履歴・画面位置は同期しません。OFFにしても同期先のデータは残ります。"
+    "message": "各PCで同じブラウザの同じアカウントにログインし、ブラウザ側の拡張機能の同期と、この設定をONにしてください。初回は保存済みの同期設定を優先し、その後は項目ごとに更新情報が新しい設定を採用します。ChromeとFirefoxの間では同期できません。認証情報・送信先アカウント・採色履歴・画面位置は同期しません。OFFにしても同期先のデータは残ります。 メモ（暗号文と鍵）も同期されます。"
   },
   "settingsSyncOff": {
     "message": "同期はOFFです。このPC内に設定を保存します。"
@@ -785,5 +785,33 @@
   "languageSelectLabel": { "message": "言語" },
   "languageSelectTitle": { "message": "言語（開いているページは再読み込みで反映）" },
   "kagayoiSupportContact": { "message": "お問い合わせ" },
-  "kagayoiSupportRate": { "message": "評価をお願いします！" }
+  "kagayoiSupportRate": { "message": "評価をお願いします！" },
+  "tabMemo": { "message": "メモ" },
+  "memoIntro": { "message": "この端末に保存される 1 つのメモです。常に開いたまま編集できます。" },
+  "memoPlaceholder": { "message": "ここにメモを書く" },
+  "memoSaved": { "message": "保存しました" },
+  "memoSaving": { "message": "保存中…" },
+  "memoSaveError": { "message": "メモを保存できませんでした。入力内容はこの欄に残っています。" },
+  "memoUnreadable": { "message": "保存されたメモをこの端末で復号できません。上書きを防ぐため、編集を止めています。" },
+  "memoTooLarge": { "message": "メモが大きすぎるため保存されませんでした。上限に収まるよう短くしてください。" },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ 使用",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "同期はオフです。メモはこの PC にだけ保存されます。" },
+  "memoSyncWorking": { "message": "同期されたメモを確認中…" },
+  "memoSyncReady": { "message": "メモをブラウザーの同期ストレージに保存しました。" },
+  "memoSyncError": { "message": "メモの同期に失敗しました。ローカルのメモは保持され、再試行しています。" },
+  "memoSyncQuota": { "message": "メモがブラウザーの同期容量を超えています。この PC にだけ保持されます。" },
+  "memoSyncKeyNote": { "message": "設定の同期がオンのとき、暗号鍵もメモと一緒に同期されます。そのため、Google アカウントにログインできる人はメモを読めます。" },
+  "memoConflict": { "message": "別の PC から異なる版のメモが届きました。" },
+  "memoConflictAppend": { "message": "末尾に追加" },
+  "memoConflictDiscard": { "message": "破棄" },
+  "memoConflictSeparator": { "message": "----- 別の PC の版 -----" },
+  "memoConflictLocal": { "message": "別の PC から新しい版が届いたため、この PC の以前の版のメモを退避しました。" },
+  "memoConflictSeparatorLocal": { "message": "----- この PC の以前の版 -----" },
+  "memoEncryptedNote": { "message": "この端末内ではメモを AES-256-GCM で暗号化して保存します。" }
 }

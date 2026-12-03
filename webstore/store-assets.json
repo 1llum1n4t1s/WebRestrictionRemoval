@@ -81,15 +81,15 @@
       },
       "chips": [
         {
-          "en": "13 tools, one popup",
-          "ja": "1つのポップアップに13機能",
-          "zh_TW": "13項功能整合於同一面板",
-          "de": "13 Werkzeuge, ein Popup",
-          "zh_CN": "13项功能集于同一面板",
-          "ko": "팝업 하나에 13가지 기능",
-          "es": "13 herramientas en un solo popup",
-          "fr": "13 outils dans une seule fenêtre",
-          "pt_BR": "13 ferramentas em um só popup"
+          "en": "14 tools, one popup",
+          "ja": "1つのポップアップに14機能",
+          "zh_TW": "14項功能整合於同一面板",
+          "de": "14 Werkzeuge, ein Popup",
+          "zh_CN": "14项功能集于同一面板",
+          "ko": "팝업 하나에 14가지 기능",
+          "es": "14 herramientas en un solo popup",
+          "fr": "14 outils dans une seule fenêtre",
+          "pt_BR": "14 ferramentas em um só popup"
         },
         {
           "en": "Everything off until you opt in",
@@ -234,7 +234,7 @@
     }
   ],
   "tiles": {
-    "tagline": "13 browsing tools in one popup",
+    "tagline": "14 browsing tools in one popup",
     "capture": "popup-tune"
   }
 }

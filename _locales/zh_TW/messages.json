@@ -3,7 +3,7 @@
     "message": "在多部電腦間同步設定"
   },
   "settingsSyncDescription": {
-    "message": "請在每部電腦上使用同一瀏覽器登入相同帳戶、在瀏覽器中啟用擴充功能同步，並開啟此選項。啟用時會優先採用已同步的設定；之後若發生衝突，則依各項設定的較新更新資訊為準。Chrome 與 Firefox 之間無法互相同步。驗證資訊、目標帳戶、色彩記錄與面板位置只保留在本機。關閉此選項不會刪除雲端資料。"
+    "message": "請在每部電腦上使用同一瀏覽器登入相同帳戶、在瀏覽器中啟用擴充功能同步，並開啟此選項。啟用時會優先採用已同步的設定；之後若發生衝突，則依各項設定的較新更新資訊為準。Chrome 與 Firefox 之間無法互相同步。驗證資訊、目標帳戶、色彩記錄與面板位置只保留在本機。關閉此選項不會刪除雲端資料。 備忘錄（密文與金鑰）也會同步。"
   },
   "settingsSyncOff": {
     "message": "同步已關閉。設定儲存於本機。"
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "語言" },
   "languageSelectTitle": { "message": "語言（已開啟的頁面需重新整理後生效）" },
   "kagayoiSupportContact": { "message": "聯絡支援" },
-  "kagayoiSupportRate": { "message": "請為我們評分！" }
+  "kagayoiSupportRate": { "message": "請為我們評分！" },
+  "tabMemo": { "message": "備忘錄" },
+  "memoIntro": { "message": "儲存在此裝置上的一則備忘錄。永遠保持開啟，可隨時編輯。" },
+  "memoPlaceholder": { "message": "在此輸入備忘錄" },
+  "memoSaved": { "message": "已儲存" },
+  "memoSaving": { "message": "儲存中…" },
+  "memoSaveError": { "message": "無法儲存備忘錄。您輸入的內容仍保留在此輸入框中。" },
+  "memoUnreadable": { "message": "無法在此裝置上解密已儲存的備忘錄。為避免被覆寫，已鎖定編輯。" },
+  "memoTooLarge": { "message": "備忘錄過大，未能儲存。請縮短內容以符合上限。" },
+  "memoUsage": {
+    "message": "已使用 $USED$ / $LIMIT$",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "同步已關閉。備忘錄僅儲存在此電腦上。" },
+  "memoSyncWorking": { "message": "正在檢查已同步的備忘錄…" },
+  "memoSyncReady": { "message": "備忘錄已儲存到瀏覽器同步儲存空間。" },
+  "memoSyncError": { "message": "備忘錄同步失敗。本機備忘錄已保留，正在重試。" },
+  "memoSyncQuota": { "message": "備忘錄超出瀏覽器同步配額，僅保留在此電腦上。" },
+  "memoSyncKeyNote": { "message": "開啟設定同步後，加密金鑰會與備忘錄一起同步，因此能登入您 Google 帳戶的人都可以讀取。" },
+  "memoConflict": { "message": "另一台電腦傳來了不同版本的備忘錄。" },
+  "memoConflictAppend": { "message": "附加到結尾" },
+  "memoConflictDiscard": { "message": "捨棄" },
+  "memoConflictSeparator": { "message": "----- 另一台電腦的版本 -----" },
+  "memoConflictLocal": { "message": "由於另一台電腦傳來了較新的版本，本機先前版本的備忘錄已另行保留。" },
+  "memoConflictSeparatorLocal": { "message": "----- 本機先前的版本 -----" },
+  "memoEncryptedNote": { "message": "在此裝置上，備忘錄以 AES-256-GCM 加密儲存。" }
 }

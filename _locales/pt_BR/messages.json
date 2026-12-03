@@ -3,7 +3,7 @@
     "message": "Sincronizar configurações entre PCs"
   },
   "settingsSyncDescription": {
-    "message": "Em cada PC, entre na mesma conta no mesmo navegador, ative a sincronização de extensões no navegador e ligue esta opção. Ao ativar, as configurações já sincronizadas têm prioridade; os conflitos seguintes usam a atualização mais recente de cada configuração. Chrome e Firefox não sincronizam entre si. Autenticação, contas de destino, histórico de cores e posições dos painéis ficam neste PC. Desativar não exclui os dados na nuvem."
+    "message": "Em cada PC, entre na mesma conta no mesmo navegador, ative a sincronização de extensões no navegador e ligue esta opção. Ao ativar, as configurações já sincronizadas têm prioridade; os conflitos seguintes usam a atualização mais recente de cada configuração. Chrome e Firefox não sincronizam entre si. Autenticação, contas de destino, histórico de cores e posições dos painéis ficam neste PC. Desativar não exclui os dados na nuvem. As notas (texto cifrado e chave) também são sincronizadas."
   },
   "settingsSyncOff": {
     "message": "Sincronização desativada. As configurações ficam salvas neste PC."
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "Idioma" },
   "languageSelectTitle": { "message": "Idioma (páginas abertas atualizam ao recarregar)" },
   "kagayoiSupportContact": { "message": "Falar com o suporte" },
-  "kagayoiSupportRate": { "message": "Avalie-nos!" }
+  "kagayoiSupportRate": { "message": "Avalie-nos!" },
+  "tabMemo": { "message": "Nota" },
+  "memoIntro": { "message": "Uma única nota guardada neste dispositivo. Sempre aberta e editável." },
+  "memoPlaceholder": { "message": "Escreva uma nota aqui" },
+  "memoSaved": { "message": "Salvo" },
+  "memoSaving": { "message": "Salvando…" },
+  "memoSaveError": { "message": "Não foi possível salvar a nota. Seu texto continua nesta caixa." },
+  "memoUnreadable": { "message": "A nota salva não pode ser descriptografada neste dispositivo. A edição está bloqueada para não sobrescrevê-la." },
+  "memoTooLarge": { "message": "A nota é grande demais e não foi salva. Reduza-a para caber no limite." },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ usados",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "A sincronização está desativada. A nota é salva somente neste PC." },
+  "memoSyncWorking": { "message": "Verificando a nota sincronizada…" },
+  "memoSyncReady": { "message": "Nota salva no armazenamento de sincronização do navegador." },
+  "memoSyncError": { "message": "Falha ao sincronizar a nota. A nota local foi mantida; tentando novamente." },
+  "memoSyncQuota": { "message": "A nota excede a cota de sincronização do navegador. Ela é mantida somente neste PC." },
+  "memoSyncKeyNote": { "message": "Com a sincronização de configurações ativada, a chave de criptografia é sincronizada junto com a nota, então qualquer pessoa que possa entrar na sua conta do Google pode lê-la." },
+  "memoConflict": { "message": "Chegou de outro PC uma versão diferente da nota." },
+  "memoConflictAppend": { "message": "Adicionar ao final" },
+  "memoConflictDiscard": { "message": "Descartar" },
+  "memoConflictSeparator": { "message": "----- Versão do outro PC -----" },
+  "memoConflictLocal": { "message": "A versão anterior da nota neste PC foi guardada à parte porque chegou uma mais recente de outro PC." },
+  "memoConflictSeparatorLocal": { "message": "----- Versão anterior deste PC -----" },
+  "memoEncryptedNote": { "message": "Neste dispositivo, a nota é salva criptografada com AES-256-GCM." }
 }

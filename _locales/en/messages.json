@@ -3,7 +3,7 @@
     "message": "Sync settings across PCs"
   },
   "settingsSyncDescription": {
-    "message": "On each PC, sign in to the same account in the same browser, enable extension sync in the browser, and turn this option on. Existing synced settings take priority when enabling; subsequent conflicts use the newer update information for each setting. Chrome and Firefox cannot sync with each other. Authentication, destination accounts, color history, and panel positions stay on this PC. Turning this off does not delete cloud data."
+    "message": "On each PC, sign in to the same account in the same browser, enable extension sync in the browser, and turn this option on. Existing synced settings take priority when enabling; subsequent conflicts use the newer update information for each setting. Chrome and Firefox cannot sync with each other. Authentication, destination accounts, color history, and panel positions stay on this PC. Turning this off does not delete cloud data. Notes (ciphertext and key) are also synced."
   },
   "settingsSyncOff": {
     "message": "Sync is off. Settings are saved on this PC."
@@ -786,5 +786,33 @@
   "languageSelectLabel": { "message": "Language" },
   "languageSelectTitle": { "message": "Language. Open pages need a reload to update." },
   "kagayoiSupportContact": { "message": "Contact support" },
-  "kagayoiSupportRate": { "message": "Please rate us!" }
+  "kagayoiSupportRate": { "message": "Please rate us!" },
+  "tabMemo": { "message": "Memo" },
+  "memoIntro": { "message": "A single note kept on this device. Always open and editable." },
+  "memoPlaceholder": { "message": "Write a note here" },
+  "memoSaved": { "message": "Saved" },
+  "memoSaving": { "message": "Saving…" },
+  "memoSaveError": { "message": "Could not save the note. Your text is still in this box." },
+  "memoUnreadable": { "message": "The saved note cannot be decrypted on this device. Editing is locked so it is not overwritten." },
+  "memoTooLarge": { "message": "The note is too large and was not saved. Shorten it to fit the limit." },
+  "memoUsage": {
+    "message": "$USED$ / $LIMIT$ used",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "Sync is off. The note is saved on this PC only." },
+  "memoSyncWorking": { "message": "Checking the synced note…" },
+  "memoSyncReady": { "message": "Note synced to browser sync storage." },
+  "memoSyncError": { "message": "Note sync failed. The local note is kept; retrying." },
+  "memoSyncQuota": { "message": "The note exceeds the browser sync quota. It is kept on this PC only." },
+  "memoSyncKeyNote": { "message": "When settings sync is on, the encryption key is synced together with the note, so anyone who can sign in to your Google account can read it." },
+  "memoConflict": { "message": "A different version of the note arrived from another PC." },
+  "memoConflictAppend": { "message": "Append to end" },
+  "memoConflictDiscard": { "message": "Discard" },
+  "memoConflictSeparator": { "message": "----- Other PC version -----" },
+  "memoConflictLocal": { "message": "Your earlier version of the note on this PC was kept aside because a newer one arrived from another PC." },
+  "memoConflictSeparatorLocal": { "message": "----- Earlier version on this PC -----" },
+  "memoEncryptedNote": { "message": "On this device the note is stored encrypted with AES-256-GCM." }
 }

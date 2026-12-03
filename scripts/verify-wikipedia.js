@@ -164,7 +164,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
       await popup.screenshot({ path: path.join(output, "category-dropdown-" + theme + ".png") });
       const fits = await popup.$eval("#categoryMenu", el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; });
       assert.equal(fits, true, "一覧はポップアップ内に収まる");
-      assert.equal(await popup.$eval("#categoryMenu", el => el.scrollHeight <= el.clientHeight), true, "8カテゴリを一覧できる");
+      assert.equal(await popup.$eval("#categoryMenu", el => el.scrollHeight <= el.clientHeight), true, "9カテゴリを一覧できる");
       await popup.keyboard.press("Escape");
     }
     await popup.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);

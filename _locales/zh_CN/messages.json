@@ -3,7 +3,7 @@
     "message": "在多台电脑间同步设置"
   },
   "settingsSyncDescription": {
-    "message": "在每台电脑上，请在同一浏览器中登录同一账号，在浏览器中启用扩展同步，并开启此选项。启用时以已同步的设置为准；之后发生冲突时，每项设置以更新信息较新者为准。Chrome 与 Firefox 之间无法互相同步。认证信息、目标账号、颜色历史和面板位置仅保留在本机。关闭此选项不会删除云端数据。"
+    "message": "在每台电脑上，请在同一浏览器中登录同一账号，在浏览器中启用扩展同步，并开启此选项。启用时以已同步的设置为准；之后发生冲突时，每项设置以更新信息较新者为准。Chrome 与 Firefox 之间无法互相同步。认证信息、目标账号、颜色历史和面板位置仅保留在本机。关闭此选项不会删除云端数据。 备忘录（密文和密钥）也会同步。"
   },
   "settingsSyncOff": {
     "message": "同步已关闭。设置保存在本机。"
@@ -1700,5 +1700,33 @@
   "languageSelectLabel": { "message": "语言" },
   "languageSelectTitle": { "message": "语言（已打开的页面需刷新后生效）" },
   "kagayoiSupportContact": { "message": "联系支持" },
-  "kagayoiSupportRate": { "message": "请给我们评分！" }
+  "kagayoiSupportRate": { "message": "请给我们评分！" },
+  "tabMemo": { "message": "备忘录" },
+  "memoIntro": { "message": "保存在此设备上的一条备忘录。始终处于打开状态，可随时编辑。" },
+  "memoPlaceholder": { "message": "在此输入备忘录" },
+  "memoSaved": { "message": "已保存" },
+  "memoSaving": { "message": "正在保存…" },
+  "memoSaveError": { "message": "无法保存备忘录。您输入的内容仍保留在此输入框中。" },
+  "memoUnreadable": { "message": "无法在此设备上解密已保存的备忘录。为避免被覆盖，已锁定编辑。" },
+  "memoTooLarge": { "message": "备忘录过大，未能保存。请缩短内容以符合上限。" },
+  "memoUsage": {
+    "message": "已用 $USED$ / $LIMIT$",
+    "placeholders": {
+      "used": { "content": "$1", "example": "1,024" },
+      "limit": { "content": "$2", "example": "24,576" }
+    }
+  },
+  "memoSyncOff": { "message": "同步已关闭。备忘录仅保存在此电脑上。" },
+  "memoSyncWorking": { "message": "正在检查已同步的备忘录…" },
+  "memoSyncReady": { "message": "备忘录已保存到浏览器同步存储。" },
+  "memoSyncError": { "message": "备忘录同步失败。本地备忘录已保留，正在重试。" },
+  "memoSyncQuota": { "message": "备忘录超出浏览器同步配额，仅保留在此电脑上。" },
+  "memoSyncKeyNote": { "message": "开启设置同步后，加密密钥会与备忘录一起同步，因此能登录您 Google 账号的人都可以读取。" },
+  "memoConflict": { "message": "另一台电脑发来了不同版本的备忘录。" },
+  "memoConflictAppend": { "message": "追加到末尾" },
+  "memoConflictDiscard": { "message": "放弃" },
+  "memoConflictSeparator": { "message": "----- 另一台电脑的版本 -----" },
+  "memoConflictLocal": { "message": "由于另一台电脑发来了更新的版本，本机之前版本的备忘录已被另行保留。" },
+  "memoConflictSeparatorLocal": { "message": "----- 本机之前的版本 -----" },
+  "memoEncryptedNote": { "message": "在此设备上，备忘录以 AES-256-GCM 加密保存。" }
 }
