@@ -294,7 +294,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
    style.opacity==='1' && style.backgroundColor!=='rgba(0, 0, 0, 0)' && status.checkVisibility();
  });
  assert.equal(await visibleError(),true);
- assert.equal(await check(()=>document.querySelector('#statusMsg').textContent),'⚠️ Could not save or apply settings');
+ assert.equal(await check(()=>document.querySelector('#statusMsg').textContent),'Could not save or apply settings');
  await page.screenshot({path:path.join(output,"error-top.png")});
  await check(()=>window.scrollTo(0,(document.documentElement.scrollHeight-window.innerHeight)/2));
  assert.ok(await check(()=>window.scrollY)>0);

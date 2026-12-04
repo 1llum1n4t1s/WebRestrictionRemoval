@@ -248,19 +248,19 @@
     "message": "Ajuste el diámetro de la lente entre 150 y 1000 px."
   },
   "loupeErrorInvalidTab": {
-    "message": "⚠ No se puede leer la pestaña"
+    "message": "No se puede leer la pestaña"
   },
   "loupeErrorUnsupportedPage": {
-    "message": "⚠ La lupa no está disponible en esta página"
+    "message": "La lupa no está disponible en esta página"
   },
   "loupeErrorPermission": {
-    "message": "⚠ Error de permisos"
+    "message": "Error de permisos"
   },
   "loupeErrorQuota": {
-    "message": "⚠ Límite de capturas superado"
+    "message": "Límite de capturas superado"
   },
   "loupeErrorUnknown": {
-    "message": "⚠ No se pudo iniciar la lupa"
+    "message": "No se pudo iniciar la lupa"
   },
   "amazonDeliveryMaster": {
     "message": "Total mensual de Suscríbete y ahorra"
@@ -753,34 +753,34 @@
     "message": "  /  "
   },
   "applyError": {
-    "message": "⚠️ No se pudieron guardar o aplicar los ajustes"
+    "message": "No se pudieron guardar o aplicar los ajustes"
   },
   "volumeErrorInvalidTab": {
-    "message": "⚠ No se puede leer la pestaña"
+    "message": "No se puede leer la pestaña"
   },
   "volumeErrorOffscreenUnavailable": {
-    "message": "⚠ No se puede iniciar el procesador interno"
+    "message": "No se puede iniciar el procesador interno"
   },
   "volumeErrorInvalidStream": {
-    "message": "⚠ No se puede capturar el audio"
+    "message": "No se puede capturar el audio"
   },
   "volumeErrorTabClosed": {
-    "message": "⚠ La pestaña se cerró"
+    "message": "La pestaña se cerró"
   },
   "volumeErrorUserGesture": {
-    "message": "⚠ Solo se puede cambiar con la ventana emergente abierta"
+    "message": "Solo se puede cambiar con la ventana emergente abierta"
   },
   "volumeErrorUnsupportedPage": {
-    "message": "⚠ No compatible con esta página"
+    "message": "No compatible con esta página"
   },
   "volumeErrorPermission": {
-    "message": "⚠ Error de permisos"
+    "message": "Error de permisos"
   },
   "volumeErrorUnknown": {
-    "message": "⚠ No se pudo cambiar el volumen"
+    "message": "No se pudo cambiar el volumen"
   },
   "volumeErrorCommunication": {
-    "message": "⚠ Error de comunicación"
+    "message": "Error de comunicación"
   },
   "amazonTotalText": {
     "message": "Total"
@@ -1700,7 +1700,7 @@
   "languageSelectLabel": { "message": "Idioma" },
   "languageSelectTitle": { "message": "Idioma (las páginas abiertas se actualizan al recargar)" },
   "kagayoiSupportContact": { "message": "Contactar con soporte" },
-  "kagayoiSupportRate": { "message": "¡Déjenos su valoración!" },
+  "kagayoiSupportRate": { "message": "Valorar Vuora" },
   "tabMemo": { "message": "Nota" },
   "memoIntro": { "message": "Una única nota guardada en este dispositivo. Siempre abierta y editable." },
   "memoPlaceholder": { "message": "Escribe una nota aquí" },

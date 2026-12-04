@@ -248,19 +248,19 @@
     "message": "在 150 至 1000 px 之间调整镜头直径。"
   },
   "loupeErrorInvalidTab": {
-    "message": "⚠ 无法读取标签页"
+    "message": "无法读取标签页"
   },
   "loupeErrorUnsupportedPage": {
-    "message": "⚠ 此页面无法使用放大镜"
+    "message": "此页面无法使用放大镜"
   },
   "loupeErrorPermission": {
-    "message": "⚠ 权限错误"
+    "message": "权限错误"
   },
   "loupeErrorQuota": {
-    "message": "⚠ 已超出截取频率限制"
+    "message": "已超出截取频率限制"
   },
   "loupeErrorUnknown": {
-    "message": "⚠ 无法启动放大镜"
+    "message": "无法启动放大镜"
   },
   "amazonDeliveryMaster": {
     "message": "Subscribe & Save 月度合计"
@@ -753,34 +753,34 @@
     "message": "  /  "
   },
   "applyError": {
-    "message": "⚠️ 无法保存或应用设置"
+    "message": "无法保存或应用设置"
   },
   "volumeErrorInvalidTab": {
-    "message": "⚠ 无法读取标签页"
+    "message": "无法读取标签页"
   },
   "volumeErrorOffscreenUnavailable": {
-    "message": "⚠ 无法启动内部处理器"
+    "message": "无法启动内部处理器"
   },
   "volumeErrorInvalidStream": {
-    "message": "⚠ 无法捕获音频"
+    "message": "无法捕获音频"
   },
   "volumeErrorTabClosed": {
-    "message": "⚠ 标签页已关闭"
+    "message": "标签页已关闭"
   },
   "volumeErrorUserGesture": {
-    "message": "⚠ 仅在弹出窗口打开时可更改"
+    "message": "仅在弹出窗口打开时可更改"
   },
   "volumeErrorUnsupportedPage": {
-    "message": "⚠ 此页面不支持"
+    "message": "此页面不支持"
   },
   "volumeErrorPermission": {
-    "message": "⚠ 权限错误"
+    "message": "权限错误"
   },
   "volumeErrorUnknown": {
-    "message": "⚠ 无法更新音量"
+    "message": "无法更新音量"
   },
   "volumeErrorCommunication": {
-    "message": "⚠ 通信错误"
+    "message": "通信错误"
   },
   "amazonTotalText": {
     "message": "合计"
@@ -1700,7 +1700,7 @@
   "languageSelectLabel": { "message": "语言" },
   "languageSelectTitle": { "message": "语言（已打开的页面需刷新后生效）" },
   "kagayoiSupportContact": { "message": "联系支持" },
-  "kagayoiSupportRate": { "message": "请给我们评分！" },
+  "kagayoiSupportRate": { "message": "为 Vuora 评分" },
   "tabMemo": { "message": "备忘录" },
   "memoIntro": { "message": "保存在此设备上的一条备忘录。始终处于打开状态，可随时编辑。" },
   "memoPlaceholder": { "message": "在此输入备忘录" },

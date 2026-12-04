@@ -248,19 +248,19 @@
     "message": "렌즈 지름을 150~1000px 사이에서 조정합니다."
   },
   "loupeErrorInvalidTab": {
-    "message": "⚠ 탭을 읽을 수 없음"
+    "message": "탭을 읽을 수 없음"
   },
   "loupeErrorUnsupportedPage": {
-    "message": "⚠ 이 페이지에서는 돋보기를 사용할 수 없음"
+    "message": "이 페이지에서는 돋보기를 사용할 수 없음"
   },
   "loupeErrorPermission": {
-    "message": "⚠ 권한 오류"
+    "message": "권한 오류"
   },
   "loupeErrorQuota": {
-    "message": "⚠ 캡처 빈도 제한 초과"
+    "message": "캡처 빈도 제한 초과"
   },
   "loupeErrorUnknown": {
-    "message": "⚠ 돋보기를 시작하지 못함"
+    "message": "돋보기를 시작하지 못함"
   },
   "amazonDeliveryMaster": {
     "message": "정기배송 월별 합계"
@@ -753,34 +753,34 @@
     "message": "  /  "
   },
   "applyError": {
-    "message": "⚠️ 설정을 저장하거나 적용하지 못함"
+    "message": "설정을 저장하거나 적용하지 못함"
   },
   "volumeErrorInvalidTab": {
-    "message": "⚠ 탭을 읽을 수 없음"
+    "message": "탭을 읽을 수 없음"
   },
   "volumeErrorOffscreenUnavailable": {
-    "message": "⚠ 내부 처리기를 시작할 수 없음"
+    "message": "내부 처리기를 시작할 수 없음"
   },
   "volumeErrorInvalidStream": {
-    "message": "⚠ 오디오를 캡처할 수 없음"
+    "message": "오디오를 캡처할 수 없음"
   },
   "volumeErrorTabClosed": {
-    "message": "⚠ 탭이 닫힘"
+    "message": "탭이 닫힘"
   },
   "volumeErrorUserGesture": {
-    "message": "⚠ 팝업이 열려 있을 때만 변경 가능"
+    "message": "팝업이 열려 있을 때만 변경 가능"
   },
   "volumeErrorUnsupportedPage": {
-    "message": "⚠ 이 페이지에서는 지원되지 않음"
+    "message": "이 페이지에서는 지원되지 않음"
   },
   "volumeErrorPermission": {
-    "message": "⚠ 권한 오류"
+    "message": "권한 오류"
   },
   "volumeErrorUnknown": {
-    "message": "⚠ 볼륨을 변경하지 못함"
+    "message": "볼륨을 변경하지 못함"
   },
   "volumeErrorCommunication": {
-    "message": "⚠ 통신 오류"
+    "message": "통신 오류"
   },
   "amazonTotalText": {
     "message": "합계"
@@ -1700,7 +1700,7 @@
   "languageSelectLabel": { "message": "언어" },
   "languageSelectTitle": { "message": "언어(열려 있는 페이지는 새로고침 후 적용)" },
   "kagayoiSupportContact": { "message": "문의하기" },
-  "kagayoiSupportRate": { "message": "평가해 주세요!" },
+  "kagayoiSupportRate": { "message": "Vuora 평가하기" },
   "tabMemo": { "message": "메모" },
   "memoIntro": { "message": "이 기기에 저장되는 메모 1개입니다. 항상 열려 있어 바로 편집할 수 있습니다." },
   "memoPlaceholder": { "message": "여기에 메모를 입력하세요" },

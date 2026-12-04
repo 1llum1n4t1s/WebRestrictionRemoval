@@ -248,19 +248,19 @@
     "message": "Linsendurchmesser zwischen 150 und 1000 px einstellen."
   },
   "loupeErrorInvalidTab": {
-    "message": "⚠ Tab nicht lesbar"
+    "message": "Tab nicht lesbar"
   },
   "loupeErrorUnsupportedPage": {
-    "message": "⚠ Lupe auf dieser Seite nicht verfügbar"
+    "message": "Lupe auf dieser Seite nicht verfügbar"
   },
   "loupeErrorPermission": {
-    "message": "⚠ Berechtigungsfehler"
+    "message": "Berechtigungsfehler"
   },
   "loupeErrorQuota": {
-    "message": "⚠ Aufnahmelimit überschritten"
+    "message": "Aufnahmelimit überschritten"
   },
   "loupeErrorUnknown": {
-    "message": "⚠ Lupe konnte nicht gestartet werden"
+    "message": "Lupe konnte nicht gestartet werden"
   },
   "amazonDeliveryMaster": {
     "message": "Monatssumme Sparabo"
@@ -753,34 +753,34 @@
     "message": "  /  "
   },
   "applyError": {
-    "message": "⚠️ Einstellungen konnten nicht gespeichert oder angewendet werden"
+    "message": "Einstellungen konnten nicht gespeichert oder angewendet werden"
   },
   "volumeErrorInvalidTab": {
-    "message": "⚠ Tab nicht lesbar"
+    "message": "Tab nicht lesbar"
   },
   "volumeErrorOffscreenUnavailable": {
-    "message": "⚠ Interner Prozessor nicht startbar"
+    "message": "Interner Prozessor nicht startbar"
   },
   "volumeErrorInvalidStream": {
-    "message": "⚠ Audio nicht aufnehmbar"
+    "message": "Audio nicht aufnehmbar"
   },
   "volumeErrorTabClosed": {
-    "message": "⚠ Tab wurde geschlossen"
+    "message": "Tab wurde geschlossen"
   },
   "volumeErrorUserGesture": {
-    "message": "⚠ Nur änderbar, solange das Popup geöffnet ist"
+    "message": "Nur änderbar, solange das Popup geöffnet ist"
   },
   "volumeErrorUnsupportedPage": {
-    "message": "⚠ Auf dieser Seite nicht unterstützt"
+    "message": "Auf dieser Seite nicht unterstützt"
   },
   "volumeErrorPermission": {
-    "message": "⚠ Berechtigungsfehler"
+    "message": "Berechtigungsfehler"
   },
   "volumeErrorUnknown": {
-    "message": "⚠ Lautstärke konnte nicht geändert werden"
+    "message": "Lautstärke konnte nicht geändert werden"
   },
   "volumeErrorCommunication": {
-    "message": "⚠ Kommunikationsfehler"
+    "message": "Kommunikationsfehler"
   },
   "amazonTotalText": {
     "message": "Summe"
@@ -1700,7 +1700,7 @@
   "languageSelectLabel": { "message": "Sprache" },
   "languageSelectTitle": { "message": "Sprache (geöffnete Seiten übernehmen sie nach dem Neuladen)" },
   "kagayoiSupportContact": { "message": "Support kontaktieren" },
-  "kagayoiSupportRate": { "message": "Bitte bewerten Sie uns!" },
+  "kagayoiSupportRate": { "message": "Vuora bewerten" },
   "tabMemo": { "message": "Notiz" },
   "memoIntro": { "message": "Eine einzelne Notiz, die auf diesem Gerät gespeichert wird. Immer geöffnet und bearbeitbar." },
   "memoPlaceholder": { "message": "Notiz hier schreiben" },

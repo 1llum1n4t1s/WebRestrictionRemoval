@@ -248,19 +248,19 @@
     "message": "Ajuste o diâmetro da lente entre 150 e 1000 px."
   },
   "loupeErrorInvalidTab": {
-    "message": "⚠ Não foi possível ler a aba"
+    "message": "Não foi possível ler a aba"
   },
   "loupeErrorUnsupportedPage": {
-    "message": "⚠ A lupa não está disponível nesta página"
+    "message": "A lupa não está disponível nesta página"
   },
   "loupeErrorPermission": {
-    "message": "⚠ Erro de permissão"
+    "message": "Erro de permissão"
   },
   "loupeErrorQuota": {
-    "message": "⚠ Limite de capturas excedido"
+    "message": "Limite de capturas excedido"
   },
   "loupeErrorUnknown": {
-    "message": "⚠ Falha ao iniciar a lupa"
+    "message": "Falha ao iniciar a lupa"
   },
   "amazonDeliveryMaster": {
     "message": "Total mensal do Assine e Economize"
@@ -753,34 +753,34 @@
     "message": "  /  "
   },
   "applyError": {
-    "message": "⚠️ Não foi possível salvar ou aplicar as configurações"
+    "message": "Não foi possível salvar ou aplicar as configurações"
   },
   "volumeErrorInvalidTab": {
-    "message": "⚠ Não foi possível ler a aba"
+    "message": "Não foi possível ler a aba"
   },
   "volumeErrorOffscreenUnavailable": {
-    "message": "⚠ Não foi possível iniciar o processador interno"
+    "message": "Não foi possível iniciar o processador interno"
   },
   "volumeErrorInvalidStream": {
-    "message": "⚠ Não foi possível capturar o áudio"
+    "message": "Não foi possível capturar o áudio"
   },
   "volumeErrorTabClosed": {
-    "message": "⚠ A aba foi fechada"
+    "message": "A aba foi fechada"
   },
   "volumeErrorUserGesture": {
-    "message": "⚠ Só é possível alterar com o popup aberto"
+    "message": "Só é possível alterar com o popup aberto"
   },
   "volumeErrorUnsupportedPage": {
-    "message": "⚠ Não compatível com esta página"
+    "message": "Não compatível com esta página"
   },
   "volumeErrorPermission": {
-    "message": "⚠ Erro de permissão"
+    "message": "Erro de permissão"
   },
   "volumeErrorUnknown": {
-    "message": "⚠ Falha ao atualizar o volume"
+    "message": "Falha ao atualizar o volume"
   },
   "volumeErrorCommunication": {
-    "message": "⚠ Erro de comunicação"
+    "message": "Erro de comunicação"
   },
   "amazonTotalText": {
     "message": "Total"
@@ -1700,7 +1700,7 @@
   "languageSelectLabel": { "message": "Idioma" },
   "languageSelectTitle": { "message": "Idioma (páginas abertas atualizam ao recarregar)" },
   "kagayoiSupportContact": { "message": "Falar com o suporte" },
-  "kagayoiSupportRate": { "message": "Avalie-nos!" },
+  "kagayoiSupportRate": { "message": "Avaliar o Vuora" },
   "tabMemo": { "message": "Nota" },
   "memoIntro": { "message": "Uma única nota guardada neste dispositivo. Sempre aberta e editável." },
   "memoPlaceholder": { "message": "Escreva uma nota aqui" },
