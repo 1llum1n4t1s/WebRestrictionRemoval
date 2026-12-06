@@ -114,31 +114,35 @@ describe("renderBlockedChannels", () => {
       assert.equal(focusedKey(s), "@a");
     });
 
-    it("the last channel was removed", () => {
-      const s = setup({ channels: [A] });
-      const tab = s.document.createElement("button");
-      tab.setAttribute("aria-selected", "true");
-      tab.className = "cat-subtab";
+    /** 除外一覧を、開閉見出しのボタンが制御する群（.cat-list）の中へ置く。 */
+    const placeInGroup = (s) => {
+      const head = s.document.createElement("button");
+      head.className = "cat-head cat-head--toggle";
+      const group = s.document.createElement("div");
+      group.className = "cat-list";
+      group.id = "catlist-youtube-video_filter";
+      head.setAttribute("aria-controls", group.id);
       const categories = s.document.createElement("div");
       categories.id = "featureCategories";
-      categories.append(tab);
+      group.append(s.list);
+      categories.append(head, group);
       s.document.body.append(categories);
+      return head;
+    };
+
+    it("the last channel was removed", () => {
+      const s = setup({ channels: [A] });
+      const head = placeInGroup(s);
       s.context.renderBlockedChannels();
       s.buttons()[0].focus();
       s.context.blockedChannels = [];
       s.context.renderBlockedChannels();
-      assert.equal(s.document.activeElement, tab);
+      assert.equal(s.document.activeElement, head);
     });
 
     it("the list became empty while the focus is elsewhere", () => {
       const s = setup({ channels: [A] });
-      const tab = s.document.createElement("button");
-      tab.setAttribute("aria-selected", "true");
-      tab.className = "cat-subtab";
-      const categories = s.document.createElement("div");
-      categories.id = "featureCategories";
-      categories.append(tab);
-      s.document.body.append(categories);
+      placeInGroup(s);
       s.context.renderBlockedChannels();
       s.context.blockedChannels = [];
       s.context.renderBlockedChannels();

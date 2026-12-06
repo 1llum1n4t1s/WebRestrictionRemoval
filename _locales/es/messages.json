@@ -3,8 +3,15 @@
     "message": "Sincronizar ajustes entre equipos"
   },
   "settingsSyncDescription": {
-    "message": "En cada equipo, inicie sesión con la misma cuenta en el mismo navegador, active la sincronización de extensiones en el navegador y habilite esta opción. Al activarla, prevalecen los ajustes ya sincronizados; los conflictos posteriores se resuelven con la actualización más reciente de cada ajuste. Chrome y Firefox no pueden sincronizarse entre sí. La autenticación, las cuentas de destino, el historial de colores y las posiciones de los paneles permanecen en este equipo. Al desactivarla no se borran los datos de la nube. Las notas (texto cifrado y clave) también se sincronizan."
+    "message": "Mantén los ajustes sincronizados entre PC con la misma cuenta del navegador."
   },
+  "settingsSyncPrepTitle": { "message": "Qué necesitas" },
+  "settingsSyncPrep1": { "message": "La misma cuenta iniciada en el mismo navegador en cada PC." },
+  "settingsSyncPrep2": { "message": "La sincronización de extensiones activada en el navegador y esta opción activada en cada PC." },
+  "settingsSyncExcludedTitle": { "message": "Qué no se sincroniza" },
+  "settingsSyncExcluded1": { "message": "Chrome y Firefox no se sincronizan entre sí." },
+  "settingsSyncExcluded2": { "message": "La autenticación, las cuentas de destino, el historial de colores y las posiciones de los paneles se quedan en este PC." },
+  "settingsSyncBehaviorNote": { "message": "Al activarla, prevalecen los ajustes ya sincronizados; los conflictos posteriores usan la actualización más reciente de cada ajuste. Las notas (texto cifrado y clave) también se sincronizan. Desactivarla no borra los datos de la nube." },
   "settingsSyncOff": {
     "message": "Sincronización desactivada. Los ajustes se guardan en este equipo."
   },
@@ -146,7 +153,7 @@
     "message": "Preajuste"
   },
   "volumeEqPreamp": {
-    "message": "Preamplificación"
+    "message": "Nivel general"
   },
   "volumeEqPresetFlat": {
     "message": "Plano"
@@ -181,23 +188,20 @@
   "videoGammaMaster": {
     "message": "Gamma de video"
   },
-  "videoGammaMasterDescPre": {
-    "message": "Aplica corrección gamma a los elementos "
-  },
-  "videoGammaMasterDescPost": {
-    "message": " de la página. Aclara los videos oscuros y suaviza los demasiado brillantes."
+  "videoGammaMasterDesc": {
+    "message": "Aplica corrección gamma a los videos de la página. Aclara los videos oscuros y suaviza los demasiado brillantes."
   },
   "videoGammaSubLabel": {
     "message": "Valor gamma"
   },
   "videoGammaSubDesc": {
-    "message": "1,0 significa sin corrección. Menos de 1,0 aclara las sombras (más brillo); más de 1,0 aumenta el contraste (más oscuro)."
+    "message": "1.0 significa sin corrección. Menos de 1.0 aclara las sombras (más brillo); más de 1.0 aumenta el contraste (más oscuro)."
   },
   "videoGammaResetBtn": {
-    "message": "Restablecer a 1,0"
+    "message": "Restablecer a 1.0"
   },
   "videoGammaResetAria": {
-    "message": "Restablecer gamma a 1,0"
+    "message": "Restablecer gamma a 1.0"
   },
   "videoFillMaster": {
     "message": "Quitar barras negras del video"
@@ -265,11 +269,8 @@
   "amazonDeliveryMaster": {
     "message": "Total mensual de Suscríbete y ahorra"
   },
-  "amazonDeliveryMasterDescPre": {
-    "message": "Muestra un total por mes en la página "
-  },
-  "amazonDeliveryMasterDescPost": {
-    "message": ". Para los precios que faltan, obtiene de Amazon los precios actuales de Suscríbete y ahorra y, si no están disponibles, usa el precio unitario de la entrega anterior."
+  "amazonDeliveryMasterDesc": {
+    "message": "Muestra un total por mes en la página de entregas de Suscríbete y ahorra. Los precios que faltan se completan con los precios actuales de Amazon o, si no están disponibles, con el precio unitario de la entrega anterior."
   },
   "amazonRankingJumpMaster": {
     "message": "Botón para ir al ranking"
@@ -310,7 +311,7 @@
     "message": "Mejoras de YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gestione 40 subfunciones a la vez: eliminación de Shorts, filtrado de ruido en búsquedas, limpieza de la página de reproducción, ocultar comentarios, ocultar chat en vivo, mejoras de suscripciones, envío de videos a Gemini Notebook y más."
+    "message": "Gestiona 40 subfunciones a la vez: Shorts, ruido de búsqueda, comentarios, chat en directo y más."
   },
   "instagramCleanerMaster": {
     "message": "Limpiador de Instagram"
@@ -330,14 +331,13 @@
   "xCleanerMasterDesc": {
     "message": "Oculta elementos que distraen, como el panel derecho, los anuncios y las ofertas de suscripción, con un solo interruptor."
   },
-  "cleanerHint": {
-    "message": "Solo activo mientras el interruptor principal (limpiador) está encendido. Elija las subfunciones que desee."
-  },
+  "youtubeFeaturesHint": { "message": "Elige las funciones de YouTube que quieras usar. Solo se aplican mientras el interruptor de arriba esté activado." },
+  "xFeaturesHint": { "message": "Elige qué partes de X ocultar. Solo se aplican mientras el interruptor de arriba esté activado." },
+  "instagramFeaturesHint": { "message": "Elige qué partes de Instagram ocultar. Solo se aplican mientras el interruptor de arriba esté activado." },
+  "tiktokFeaturesHint": { "message": "Elige qué partes de TikTok ocultar. Solo se aplican mientras el interruptor de arriba esté activado." },
+  "featureIncludedIn": { "message": "Incluido en «$PARENT$»", "placeholders": {"parent":{"content":"$1"}} },
   "pickerActivateJp": {
     "message": "Elegir un color de la pantalla"
-  },
-  "pickerActivateEn": {
-    "message": "activar cuentagotas"
   },
   "pickerNoteIdle": {
     "message": "Pulse el botón para elegir cualquier color de la pantalla (Esc cancela)."
@@ -541,6 +541,9 @@
   "pickerHistorySaveFailed": {
     "message": "No se pudo guardar el historial. Inténtelo de nuevo."
   },
+  "pickerHistoryChangedElsewhere": {
+    "message": "El historial se actualizó en otro lugar, por lo que no se borró."
+  },
   "copyOkToast": {
     "message": "Copiado $FORMAT$: $TEXT$",
     "placeholders": {
@@ -686,12 +689,6 @@
   "nlmErrorUnknown": {
     "message": "Error al enviar a Gemini Notebook"
   },
-  "ytCleanerSubtabsAria": {
-    "message": "Categorías de Mejoras de YouTube"
-  },
-  "igCleanerSubtabsAria": {
-    "message": "Categorías del limpiador de Instagram"
-  },
   "tuneSubtabsAria": {
     "message": "Categorías de Ajustar"
   },
@@ -744,10 +741,7 @@
     "message": "Lupa"
   },
   "applyOkAllStopped": {
-    "message": "⏹  Todo detenido"
-  },
-  "applyOkPrefix": {
-    "message": "✓  "
+    "message": "Todo detenido"
   },
   "applyOkSeparator": {
     "message": "  /  "
@@ -891,14 +885,18 @@
     "message": "Ocultar canales de otros países"
   },
   "feat_sf_hideForeignChannels_desc": {
-    "message": "Elimina los videos de canales de fuera de su país en resultados de búsqueda y feeds (los filtros de búsqueda de YouTube no tienen condición de país, por lo que es una implementación propia). Los títulos y nombres de canal se clasifican primero por sistema de escritura; solo los indecisos activan la consulta de la página «Información» del canal. Los canales que no publican su país siguen visibles."
+    "message": "Elimina los videos de canales de fuera de su país en resultados de búsqueda y feeds. Los canales que no publican su país siguen visibles."
+  },
+  "feat_sf_hideForeignChannels_more": {
+    "message": "Los filtros de búsqueda de YouTube no tienen condición de país, por lo que es una implementación propia. Los títulos y nombres de canal se clasifican primero por sistema de escritura; solo los indecisos activan la consulta de la página «Información» del canal."
   },
   "feat_sf_notebookLmSend_label": {
     "message": "Enviar a Gemini Notebook"
   },
   "feat_sf_notebookLmSend_desc": {
-    "message": "Añade como fuentes a su propio Google Gemini Notebook el video que está viendo, o los videos de una página de resultados de búsqueda, lista de reproducción o canal. Elija el cuaderno de destino con el botón de la página (junto a Me gusta/Compartir en la página de reproducción, junto al filtro de búsqueda en resultados, bajo «Reproducir todo» en listas, en la fila del título en canales); también puede crear uno nuevo. Las URL de video se envían solo al pulsar el botón: sin recopilar historial de reproducción ni enviar en segundo plano. Requiere haber iniciado sesión en Gemini Notebook."
+    "message": "Añade vídeos a Gemini Notebook como fuentes; solo se envían al pulsar el botón de la página."
   },
+  "feat_sf_notebookLmSend_more": { "message": "Añade como fuentes a su propio Google Gemini Notebook el video que está viendo, o los videos de una página de resultados de búsqueda, lista de reproducción o canal. Elija el cuaderno de destino con el botón de la página (junto a Me gusta/Compartir en la página de reproducción, junto al filtro de búsqueda en resultados, bajo «Reproducir todo» en listas, en la fila del título en canales); también puede crear uno nuevo. Las URL de video se envían solo al pulsar el botón: sin recopilar historial de reproducción ni enviar en segundo plano. Requiere haber iniciado sesión en Gemini Notebook." },
   "feat_sf_channelBlocklist_label": {
     "message": "Lista de canales bloqueados"
   },
@@ -996,8 +994,9 @@
     "message": "Mostrar botón de invertir en listas de reproducción"
   },
   "feat_sf_playlistReverse_desc": {
-    "message": "Este ajuste solo controla si se muestra el botón de invertir; no cambia el orden. Si está activado, el panel de la lista de reproducción muestra un botón «Invertir: ON/OFF» y las páginas de listas, un botón «Reproducir al revés». La inversión se elige por lista con el botón (solo en la pestaña actual); mientras está en ON, la reproducción va del último video hacia el primero. Al desactivar este ajuste se quitan los botones y se restaura el orden original."
+    "message": "Muestra un botón de reproducción inversa en las listas. Solo controla el botón."
   },
+  "feat_sf_playlistReverse_more": { "message": "Este ajuste solo controla si se muestra el botón de invertir; no cambia el orden. Si está activado, el panel de la lista de reproducción muestra un botón «Invertir: ON/OFF» y las páginas de listas, un botón «Reproducir al revés». La inversión se elige por lista con el botón (solo en la pestaña actual); mientras está en ON, la reproducción va del último video hacia el primero. Al desactivar este ajuste se quitan los botones y se restaura el orden original." },
   "ytPlaylistReverseStateOn": {
     "message": "Invertir: ON"
   },
@@ -1017,8 +1016,9 @@
     "message": "Mostrar botón de zoom de pantalla de juego"
   },
   "feat_sf_gameCrop_desc": {
-    "message": "Este ajuste solo controla si se muestra el botón. Si está activado, la barra del reproductor muestra un chip «Pantalla de juego». En directos donde el streamer recorta la imagen del juego en una parte del video y coloca marcos o un avatar alrededor, arrastre sobre el área del juego para ampliar el reproductor solo a esa zona. El área se guarda en este dispositivo por canal y se reutiliza automáticamente en los videos de ese canal. Al desactivar este ajuste se quitan el chip y el zoom (las áreas guardadas se conservan)."
+    "message": "Añade a la barra del reproductor un botón «Pantalla de juego» para ampliar esa zona."
   },
+  "feat_sf_gameCrop_more": { "message": "Este ajuste solo controla si se muestra el botón. Si está activado, la barra del reproductor muestra un chip «Pantalla de juego». En directos donde el streamer recorta la imagen del juego en una parte del video y coloca marcos o un avatar alrededor, arrastre sobre el área del juego para ampliar el reproductor solo a esa zona. El área se guarda en este dispositivo por canal y se reutiliza automáticamente en los videos de ese canal. Al desactivar este ajuste se quitan el chip y el zoom (las áreas guardadas se conservan)." },
   "gcLabel": {
     "message": "Pantalla de juego"
   },
@@ -1140,7 +1140,7 @@
     "message": "Bloquear videos en publicaciones"
   },
   "feat_ig_blockVideos_desc": {
-    "message": "Marca los elementos <video> dentro de los <article> del feed y los reemplaza por una miniatura mediante CSS para evitar la reproducción automática."
+    "message": "Reemplaza los videos del feed por una miniatura para evitar la reproducción automática."
   },
   "feat_ig_comments_label": {
     "message": "Ocultar comentarios"
@@ -1203,7 +1203,7 @@
     "message": "Mostrar botón de descarga en imágenes"
   },
   "feat_x_imageDownload_desc": {
-    "message": "Pase el cursor sobre la imagen de una publicación para mostrar un botón en su esquina superior izquierda; haga clic para guardarla en calidad original"
+    "message": "Pase el cursor sobre la imagen de una publicación para mostrar un botón en su esquina superior izquierda; haga clic para guardarla en calidad original."
   },
   "feat_x_hideRightPane_label": {
     "message": "Ocultar el panel derecho"
@@ -1266,8 +1266,9 @@
     "message": "Guardar y cargar ajustes"
   },
   "settingsBackupDescription": {
-    "message": "Guarda en JSON todos los ajustes de funciones, el ecualizador, los canales bloqueados, el historial de colores y las pestañas seleccionadas para usarlos en otro equipo o navegador. Al importar se sobrescriben las entradas incluidas en el archivo. Se excluyen la activación de la sincronización, las cuentas de destino, la autenticación, las cachés y las posiciones de las superposiciones en los sitios. Con la sincronización activada, los ajustes de funciones importados también se sincronizan con sus otros equipos."
+    "message": "Guarda los ajustes como JSON para otro PC o navegador; al importar se sobrescriben las entradas coincidentes."
   },
+  "settingsBackupMore": { "message": "Guarda en JSON todos los ajustes de funciones, el ecualizador, los canales bloqueados, el historial de colores y las pestañas seleccionadas para usarlos en otro equipo o navegador. Al importar se sobrescriben las entradas incluidas en el archivo. Se excluyen la activación de la sincronización, las cuentas de destino, la autenticación, las cachés y las posiciones de las superposiciones en los sitios. Con la sincronización activada, los ajustes de funciones importados también se sincronizan con sus otros equipos." },
   "settingsExport": {
     "message": "Exportar"
   },
@@ -1458,7 +1459,7 @@
     "message": "Ajuste el diseño, el texto y los colores de los artículos de Wikipedia."
   },
   "wikipediaOptions": {
-    "message": "Opciones de lectura de Wikipedia"
+    "message": "Opciones"
   },
   "wikipedia_theme": {
     "message": "Colores"
@@ -1608,13 +1609,13 @@
     "message": "Completa"
   },
   "wikipedia_pictures": {
-    "message": "Texto e imágenes"
+    "message": "Texto+imágenes"
   },
   "wikipedia_text": {
     "message": "Solo texto"
   },
   "wikipedia_articleStyle_desc": {
-    "message": "«Completa» incluye tablas y otros contenidos. «Texto e imágenes» omite tablas y elementos similares. «Solo texto» omite también las imágenes."
+    "message": "«Completa» incluye tablas y otros contenidos. «Texto+imágenes» omite tablas y elementos similares. «Solo texto» omite también las imágenes."
   },
   "wikipedia_linkStyle_desc": {
     "message": "«Subrayado» usa el color del texto hasta pasar el cursor sobre un enlace. «Color» usa siempre el color del enlace."
@@ -1702,7 +1703,7 @@
   "kagayoiSupportContact": { "message": "Contactar con soporte" },
   "kagayoiSupportRate": { "message": "Valorar Vuora" },
   "tabMemo": { "message": "Nota" },
-  "memoIntro": { "message": "Una única nota guardada en este dispositivo. Siempre abierta y editable." },
+  "memoIntro": { "message": "Una única nota, siempre abierta y editable." },
   "memoPlaceholder": { "message": "Escribe una nota aquí" },
   "memoSaved": { "message": "Guardado" },
   "memoSaving": { "message": "Guardando…" },
@@ -1721,12 +1722,27 @@
   "memoSyncReady": { "message": "Nota guardada en el almacenamiento de sincronización del navegador." },
   "memoSyncError": { "message": "Falló la sincronización de la nota. Se conserva la nota local; reintentando." },
   "memoSyncQuota": { "message": "La nota supera la cuota de sincronización del navegador. Se conserva solo en este PC." },
-  "memoSyncKeyNote": { "message": "Con la sincronización de ajustes activada, la clave de cifrado se sincroniza junto con la nota, por lo que cualquiera que pueda iniciar sesión en tu cuenta de Google puede leerla." },
+  "memoSyncKeyNote": { "message": "Con la sincronización de ajustes activada, la clave de cifrado se sincroniza junto con la nota, por lo que cualquiera que pueda iniciar sesión en tu cuenta del navegador puede leerla." },
   "memoConflict": { "message": "Ha llegado desde otro PC una versión distinta de la nota." },
   "memoConflictAppend": { "message": "Añadir al final" },
   "memoConflictDiscard": { "message": "Descartar" },
   "memoConflictSeparator": { "message": "----- Versión del otro PC -----" },
   "memoConflictLocal": { "message": "Se apartó la versión anterior de la nota de este PC porque llegó una más reciente desde otro PC." },
   "memoConflictSeparatorLocal": { "message": "----- Versión anterior de este PC -----" },
-  "memoEncryptedNote": { "message": "En este dispositivo la nota se guarda cifrada con AES-256-GCM." }
+  "memoEncryptedNote": { "message": "La nota se guarda cifrada en este dispositivo." },
+  "categoryGroupSites": { "message": "Sitios web" },
+  "categoryGroupTools": { "message": "Herramientas" },
+  "categoryGroupSettings": { "message": "Ajustes" },
+  "categoryStatusVolume": { "message": "Volumen $VALUE$", "placeholders": { "value": { "content": "$1" } } },
+  "categoryStatusVideo": { "message": "Vídeo: $COUNT$ activas", "placeholders": { "count": { "content": "$1" } } },
+  "volumeOffNote": { "message": "Actívalo para ajustar el volumen, la protección contra distorsión, el modo nocturno, el corte de graves y el ecualizador." },
+  "siteContextNote": { "message": "En este sitio: $HOST$", "placeholders": { "host": { "content": "$1" } } },
+  "undoBtn": { "message": "Deshacer" },
+  "settingsImportCancel": { "message": "Cancelar" },
+  "settingsImportConfirm": { "message": "¿Sobrescribir $COUNT$ ajustes con este archivo? Incluye: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
+  "settingsImportErrorSize": { "message": "El archivo supera los 5 MB. Elige un archivo de ajustes de Vuora." },
+  "settingsImportErrorJson": { "message": "Este archivo no es un JSON válido. Elige un archivo de ajustes exportado desde Vuora." },
+  "settingsImportErrorVersion": { "message": "Este archivo de ajustes es de una versión no compatible. Expórtalo de nuevo con la versión actual de Vuora." },
+  "pillNoneActive": { "message": "0 activas: elige funciones abajo" },
+  "categoryShortcutTitle": { "message": "Cambia de categoría con las teclas 1–9 y 0 (no mientras escribes)" }
 }

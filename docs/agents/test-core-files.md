@@ -20,6 +20,6 @@
 | `test/localizer.test.js` | `Localizer` の文言差し込み・`chrome.i18n` 差し替えとフォールバック・storage 変更の反映 |
 | `test/locales.test.js` | 全ロケールのキー・順序・placeholders、空文言なし、appName 45 / appDescription 132 文字以内、popup.html の data-i18n。言語追加時は EXPECTED を更新 |
 | `test/popup-ui-builders` / `popup-ui-handlers` / `popup-ui-init` / `popup-ui-picker`（`.test.js`） | popup.js の画面部品を偽の DOM で確認: チャンネルブロック一覧・YouTube 詳細設定・Wikipedia 設定の組み立て、操作ハンドラー、初期化、カテゴリ切替とカラーピッカーの画面更新 |
-| `test/offscreen-messages.test.js` / `popup-color` / `popup-settings` / `popup-settings-sync` / `popup-volume`（`.test.js`） | offscreen のメッセージ入口と解放、popup のカラーピッカー・設定保存と復元・設定同期欄・音量送信とミュート表示 |
+| `test/offscreen-messages.test.js` / `popup-color` / `popup-settings` / `popup-settings-import` / `popup-settings-sync` / `popup-volume`（`.test.js`） | offscreen のメッセージ入口と解放、popup のカラーピッカー・設定保存と復元・設定の取り込み確認・設定同期欄・音量送信とミュート表示 |
 | `test/cleaner-core` / `scan-runner` / `early-framework` / `localizer-document` / `kagayoi-support-footer`（`.test.js`） | CleanerCore と走査の共通部品、early の setup と context 失効時の撤去、ui-localizer の文書反映、同梱フッターの描画 |
 | `test/background-installed` / `offscreen-audio-init` / `early-orphan`（`.test.js`） | onInstalled 読み取り失敗時に既存設定を上書きしない、音量ブースター初期化失敗時の解放順、early の context 失効後の pre クラス撤去 |

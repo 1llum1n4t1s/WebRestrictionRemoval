@@ -177,6 +177,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $amazonMerchantInfoToggle = document.getElementById("amazonMerchantInfoToggle");
   const $volumeBoosterToggle = document.getElementById("volumeBoosterToggle");
   const $volumeRow = document.getElementById("volumeRow");
+  const $volumeOffNote = document.getElementById("volumeOffNote");
   const $volumeSlider = document.getElementById("volumeSlider");
   const $volumeValue = document.getElementById("volumeValue");
   const $volumeResetBtn = document.getElementById("volumeResetBtn");
@@ -193,6 +194,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let eqPreamp = VolumeBooster.EQ_PREAMP_DEFAULT;
   let eqPreset = VolumeBooster.EQ_PRESET_DEFAULT;
   const eqBandSliders = [];
+  /** EQ スライダー → 数値表示 output の対応。 */
+  const eqValueOutputs = new Map();
   let eqPreampSlider = null;
   const $volumeDownBtn = document.getElementById("volumeDownBtn");
   const $volumeUpBtn = document.getElementById("volumeUpBtn");
@@ -226,6 +229,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $xCleanerToggle = document.getElementById("xCleanerToggle");
   const $xFeatureCategories = document.getElementById("xFeatureCategories");
   const $xCleanerPill = document.getElementById("xCleanerPill");
+  const $amazonPill = document.getElementById("amazonPill");
   const $status = document.getElementById("statusMsg");
 
   // ----- ローカル状態 -----
@@ -244,6 +248,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   const ttFeatureInputs = new Map();
   /** @type {Map<string, HTMLInputElement>} X クリーナーの個別機能入力 */
   const xFeatureInputs = new Map();
+  /**
+   * 親が ON のとき、実装上その効果に含まれる子機能。親の CSS（x-cleaner.css）が右ペイン全体を消すので、
+   * トレンド・おすすめユーザーだけを消す設定は何も変えない。載せるのは実装で包含を確かめたものだけ
+   * （プレミアム勧誘は左ナビの項目も消すので親に含まれず、載せない）。
+   */
+  const X_FEATURE_DEPENDENCIES = Object.freeze([
+    Object.freeze({ parent: "hideRightPane", children: Object.freeze(["hideTrends", "hideWhoToFollow"]) }),
+  ]);
+  /** @type {Map<string, HTMLElement>} 子機能 key → 「親に含まれる」旨の 1 行 */
+  const xDependencyNotes = new Map();
   /** 動画黒帯除去の表示モード（"zoom" | "stretch"）。モードセグメントのクリックで更新。 */
   let videoFillMode = VideoFill.DEFAULT_MODE;
   /** @type {Array<{key: string, name: string}>} 検索結果チャンネルブロックリスト（channelBlocklist 管理 UI 用）。
@@ -260,6 +274,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   /** @type {Record<string, string>} 最後に開いていたサブタブ（親タブ id → サブタブ id）。
    *  POPUP_LAST_TAB と同じ background の保存キュー経由（APPLY_SETTINGS 非経由）。 */
   let lastSubTabs = {};
+  /** YouTube の開閉できるカテゴリ見出しに出す「ON 数 / 全数」を更新する関数（build 後に設定される）。 */
+  let refreshYoutubeCategoryCounts = null;
+  // カテゴリ一覧の稼働表示は、タブ表（TAB_REGISTRY）が作られるまで更新しない。
+  let categoryStatusReady = false;
 
   buildFeatureCategories();
   // menu_ui カテゴリ先頭に挿入された gridItemsSelect を以降の処理で参照する。
@@ -275,6 +293,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 3-C4 最適化: アシスト系 + カラーピッカー系の storage key を 1 回の get で並列取得し、
   // popup 起動時の直列 RTT (旧: 2 回 await) を 1 回に削減する。
   // P0-#3: INSTALL_SENTINEL も同じ get に乗せて storage 破損 / リセットを検知する。
+  // 開いているタブの問い合わせは storage 取得と並行して 1 回だけ行い、
+  // 最初に出すカテゴリ（開いているサイトに合わせる）と、音量の自動 push の両方で使い回す。
+  const activeTabPromise = getActiveHttpTab();
   const stored = await chrome.storage.local.get([
     StorageKeys.SETTINGS_SYNC_APPLIED,
     StorageKeys.SEARCH_FIXER_ENABLED,
@@ -396,6 +417,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   $volumeSlider.min = String(VolumeBooster.SLIDER_MIN);
   $volumeSlider.max = String(VolumeBooster.SLIDER_MAX);
   $volumeSlider.step = String(VolumeBooster.STEP);
+  // 現在値の隣に上限を出す（スライダーの右端 = VolumeBooster.MAX）
+  const $volumeMaxValue = document.getElementById("volumeMaxValue");
+  if ($volumeMaxValue) $volumeMaxValue.textContent = `/ ${VolumeBooster.MAX}%`;
   const savedGain = Number.isFinite(stored[StorageKeys.VOLUME_BOOSTER_LAST_GAIN])
     ? VolumeBooster.clampValue(stored[StorageKeys.VOLUME_BOOSTER_LAST_GAIN])
     : VolumeBooster.DEFAULT;
@@ -427,7 +451,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       eqEnabled: $volumeEqToggle.checked,
     });
     if (!neutral) {
-      getActiveHttpTab()
+      activeTabPromise
         .then((tab) => {
           if (!tab || tab.audible !== true) return;
           if (!document.body?.isConnected) return;
@@ -459,7 +483,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateXCleanerCountBadge();
   updateXCleanerDimState();
 
-  // 調整タブを 3 セクション（オーディオ / 映像 / Amazon）のサブタブに分割する。
+  // 調整タブを 2 セクション（オーディオ / 映像）のサブタブに分割する。
   // 各セクションのマスタートグルは復元済みなので、ここで初期 badge 件数も確定する。
   buildTuneSubTabs();
 
@@ -482,14 +506,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $panelX = document.getElementById("panelX");
   const $panelPicker = document.getElementById("panelPicker");
 
-  /** タブ id → { tab, panel } の対応表。順序は UI と一致させる（矢印キー巡回用）。 */
+  /** タブ id → { tab, panel } の対応表。順序は UI と一致させる（矢印キー巡回用）。サイト別 → ツール → 設定の順。 */
   const TAB_REGISTRY = [
-    { id: PopupTabs.TUNE, tab: $tabTune, panel: $panelTune },
     { id: PopupTabs.YOUTUBE, tab: $tabYoutube, panel: $panelYoutube },
     { id: PopupTabs.X, tab: $tabX, panel: $panelX },
     { id: PopupTabs.INSTAGRAM, tab: $tabInstagram, panel: $panelInstagram },
     { id: PopupTabs.TIKTOK, tab: $tabTikTok, panel: $panelTikTok },
     { id: PopupTabs.WIKIPEDIA, tab: document.getElementById("tabWikipedia"), panel: document.getElementById("panelWikipedia") },
+    { id: PopupTabs.AMAZON, tab: document.getElementById("tabAmazon"), panel: document.getElementById("panelAmazon") },
+    { id: PopupTabs.TUNE, tab: $tabTune, panel: $panelTune },
     { id: PopupTabs.PICKER, tab: $tabPicker, panel: $panelPicker },
     { id: PopupTabs.MEMO, tab: document.getElementById("tabMemo"), panel: document.getElementById("panelMemo") },
     { id: PopupTabs.SETTINGS, tab: document.getElementById("tabSettings"), panel: document.getElementById("panelSettings") },
@@ -498,6 +523,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $categoryMenu = document.getElementById("categoryMenu");
   const $categoryName = document.getElementById("categoryName");
   const $categoryIcon = document.getElementById("categoryIcon");
+  const $categoryStatus = document.getElementById("categoryStatus");
   const $specimenCard = document.getElementById("specimenCard");
   const $specimenNo = document.getElementById("specimenNo");
   const $specimenTime = document.getElementById("specimenTime");
@@ -510,6 +536,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $paletteHue = document.getElementById("paletteHue");
   const $paletteSaturation = document.getElementById("paletteSaturation");
   const $paletteBrightness = document.getElementById("paletteBrightness");
+  const $paletteHueValue = document.getElementById("paletteHueValue");
+  const $paletteSaturationValue = document.getElementById("paletteSaturationValue");
+  const $paletteBrightnessValue = document.getElementById("paletteBrightnessValue");
   const $palettePill = document.getElementById("palettePill");
   const $paletteAddBtn = document.getElementById("paletteAddBtn");
   const $paletteResetBtn = document.getElementById("paletteResetBtn");
@@ -519,6 +548,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $historyCount = document.getElementById("historyCount");
   const $historyEmpty = document.getElementById("historyEmpty");
   const $clearHistoryBtn = document.getElementById("clearHistoryBtn");
+  const $undoToast = document.getElementById("undoToast");
+  const $undoToastText = document.getElementById("undoToastText");
+  const $undoToastBtn = document.getElementById("undoToastBtn");
   const $fmtRadios = Array.from(document.querySelectorAll('input[name="defaultFormat"]'));
   const $copyBtns = Array.from(document.querySelectorAll(".copy-btn"));
   const $hexHashCheck = document.getElementById("hexHashCheck");
@@ -529,6 +561,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   /** @type {Array<{hex:string, ts:number}>} 採取履歴（新しい順） */
   let history = [];
   let historyWriteChain = Promise.resolve();
+  /**
+   * 「履歴をすべて削除」の保留（Undo 待ち）。null なら保留なし。
+   * 押した瞬間に画面だけ空にし、background への削除は Undo の猶予（UNDO_WINDOW_MS）が過ぎるか、
+   * 別カテゴリへ移る・色を追加する・popup が閉じるときに確定する。Undo すると削除は送らずに破棄する。
+   * - snapshot: 削除前の履歴（Undo の戻り先）
+   * - external: 保留中に別の popup が履歴を変えたときの最新値（Undo はこちらを優先する）
+   * - hex: 削除前に表示していた色
+   * @type {{snapshot: Array<{hex:string, ts:number}>, external: Array<{hex:string, ts:number}>|null, hex: string|null, timer: ReturnType<typeof setTimeout>}|null}
+   */
+  let pendingClear = null;
+  /** 削除は確定したが、書き込みキューの順番待ちなどで background へ未送信の間 true。 */
+  let clearUnsent = false;
+  const UNDO_WINDOW_MS = 5000;
   function updateHistory(action, entry = {}) {
     const operation = historyWriteChain.then(async () => {
       const requestHistory = history;
@@ -582,10 +627,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ---------- タブ初期化 ----------
   // 旧 "assist" 値が残っていても PopupTabs.migrate で "tune" に正規化する。
-  const lastTab = sessionStorage.getItem("settingsImportSuccess") ? PopupTabs.SETTINGS
-    : PopupTabs.migrate(pickerStored[StorageKeys.POPUP_LAST_TAB]);
+  // 最初のカテゴリは「設定インポート直後 → 開いているサイトに対応するカテゴリ → 最後に開いたカテゴリ」の順で決める。
+  // サイトに合わせた表示は保存しない（persist: false）ので、最後に開いたカテゴリの記録は上書きしない。
+  const justImported = Boolean(sessionStorage.getItem("settingsImportSuccess"));
   sessionStorage.removeItem("settingsImportSuccess");
+  const openedTab = await activeTabPromise;
+  const siteCategory = justImported ? null : PopupTabs.forUrl(openedTab?.url);
+  const lastTab = justImported ? PopupTabs.SETTINGS
+    : siteCategory ?? PopupTabs.migrate(pickerStored[StorageKeys.POPUP_LAST_TAB]);
+  if (siteCategory) {
+    const $siteContext = document.createElement("p");
+    $siteContext.className = "site-context";
+    $siteContext.textContent = i18n("siteContextNote", PopupTabs.hostOf(openedTab.url));
+    TAB_REGISTRY.find((entry) => entry.id === siteCategory).panel.prepend($siteContext);
+  }
   setActiveTab(lastTab, { persist: false, focus: false });
+  categoryStatusReady = true;
+  refreshCategoryStatus();
 
   // サブタブの復元。DOM 構築（build 系）は storage 取得より先に走るので、ここで選び直す。
   // 保存済み id が現存しないカテゴリ（機能の増減・撤去）なら selector が無視して先頭のまま。
@@ -602,7 +660,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const below = window.innerHeight - rect.bottom - 16;
     const above = rect.top - 16;
     const opensAbove = below < 220 && above > below;
-    const height = Math.max(80, Math.min(412, opensAbove ? above : below));
+    const height = Math.max(80, Math.min(480, opensAbove ? above : below));
     $categoryMenu.style.width = rect.width + "px";
     $categoryMenu.style.left = rect.left + "px";
     $categoryMenu.style.maxHeight = height + "px";
@@ -638,6 +696,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (ev.key === "Escape") $categoryTrigger.focus();
       return;
     }
+    // 数字キーはカテゴリの切り替え（下の document の keydown が処理する）。頭文字検索には使わない。
+    if (PopupTabs.shortcutIndex(ev, TAB_REGISTRY.length) >= 0) return;
     if (ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
       ev.preventDefault();
       const now = Date.now();
@@ -647,19 +707,41 @@ document.addEventListener("DOMContentLoaded", async () => {
       ordered.find((entry) => entry.tab.querySelector(".category-option-name").textContent.toLocaleLowerCase().startsWith(categorySearch))?.tab.focus();
     }
   });
-  for (const entry of TAB_REGISTRY) {
-    entry.tab.addEventListener("click", () => {
-      setActiveTab(entry.id);
-      $categoryMenu.hidePopover();
-      $categoryTrigger.focus();
-    });
+  function selectCategory(entry) {
+    setActiveTab(entry.id);
+    refreshCategoryStatus();
+    if (categoryIsOpen()) $categoryMenu.hidePopover();
+    $categoryTrigger.focus();
   }
+  TAB_REGISTRY.forEach((entry, index) => {
+    entry.tab.addEventListener("click", () => selectCategory(entry));
+    // 数字キーの位置を、読み上げ用の属性と小さなキー表示で示す（1〜9、10 番目は 0）。
+    const key = String((index + 1) % 10);
+    entry.tab.setAttribute("aria-keyshortcuts", key);
+    const $key = document.createElement("span");
+    $key.className = "category-option-key";
+    $key.setAttribute("aria-hidden", "true");
+    $key.textContent = key;
+    entry.tab.insertBefore($key, entry.tab.querySelector(".category-check"));
+  });
+  // 数字キーでカテゴリを切り替える。文字や値を入力・調整する部品にフォーカスがあるとき（メモ・色コード欄・
+  // スライダーなど）と、修飾キー付きのときは反応しない。判定は PopupTabs の純粋関数で行う。
+  document.addEventListener("keydown", (ev) => {
+    const index = PopupTabs.shortcutIndex(ev, TAB_REGISTRY.length);
+    if (index < 0) return;
+    const origin = ev.composedPath?.()[0] ?? ev.target;
+    if (PopupTabs.isTypingTarget(origin) || PopupTabs.isTypingTarget(document.activeElement)) return;
+    ev.preventDefault();
+    selectCategory(TAB_REGISTRY[index]);
+  });
   window.addEventListener("resize", () => { if (categoryIsOpen()) positionCategoryMenu(); });
   window.addEventListener("scroll", () => { if (categoryIsOpen()) positionCategoryMenu(); }, { passive: true });
   $categoryTrigger.disabled = false;
 
   function setActiveTab(tabId, { persist = true, focus = false } = {}) {
     const target = PopupTabs.normalize(tabId);
+    // 別のカテゴリへ移るときは、Undo 待ちの履歴削除を確定する。
+    if (pendingClear && selectedCategory()?.id !== target) void commitPendingClear();
     let activeEntry = null;
     for (const entry of TAB_REGISTRY) {
       const isActive = entry.id === target;
@@ -681,6 +763,57 @@ document.addEventListener("DOMContentLoaded", async () => {
         .catch(logStorageError("popup-last-tab"));
     }
   }
+
+  /**
+   * カテゴリごとの稼働状況（メニュー項目の右側と、開いているカテゴリのトリガーに出す短い文字列）。
+   * マスターが OFF、または ON の機能が 0 件のときは空文字にして、「0」のような数字は出さない。
+   * カラーピッカー・メモ・設定は状態を持たないので常に空文字。数は各セクションの pill と同じ入力から数える。
+   */
+  function categoryStatusText(id) {
+    const countOn = (inputs) => inputs.filter((input) => input.checked).length;
+    const withPill = (master, inputs) => {
+      const on = countOn(inputs);
+      return master.checked && on > 0 ? i18n("pillTemplate", String(on), String(inputs.length)) : "";
+    };
+    switch (id) {
+      case PopupTabs.YOUTUBE: return withPill($searchFixerToggle, [...featureInputs.values()]);
+      case PopupTabs.X: return withPill($xCleanerToggle, [...xFeatureInputs.values()]);
+      case PopupTabs.INSTAGRAM: return withPill($instagramCleanerToggle, [...igFeatureInputs.values()]);
+      case PopupTabs.TIKTOK: return withPill($tiktokCleanerToggle, [...ttFeatureInputs.values()]);
+      case PopupTabs.WIKIPEDIA:
+        return withPill(document.getElementById("wikipediaToggle"),
+          [...document.getElementById("wikipediaFeatures").querySelectorAll('input[type="checkbox"]')]);
+      case PopupTabs.AMAZON: {
+        const toggles = [$amazonDeliveryToggle, $amazonRankingJumpToggle, $amazonMerchantInfoToggle];
+        const on = countOn(toggles);
+        return on > 0 ? i18n("pillTemplate", String(on), String(toggles.length)) : "";
+      }
+      case PopupTabs.TUNE: {
+        const parts = [];
+        if ($volumeBoosterToggle.checked) parts.push(i18n("categoryStatusVolume", $volumeValue.textContent));
+        const video = countOn([$videoGammaToggle, $videoFillToggle, $loupeToggle]);
+        if (video > 0) parts.push(i18n("categoryStatusVideo", String(video)));
+        return parts.join(" · ");
+      }
+      default: return "";
+    }
+  }
+
+  /** 全カテゴリの稼働表示を今の設定から作り直す。設定が変わる場所（操作・復元・別 popup からの変更）から呼ぶ。 */
+  function refreshCategoryStatus() {
+    if (!categoryStatusReady) return;
+    // Amazon はマスターを持たないので、3 機能の有効数/全数をそのまま見出しのピルに出す（0 件でも示す）。
+    const amazonToggles = [$amazonDeliveryToggle, $amazonRankingJumpToggle, $amazonMerchantInfoToggle];
+    if ($amazonPill) $amazonPill.textContent = i18n("pillTemplate", String(amazonToggles.filter((input) => input.checked).length), String(amazonToggles.length));
+    for (const entry of TAB_REGISTRY) {
+      const text = categoryStatusText(entry.id);
+      entry.tab.querySelector(".category-option-status").textContent = text;
+      if (entry.tab.getAttribute("aria-selected") === "true") $categoryStatus.textContent = text;
+    }
+  }
+  // トグル・スライダー・入力欄の変更はここで一括して拾う（個別のハンドラーより後に走る）。
+  document.addEventListener("change", refreshCategoryStatus);
+  document.addEventListener("input", refreshCategoryStatus);
 
   /** 初期化・インポートと競合する保存を background の共通キューへ送る。 */
   async function savePopupStorage(data) {
@@ -706,6 +839,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ---------- ピッカーイベント ----------
   $pickBtn.addEventListener("click", onPick);
   $clearHistoryBtn.addEventListener("click", onClearHistory);
+  $undoToastBtn.addEventListener("click", undoPendingClear);
+  // popup を閉じるときは、保留中の削除を確定する（閉じてから Undo はできないので、削除を失わない側に倒す）。
+  window.addEventListener("pagehide", flushPendingClearOnClose);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPendingClearOnClose();
+  });
   for (const radio of $fmtRadios) radio.addEventListener("change", onFormatChange);
   $hexHashCheck.addEventListener("change", onHexHashChange);
   for (const btn of $copyBtns) btn.addEventListener("click", onCopyClick);
@@ -736,9 +875,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (area !== "local") return;
     for (const [key, change] of Object.entries(changes)) settingNotifications.set(key, change);
     if (changes[StorageKeys.COLOR_PICKER_HISTORY]) {
-      history = sanitizeHistory(changes[StorageKeys.COLOR_PICKER_HISTORY].newValue);
-      renderHistory();
-      renderCurrentHistory();
+      const latest = sanitizeHistory(changes[StorageKeys.COLOR_PICKER_HISTORY].newValue);
+      if (pendingClear) {
+        // 削除の保留中は、空にした画面を保つ。Undo したときに最新の履歴へ戻せるよう控えるだけにする。
+        pendingClear.external = latest;
+      } else {
+        history = latest;
+        renderHistory();
+        renderCurrentHistory();
+      }
     }
     if (changes[StorageKeys.COLOR_PICKER_DEFAULT_FORMAT]) {
       defaultFormat = ColorPicker.normalizeFormat(
@@ -801,11 +946,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       // ルーペサブ UI (zoom/size) の表示切替も追従
       updateLoupeRowVisibility?.();
     }
+    // 別の popup・設定同期などで変わった設定を、カテゴリ一覧の稼働表示にも反映する。
+    refreshCategoryStatus();
   });
 
   // ----- イベントバインド -----
   $searchFixerToggle.addEventListener("change", () => {
     updateCleanerDimState();
+    updateCleanerCountBadge();
+    guideToFeatures($searchFixerToggle, featureInputs, $featureCategories);
     apply({ searchFixerEnabled: $searchFixerToggle.checked });
   });
   $amazonDeliveryToggle.addEventListener("change", () => apply({ amazonDeliveryTotalEnabled: $amazonDeliveryToggle.checked }));
@@ -814,16 +963,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   $instagramCleanerToggle.addEventListener("change", () => {
     updateIgCleanerDimState();
+    updateIgCleanerCountBadge();
+    guideToFeatures($instagramCleanerToggle, igFeatureInputs, $igFeatureCategories);
     apply({ instagramCleanerEnabled: $instagramCleanerToggle.checked });
   });
 
   $tiktokCleanerToggle.addEventListener("change", () => {
     updateTtCleanerDimState();
+    updateTtCleanerCountBadge();
+    guideToFeatures($tiktokCleanerToggle, ttFeatureInputs, $ttFeatureCategories);
     apply({ tiktokCleanerEnabled: $tiktokCleanerToggle.checked });
   });
 
   $xCleanerToggle.addEventListener("change", () => {
     updateXCleanerDimState();
+    updateXCleanerCountBadge();
+    guideToFeatures($xCleanerToggle, xFeatureInputs, $xFeatureCategories);
     apply({ xCleanerEnabled: $xCleanerToggle.checked });
   });
 
@@ -999,12 +1154,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       VolumeBooster.EQ_PREAMP_MIN, VolumeBooster.EQ_PREAMP_MAX, eqPreamp,
     );
     VolumeBooster.EQ_BANDS.forEach((freq, i) => {
-      const label = freq >= 1000 ? `${freq / 1000}K` : String(freq);
+      // 単位付き（32Hz / 1kHz）は aria-label とツールチップに使う。Hz は全言語共通の記号。
+      // 画面の列は 12px 文字で 1 列 約 28px しかないため、表示は単位なし（32 / 1k）にする。
+      const label = freq >= 1000 ? `${freq / 1000}kHz` : `${freq}Hz`;
+      const shortLabel = freq >= 1000 ? `${freq / 1000}k` : String(freq);
       // 防御的: eqGains[i] が undefined (将来のバンド数変更 / 配列長不足) でもスライダー初期値が
       // "undefined" 文字列にならないよう EQ_GAIN_DEFAULT (= 0) フォールバック。
       const initial = eqGains[i] ?? VolumeBooster.EQ_GAIN_DEFAULT;
       eqBandSliders.push(
-        createEqColumn(label, `band-${i}`, VolumeBooster.EQ_GAIN_MIN, VolumeBooster.EQ_GAIN_MAX, initial),
+        createEqColumn(label, `band-${i}`, VolumeBooster.EQ_GAIN_MIN, VolumeBooster.EQ_GAIN_MAX, initial, shortLabel),
       );
     });
   }
@@ -1013,7 +1171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
    * preamp は周波数バンド (32 / 64 / 1K 等) より長いラベル ("プリアンプ" / "Preamp") を持つので、
    * `eq-col--preamp` クラスを付けて CSS で列幅を広めにし、ellipsis でラベルが切れないようにする
    * (添付画像の Foobar/Winamp 系 EQ と同じく preamp とバンドを視覚的に分離する装飾も併用)。 */
-  function createEqColumn(labelText, idSuffix, min, max, value) {
+  function createEqColumn(labelText, idSuffix, min, max, value, shownText = labelText) {
     const col = document.createElement("div");
     col.className = idSuffix === "preamp" ? "eq-col eq-col--preamp" : "eq-col";
     const input = document.createElement("input");
@@ -1027,19 +1185,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     input.setAttribute("aria-label", labelText);
     const label = document.createElement("span");
     label.className = "eq-col-label";
-    label.textContent = labelText;
+    label.textContent = shownText;
     label.title = labelText;
+    // 現在値の数値表示。range の値は aria-valuetext で読み上げられるため、
+    // output は読み上げを増やさないよう aria-live="off" にする（暗黙の status を無効化）。
+    const valueOut = document.createElement("output");
+    valueOut.className = "eq-col-value";
+    valueOut.setAttribute("aria-live", "off");
+    valueOut.setAttribute("for", input.id);
+    eqValueOutputs.set(input, valueOut);
+    input.addEventListener("input", () => updateEqValueText(input));
+    updateEqValueText(input);
+    col.appendChild(valueOut);
     col.appendChild(input);
     col.appendChild(label);
     $volumeEqSliders.appendChild(col);
     return input;
   }
 
+  /** EQ ゲイン値を "+3 dB" 形式にする（0 は符号なし）。 */
+  function formatEqDb(value) {
+    const n = Number(value);
+    return `${n > 0 ? "+" : ""}${n} dB`;
+  }
+
+  /** スライダーの現在値を aria-valuetext と数値表示（単位は dB を省いた "+3"）へ反映する。 */
+  function updateEqValueText(input) {
+    const text = formatEqDb(input.value);
+    input.setAttribute("aria-valuetext", text);
+    const out = eqValueOutputs.get(input);
+    if (out) {
+      out.textContent = text.replace(" dB", "");
+      out.title = text;
+    }
+  }
+
   /** 状態 (eqGains / eqPreamp / eqPreset) を UI に反映する。 */
   function syncEqUi() {
-    if (eqPreampSlider) eqPreampSlider.value = String(eqPreamp);
+    if (eqPreampSlider) {
+      eqPreampSlider.value = String(eqPreamp);
+      updateEqValueText(eqPreampSlider);
+    }
     for (let i = 0; i < eqBandSliders.length; i += 1) {
       eqBandSliders[i].value = String(eqGains[i]);
+      updateEqValueText(eqBandSliders[i]);
     }
     $volumeEqPreset.value = eqPreset;
   }
@@ -1226,7 +1415,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       empty.textContent = i18n("sfBlockedChannelsEmpty");
       listEl.appendChild(empty);
       if (focusedIndex >= 0) {
-        document.querySelector('#featureCategories .cat-subtab[aria-selected="true"]')?.focus();
+        // 除外一覧が空になって押したボタンが消えたら、一覧を含む群の見出しボタンへ戻す。
+        const listId = listEl.closest(".cat-list")?.id;
+        if (listId) document.querySelector(`#featureCategories [aria-controls="${listId}"]`)?.focus();
       }
       return;
     }
@@ -1323,6 +1514,26 @@ document.addEventListener("DOMContentLoaded", async () => {
     return row;
   }
 
+  /**
+   * 機能行の長い説明を <details> へ移した「詳細」ブロックを作る。
+   * 説明の短い版は `${prefix}${key}_desc`、残りは `${prefix}${key}_more`。後者が無ければ null。
+   * <label> の中に置くとクリックが入力へ伝わるため、行の直後（兄弟）に置く。
+   * 見た目は YouTube の詳細設定と同じ `player-settings` に揃える。
+   */
+  function _buildFeatureMore(item, messageKeyPrefix) {
+    const text = i18n(`${messageKeyPrefix}${item.key}_more`);
+    if (!text) return null;
+    const details = document.createElement("details");
+    details.className = "player-settings fr-more";
+    const summary = document.createElement("summary");
+    summary.textContent = i18n("yp_details");
+    const note = document.createElement("p");
+    note.className = "fr-more-note";
+    note.textContent = text;
+    details.append(summary, note);
+    return details;
+  }
+
   // 詳細値は部分パッチだけを保存し、他の画面・同期による編集を維持する。
   function buildPlayerSettings(stored) {
     const spec = SearchFixer.PLAYER_CONTROLS;
@@ -1410,6 +1621,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     list.className = "cat-list";
     for (const item of items) {
       list.appendChild(_buildFeatureRow(item, inputMap, idPrefix, messageKeyPrefix));
+      const more = _buildFeatureMore(item, messageKeyPrefix);
+      if (more) list.appendChild(more);
     }
     // menu_ui カテゴリの先頭にホーム列数行を挿入（Shorts サイドバーメニューより上）。
     // （Instagram / TikTok クリーナーには menu_ui カテゴリが無いため呼ばれない / カテゴリ集合次第で安全）
@@ -1426,27 +1639,76 @@ document.addEventListener("DOMContentLoaded", async () => {
     return list;
   }
 
-  function _buildAccordionCategories(rootEl, categories, features, inputMap, idPrefix, messageKeyPrefix) {
+  /**
+   * カテゴリを「見出し付きの縦の群」として並べる（YouTube / Instagram / X / TikTok で共通）。
+   * 群が 1 つだけなら見出しを出さない（TikTok の Main など）。
+   * `collapsible` のときは見出しを開閉ボタンにする（群の多い YouTube 用）。先頭の群だけ開いた状態で始め、
+   * 開閉の状態は保存しない。見出しの右には ON 数を出す（閉じた群の中の稼働が見えるように）。
+   * 各機能の `<input>` は閉じた群でも DOM / inputMap に存在し続けるので、保存・復元・ピルの集計は変わらない。
+   *
+   * @param {{collapsible?: boolean, groupKey?: string}} [options] groupKey は開閉ボタン / 一覧の id 接頭辞。
+   * @returns {() => void} 見出しの ON 数を更新する関数（collapsible 以外は何もしない）。
+   */
+  function _buildAccordionCategories(rootEl, categories, features, inputMap, idPrefix, messageKeyPrefix, options = {}) {
+    const { collapsible = false, groupKey = "" } = options;
+    // menu_ui カテゴリは features が空でもホーム列数行を含めるため空チェックの除外対象。
+    const cats = categories.filter((cat) =>
+      cat.id === "menu_ui" || features.some((f) => f.category === cat.id));
+    const showHeads = cats.length > 1;
+    const counters = [];
     const frag = document.createDocumentFragment();
-    for (const cat of categories) {
+    cats.forEach((cat, index) => {
       const items = features.filter((f) => f.category === cat.id);
-      // menu_ui カテゴリは features が空でもホーム列数行を含めるため空チェックの除外対象。
-      if (items.length === 0 && cat.id !== "menu_ui") continue;
-
       const wrap = document.createElement("div");
       wrap.className = "cat";
+      const list = _buildCatList(cat, items, inputMap, idPrefix, messageKeyPrefix);
 
-      const head = document.createElement("div");
-      head.className = "cat-head";
+      if (!showHeads) {
+        wrap.append(list);
+        frag.appendChild(wrap);
+        return;
+      }
+
       const headIcon = createIcon(cat.icon, "cat-head-icon ic");
       const headLabel = document.createElement("span");
+      headLabel.className = "cat-head-label";
       headLabel.textContent = i18n(categoryMessageKey(cat.id));
-      head.append(headIcon, headLabel);
 
-      wrap.append(head, _buildCatList(cat, items, inputMap, idPrefix, messageKeyPrefix));
+      if (!collapsible) {
+        const head = document.createElement("div");
+        head.className = "cat-head";
+        head.append(headIcon, headLabel);
+        wrap.append(head, list);
+        frag.appendChild(wrap);
+        return;
+      }
+
+      const head = document.createElement("button");
+      head.type = "button";
+      head.className = "cat-head cat-head--toggle";
+      list.id = `catlist-${groupKey}-${cat.id}`;
+      head.id = `cathead-${groupKey}-${cat.id}`;
+      head.setAttribute("aria-controls", list.id);
+      const count = document.createElement("span");
+      count.className = "cat-head-count";
+      const chevron = createIcon("chevron", "cat-head-chevron ic");
+      const setOpen = (open) => {
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+        list.hidden = !open;
+      };
+      setOpen(index === 0);
+      head.addEventListener("click", () => setOpen(head.getAttribute("aria-expanded") !== "true"));
+      head.append(headIcon, headLabel, count, chevron);
+      counters.push(() => {
+        let on = 0;
+        for (const item of items) if (inputMap.get(item.key)?.checked) on++;
+        count.textContent = `${on}/${items.length}`;
+      });
+      wrap.append(head, list);
       frag.appendChild(wrap);
-    }
+    });
     rootEl.appendChild(frag);
+    return () => { for (const update of counters) update(); };
   }
 
   /** サブタブの操作・フォーカス・保存済み選択の復元を共通化する。表示方法は各呼出元が持つ。 */
@@ -1482,81 +1744,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  /**
-   * カテゴリをサブタブで切り替える DOM を構築する（YouTube / Instagram クリーナーで共用）。
-   *
-   * 機能数が多いクリーナー（YouTube 40 機能 / Instagram 12 機能）を 1 画面に縦積みすると
-   * 非常に長くなるため、カテゴリごとにサブタブで切り替えられるようにして縦の情報量を圧縮する。
-   * 各機能の `<input>` は全カテゴリ分まとめて DOM / inputMap に存在し続ける（非表示パネルでも
-   * checked 状態は保持され、ON 数カウントや apply() の収集に影響しない）。
-   *
-   * @param {string} ariaLabelKey tablist の aria-label に使う messages.json キー。
-   * @param {string} groupKey 最後に開いたサブタブを記憶する単位（親タブ id）。
-   */
-  function _buildSubTabbedCategories(rootEl, categories, features, inputMap, idPrefix, messageKeyPrefix, ariaLabelKey, groupKey) {
-    const cats = categories.filter((cat) => {
-      const items = features.filter((f) => f.category === cat.id);
-      return items.length > 0 || cat.id === "menu_ui";
-    });
-
-    const tablist = document.createElement("div");
-    tablist.className = "cat-subtabs";
-    tablist.setAttribute("role", "tablist");
-    tablist.setAttribute("aria-label", i18n(ariaLabelKey));
-
-    const panelsWrap = document.createElement("div");
-    panelsWrap.className = "cat-panels";
-
-    const tabs = [];
-    const panels = [];
-
-    cats.forEach((cat) => {
-      const items = features.filter((f) => f.category === cat.id);
-
-      const tab = document.createElement("button");
-      tab.type = "button";
-      tab.className = "cat-subtab";
-      tab.setAttribute("role", "tab");
-
-      const icon = createIcon(cat.icon, "cat-subtab-icon ic");
-
-      const label = document.createElement("span");
-      label.className = "cat-subtab-label";
-      label.textContent = i18n(categoryMessageKey(cat.id));
-
-      tab.append(icon, label);
-
-      const panel = document.createElement("div");
-      panel.className = "cat-panel";
-      panel.setAttribute("role", "tabpanel");
-      // タブとパネルを相互に関連付ける（id は機能トグルの `feature-*` 等と衝突しない接頭辞）。
-      tab.id = `subtab-${groupKey}-${cat.id}`;
-      panel.id = `subpanel-${groupKey}-${cat.id}`;
-      tab.setAttribute("aria-controls", panel.id);
-      panel.setAttribute("aria-labelledby", tab.id);
-      panel.appendChild(_buildCatList(cat, items, inputMap, idPrefix, messageKeyPrefix));
-
-      tabs.push(tab);
-      panels.push(panel);
-      tablist.appendChild(tab);
-      panelsWrap.appendChild(panel);
-    });
-
-    bindSubTabControls(tablist, tabs, cats.map((cat) => cat.id), groupKey,
-      (i, on) => { panels[i].hidden = !on; });
-    rootEl.append(tablist, panelsWrap);
-  }
-
   function buildFeatureCategories() {
-    _buildSubTabbedCategories(
+    refreshYoutubeCategoryCounts = _buildAccordionCategories(
       $featureCategories,
       SearchFixer.CATEGORIES,
       SearchFixer.FEATURES,
       featureInputs,
       "feature-",
       "feat_sf_",
-      "ytCleanerSubtabsAria",
-      PopupTabs.YOUTUBE
+      { collapsible: true, groupKey: PopupTabs.YOUTUBE }
     );
   }
 
@@ -1572,11 +1768,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   // /opop CL-4: 3 cleaner system (YouTube / Instagram / TikTok) で同型だった
   // Badge / Dim / DOM 構築の 9 関数を 3 ヘルパー化して DRY 化。section title の grp-pill に
   // 「ON 数 / 全数 機能」を集約表示する。
-  function updateCleanerPill($pill, inputMap) {
+  function updateCleanerPill($pill, inputMap, $master) {
     if (!$pill) return;
     let on = 0;
     for (const input of inputMap.values()) if (input.checked) on++;
-    $pill.textContent = i18n("pillTemplate", String(on), String(inputMap.size));
+    // マスターが ON なのにサブ機能が 0 件なら、何も起きない状態だと文字と枠で示す（既定値は変えない）。
+    const nothingActive = Boolean($master?.checked) && on === 0;
+    $pill.classList.toggle("is-warn", nothingActive);
+    $pill.textContent = nothingActive
+      ? i18n("pillNoneActive")
+      : i18n("pillTemplate", String(on), String(inputMap.size));
+  }
+
+  /** マスターを ON にしてもサブ機能が 0 件のとき、機能一覧へ 1 度だけ画面を寄せる（強制せず、同じ popup では繰り返さない）。 */
+  const guidedMasters = new Set();
+  function guideToFeatures($master, inputMap, $target) {
+    if (!$master.checked || guidedMasters.has($master.id)) return;
+    for (const input of inputMap.values()) if (input.checked) return;
+    guidedMasters.add($master.id);
+    $target.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }
 
   function updateCleanerDim($categories, $toggle) {
@@ -1584,19 +1794,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function updateCleanerCountBadge() {
-    updateCleanerPill($searchFixerPill, featureInputs);
+    updateCleanerPill($searchFixerPill, featureInputs, $searchFixerToggle);
+    refreshYoutubeCategoryCounts?.();
   }
   function updateCleanerDimState() { updateCleanerDim($featureCategories, $searchFixerToggle); }
 
   function buildInstagramFeatureCategories() {
-    _buildSubTabbedCategories(
+    _buildAccordionCategories(
       $igFeatureCategories, InstagramCleaner.CATEGORIES, InstagramCleaner.FEATURES,
-      igFeatureInputs, "ig-feature-", "feat_ig_", "igCleanerSubtabsAria",
-      PopupTabs.INSTAGRAM
+      igFeatureInputs, "ig-feature-", "feat_ig_"
     );
   }
   function updateIgCleanerCountBadge() {
-    updateCleanerPill($instagramCleanerPill, igFeatureInputs);
+    updateCleanerPill($instagramCleanerPill, igFeatureInputs, $instagramCleanerToggle);
   }
   function updateIgCleanerDimState() { updateCleanerDim($igFeatureCategories, $instagramCleanerToggle); }
 
@@ -1606,7 +1816,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ttFeatureInputs, "tt-feature-", "feat_tt_"
     );
   }
-  function updateTtCleanerCountBadge() { updateCleanerPill($tiktokCleanerPill, ttFeatureInputs); }
+  function updateTtCleanerCountBadge() { updateCleanerPill($tiktokCleanerPill, ttFeatureInputs, $tiktokCleanerToggle); }
   function updateTtCleanerDimState() { updateCleanerDim($ttFeatureCategories, $tiktokCleanerToggle); }
 
   function buildWikipediaSettings(saved) {
@@ -1678,7 +1888,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const output = document.createElement("output"); output.htmlFor = input.id;
         const presetButtons = [];
         if (numeric) {
-          input.type = "range"; [input.min, input.max, input.step] = values.map(String);
+          input.type = "range"; input.className = "range"; [input.min, input.max, input.step] = values.map(String);
           if (presets?.length) {
             const choices = document.createElement("div"); choices.className = "wikipedia-presets";
             choices.setAttribute("role", "group"); choices.setAttribute("aria-label", i18n("wikipedia_" + key));
@@ -1734,15 +1944,59 @@ document.addEventListener("DOMContentLoaded", async () => {
       $xFeatureCategories, XCleaner.CATEGORIES, XCleaner.FEATURES,
       xFeatureInputs, "x-feature-", "feat_x_"
     );
+    buildXFeatureDependencyNotes();
   }
-  function updateXCleanerCountBadge() { updateCleanerPill($xCleanerPill, xFeatureInputs); }
+
+  function buildXFeatureDependencyNotes() {
+    for (const { parent, children } of X_FEATURE_DEPENDENCIES) {
+      const parentName = i18n(`feat_x_${parent}_label`);
+      for (const child of children) {
+        const text = xFeatureInputs.get(child)?.closest(".feature-row")?.querySelector(".fr-text");
+        if (!text) continue;
+        const note = document.createElement("span");
+        note.className = "fr-desc fr-dep-note";
+        note.id = `x-feature-${child}-dep`;
+        note.hidden = true;
+        note.textContent = i18n("featureIncludedIn", parentName);
+        text.appendChild(note);
+        xDependencyNotes.set(child, note);
+      }
+    }
+  }
+
+  /**
+   * 親が ON の間だけ子のスイッチを無効にして理由を示す。子の保存値は変えない
+   * （親を OFF に戻せば元の値のまま操作できる）。
+   */
+  function updateXFeatureDependencies() {
+    for (const { parent, children } of X_FEATURE_DEPENDENCIES) {
+      const included = xFeatureInputs.get(parent)?.checked === true;
+      for (const child of children) {
+        const input = xFeatureInputs.get(child);
+        const note = xDependencyNotes.get(child);
+        if (!input || !note) continue;
+        input.disabled = included;
+        note.hidden = !included;
+        if (included) input.setAttribute("aria-describedby", note.id);
+        else input.removeAttribute("aria-describedby");
+      }
+    }
+  }
+
+  function updateXCleanerCountBadge() {
+    updateCleanerPill($xCleanerPill, xFeatureInputs, $xCleanerToggle);
+    // 親の変更・復元・外部からの更新のどれでもここを通るので、依存関係の表示もここで揃える。
+    updateXFeatureDependencies();
+  }
   function updateXCleanerDimState() { updateCleanerDim($xFeatureCategories, $xCleanerToggle); }
 
   /**
-   * 調整タブ（#panelTune）の 3 セクションをサブタブで切り替えられるようにする。
+   * 調整タブ（#panelTune）の 2 セクションをサブタブで切り替えられるようにする。
+   * Amazon は独立したカテゴリ（#panelAmazon）へ移したので、ここには含めない。
+   * 保存済みのサブタブ id が "amazon" でも、ids に無いので selector が無視して先頭（オーディオ）のままになる。
    *
-   * クリーナータブと違い「単一マスター + 動的 FEATURES」ではなく、オーディオ / 映像 / Amazon の
-   * 3 つの静的セクション（各自マスタートグルを持つ）を縦積みしているため、
+   * クリーナータブと違い「単一マスター + 動的 FEATURES」ではなく、オーディオ / 映像の
+   * 2 つの静的セクション（各自マスタートグルを持つ）を縦積みしているため、
    * FEATURES ベースの _buildSubTabbedCategories ではなく、既存セクションの表示切替で実装する。
    * サブタブの見た目（.cat-subtabs / .cat-subtab）はクリーナーと共通の CSS を再利用する。
    * オーディオセクションは Firefox でも表示する (音量ブースターは MES 経路で提供、2026-07-02)。
@@ -1756,7 +2010,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const defs = [
       { id: "audio",  icon: "volume", labelKey: "groupAudio",  sectionId: "audioGroupSection" },
       { id: "video",  icon: "film",   labelKey: "groupVideo",  sectionId: "videoGroupSection" },
-      { id: "amazon", icon: "box",    labelKey: "groupAmazon", sectionId: "amazonGroupSection" },
     ];
 
     const entries = defs
@@ -1898,6 +2151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     updateXCleanerCountBadge(); updateXCleanerDimState();
     updateVideoGammaRowVisibility(); updateVideoFillRowVisibility(); updateLoupeRowVisibility();
     document.getElementById("wikipediaOptions").disabled = !document.getElementById("wikipediaToggle").checked;
+    refreshCategoryStatus();
   }
 
 
@@ -1919,7 +2173,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (checkbox.checked) parts.push(i18n(messageKey));
     }
     if (parts.length === 0) return i18n("applyOkAllStopped");
-    return i18n("applyOkPrefix") + parts.join(i18n("applyOkSeparator"));
+    // ✓ 記号は通知の ::before が出すので本文には付けない。
+    return parts.join(i18n("applyOkSeparator"));
   }
 
   // ----- 動画ガンマ補正 ヘルパー -----
@@ -1996,6 +2251,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ----- 音量ブースター ヘルパー -----
   function updateVolumeLabel(v) {
     $volumeValue.textContent = `${v}%`;
+    refreshCategoryStatus();
   }
 
   /**
@@ -2166,6 +2422,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateVolumeBoosterDimState() {
     const off = !$volumeBoosterToggle.checked;
+    // OFF のあいだは詳細設定を畳み、代わりに 1 行の案内を出す（#videoGammaRow と同じ .hidden 方式）。
+    $volumeRow.classList.toggle("hidden", off);
+    $volumeOffNote.hidden = !off;
     $volumeRow.classList.toggle("volume-disabled", off);
     $volumeSlider.disabled = off;
     $volumeAntiClipToggle.disabled = off;
@@ -2253,6 +2512,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       const entry = { hex, ts: Date.now() };
       // 先にストレージへ書く（popup が消えても復旧可能）
       try {
+        // 削除の保留中なら先に確定し、追加した色が後から消されないようにする。
+        if (!(await commitPendingClear())) {
+          // 削除の失敗は通知済み。追加へ進まず、取った色の表示だけ行う。
+          setCurrentColor(hex);
+          return;
+        }
         await updateHistory("add", entry);
       } catch {
         setCurrentColor(hex, { time: entry.ts });
@@ -2287,16 +2552,107 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  async function onClearHistory() {
-    try {
-      await updateHistory("clear");
-    } catch {
-      showStatus(i18n("pickerHistorySaveFailed"), "error");
-      return;
-    }
+  /** 履歴の全削除。画面だけ先に空にして、Undo の猶予のあいだは background へ削除を送らない。 */
+  function onClearHistory() {
+    // 保留中の二重押しと、空の履歴への操作は何もしない（削除要求を 2 回送らない）。
+    if (pendingClear || history.length === 0) return;
+    pendingClear = {
+      snapshot: history,
+      external: null,
+      hex: currentHex,
+      timer: setTimeout(() => { void commitPendingClear(); }, UNDO_WINDOW_MS),
+    };
+    history = [];
     setEmptyState();
     renderHistory();
-    showStatus(i18n("historyClearedToast"), "ok");
+    $undoToastText.textContent = i18n("historyClearedToast");
+    $undoToast.hidden = false;
+    // 削除ボタンは空になって無効化されるので、キーボード操作が途切れないよう Undo へ移す。
+    $undoToastBtn.focus();
+  }
+
+  function hideUndoToast() {
+    $undoToast.hidden = true;
+    $undoToastText.textContent = "";
+  }
+
+  /** 削除前の画面（履歴と表示中の色）へ戻す。 */
+  function restoreClearedView(pending) {
+    history = pending.external ?? pending.snapshot;
+    if (pending.hex) {
+      setCurrentColor(pending.hex, { time: history[findHistoryIndex(history, pending.hex)]?.ts ?? null });
+    }
+    renderHistory();
+  }
+
+  /** Undo: 削除は background へ送っていないので、画面を戻して保留を捨てるだけでよい。 */
+  function undoPendingClear() {
+    const pending = pendingClear;
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingClear = null;
+    hideUndoToast();
+    restoreClearedView(pending);
+    $clearHistoryBtn.focus();
+  }
+
+  /**
+   * 保留中の削除を確定する（時間切れ・カテゴリ移動・色の追加の前に呼ぶ）。
+   * 保留が無ければ何もしない。保存に失敗したら画面を元へ戻して通知する（storage は変わっていない）。
+   * @returns {Promise<boolean>} 保留が無い、または削除できたら true
+   */
+  async function commitPendingClear() {
+    const pending = pendingClear;
+    if (!pending) return true;
+    clearTimeout(pending.timer);
+    pendingClear = null;
+    // Undo ボタンにフォーカスがあるまま帯が消えると body へ落ちる。確定直後は履歴が空で削除ボタンが
+    // 無効なので、そこへは戻さず、履歴の見出し（tabindex=-1）へ移す。
+    const hadFocus = document.activeElement === $undoToastBtn;
+    hideUndoToast();
+    if (hadFocus) {
+      const target = $clearHistoryBtn.disabled ? document.getElementById("historyHeading") : $clearHistoryBtn;
+      target?.focus();
+    }
+    // 保留中に他所で履歴が変わっていたら、他所で増えた色まで消さないよう削除を送らず、他所の履歴を見せる。
+    if (pending.external) {
+      restoreClearedView(pending);
+      showStatus(i18n("pickerHistoryChangedElsewhere"), "");
+      return true;
+    }
+    // 確定済みだが送信が済んでいない間は印を立て、閉じる時点で直送できるようにする。
+    clearUnsent = true;
+    try {
+      await updateHistory("clear");
+      return true;
+    } catch {
+      restoreClearedView(pending);
+      showStatus(i18n("pickerHistorySaveFailed"), "error");
+      return false;
+    } finally {
+      clearUnsent = false;
+    }
+  }
+
+  /**
+   * popup を閉じるときの確定。結果を待てないので、キューを通さず削除要求をその場で送る。
+   * 保留中のほか、確定済みでも書き込みキューの順番待ちで未送信の削除（clearUnsent）も直送する。
+   * キュー内の先行の追加より先に届く場合があるが、削除は冪等で、閉じる時点では削除の意図を優先する。
+   */
+  function flushPendingClearOnClose() {
+    const pending = pendingClear;
+    if (!pending && !clearUnsent) return;
+    if (pending) {
+      clearTimeout(pending.timer);
+      pendingClear = null;
+      // 通常のタブで非表示になっただけの場合に、確定済みの「元に戻す」帯が残らないよう閉じる。
+      hideUndoToast();
+      // 保留中に他所で履歴が変わっていたら、確定時と同じく削除を送らない。
+      if (pending.external) return;
+    }
+    try {
+      Promise.resolve(chrome.runtime.sendMessage({ action: "UPDATE_COLOR_HISTORY", operation: "clear" })).catch(() => {});
+    } catch { /* 拡張機能の接続が切れていれば送れない。閉じる途中なので何もできない */ }
   }
 
   async function onFormatChange(ev) {
@@ -2416,10 +2772,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     $paletteThumb.style.top = `${100 - paletteHsv.v}%`;
     if ($paletteHue.value !== String(paletteHsv.h)) $paletteHue.value = String(paletteHsv.h);
     // 各軸は標準 range として操作でき、2D 面・色コード入力とも同じ HSV を共有する。
-    for (const [input, value] of [[$paletteSaturation, paletteHsv.s], [$paletteBrightness, paletteHsv.v]]) {
+    for (const [input, value, $out] of [
+      [$paletteSaturation, paletteHsv.s, $paletteSaturationValue],
+      [$paletteBrightness, paletteHsv.v, $paletteBrightnessValue],
+    ]) {
       input.value = String(value);
-      input.setAttribute("aria-valuetext", i18n("palettePercentValue", String(value)));
+      const text = i18n("palettePercentValue", String(value)) || `${value}%`;
+      input.setAttribute("aria-valuetext", text);
+      $out.textContent = text;
     }
+    // 色相は度で表示する（° は全言語共通の記号）。
+    const hueText = `${paletteHsv.h}°`;
+    $paletteHue.setAttribute("aria-valuetext", hueText);
+    $paletteHueValue.textContent = hueText;
     const paletteText = currentHex
       ? i18n("palettePillValue", String(paletteHsv.h), String(paletteHsv.s), String(paletteHsv.v)) ||
         `${paletteHsv.h}° / ${paletteHsv.s}% / ${paletteHsv.v}%`
@@ -2510,6 +2875,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!norm) return;
     const entry = { hex: norm, ts: Date.now() };
     try {
+      // 削除の保留中なら先に確定し、追加した色が後から消されないようにする。
+      // 失敗の通知を残したまま、追加へ進まない。
+      if (!(await commitPendingClear())) return;
       await updateHistory("add", entry);
     } catch {
       showStatus(i18n("pickerHistorySaveFailed"), "error");

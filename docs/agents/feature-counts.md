@@ -14,7 +14,7 @@
 | `globalThis` 公開定数 | 30 | `test/actions.test.js` の `required` 配列の 25 名前空間（`actions-*.js` 5 本と `Localizer`＝`src/shared/ui-localizer.js`）+ ScanRunner + AudioPipeline + CleanerCore + SettingsBackup + MemoCrypto（`src/lib/memo-crypto.js`）。`rg "globalThis\.\w+ = "` は二重ロード防止フラグ（`__cpa*Loaded`）も拾うため件数は一致しない |
 | カラーピッカー履歴上限 | 20 件 | `ColorPicker.HISTORY_LIMIT` |
 | メモ上限 | 24,576 バイト | `MemoCrypto.LIMIT_BYTES`（平文の UTF-8 バイト数。同期の有無に関係なく同じ。CI の drift 検知外なので変更時は `test/memo-crypto.test.js` と docs/design/memo.md を照合） |
-| popup タブ数 | 9 | `PopupTabs.ALL`（調整 / YouTube / X / Instagram / TikTok / Wikipedia / カラーピッカー / メモ帳 / 設定） |
+| popup タブ数 | 10 | `PopupTabs.ALL`（YouTube / X / Instagram / TikTok / Wikipedia / Amazon / 調整 / カラーピッカー / メモ帳 / 設定） |
 | YouTube 機能拡張 カテゴリ数 | 5 | `SearchFixer.CATEGORIES`（menu_ui / video_filter / watch_page / search_only / integration） |
 
 カラーピッカーの UI を変更するときは、文言を比喩ではなく機能名で書く。旧「標本 / 標本箱 / 調色台」とアイコンのみの「写」ボタンは復活させない。

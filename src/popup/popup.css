@@ -2,7 +2,7 @@
  * Popup — 生成り × 葡萄酒。低彩度の面、薄い境界線、揃った角丸で構成する。
  * ライトは生成りに葡萄酒、ダークは落ち着いた葡萄酒に金を差し色として使う。
  * 選択状態は淡い面色と境界線で示す。カード8px、入力・ボタン4px、スイッチは丸型。
- * 文字は 10/11/12/13/14/16px、余白は 4px 単位、大文字化と字間は使わない。
+ * 文字は 12/13/14/16px、余白は 4px 単位、大文字化と字間は使わない。
  * 動きは操作時の短い色変化とフェードだけ。減らす設定ではすべて停止する。
  * 採色した色と色相・彩度のグラデーションは実際の値を保持する。
  * フォントは同梱の IBM Plex Sans JP、数値はシステムの等幅フォントを使う。
@@ -56,6 +56,19 @@
   --warn: #a13c35;
   --hairline: color-mix(in srgb, var(--ink) 10%, transparent);
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* 遷移の長さ。用途ごとの値を保つため 3 段のまま（統合しない）。 */
+  --dur-fast: 120ms;
+  --dur-base: 140ms;
+  --dur-slow: 160ms;
+  /* 角丸。円（50%）は値のまま使う。 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+  /* 1.5px のフォーカス枠（outline ショートハンド用）。2px 系・box-shadow 系は別の見た目なので統合しない。 */
+  --focus-outline: 1.5px solid var(--accent);
+  --focus-offset: 1px;
+  /* スイッチのつまみ。ライト・ダークとも同じ色（--on-accent はダークで色が変わるため使わない）。 */
+  --switch-knob: #fffaf7;
   /* サポート欄（問い合わせフォーム）へ渡す値。ボタンの文字は白固定なので、白が読める濃さの面を使う。 */
   --support-accent: var(--accent);
   --support-scheme: light;
@@ -95,8 +108,20 @@
   }
 }
 
+/* 内容が短い画面でも、.popup-shell（--bg）の下に別色の帯が出ないよう、html と body は同じ地色にする。 */
 html, body {
-  background: var(--bg-deep);
+  background: var(--bg);
+}
+
+/* 通知（下端に貼り付く）が出ているあいだ、フォーカス移動などで内容が通知の下に潜らないよう余白を取る。 */
+html:has(.undo-toast:not([hidden]), .footer-status.ok, .footer-status.error) {
+  scroll-padding-bottom: 112px;
+}
+
+/* ネイティブのチェックボックス・ラジオもブランド色に揃える（スイッチ型は独自描画）。 */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }
 
 body {
@@ -143,7 +168,7 @@ body {
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-weight: 600;
 }
 
@@ -159,11 +184,11 @@ body {
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -189,7 +214,7 @@ body {
   gap: 8px;
 
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* 旧・LED 風の点滅インジケータ (● PWR_ON) は廃止。点滅は落ち着きを削ぐため置かない。 */
@@ -203,13 +228,13 @@ body {
   margin-bottom: 16px;
   padding: 12px 16px;
   border: 1px solid var(--rule-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+  transition: border-color var(--dur-base) var(--ease), background var(--dur-base) var(--ease);
 }
 .category-trigger:hover, .category-trigger[aria-expanded="true"] {
   border-color: var(--accent);
@@ -223,14 +248,27 @@ body {
   height: 32px;
   flex: 0 0 auto;
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
 }
 .category-current { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .category-icon > .ic { color: inherit; }
-.category-label { color: var(--ink-soft); font-size: 11px; font-weight: 400; }
+.category-label { color: var(--ink-soft); font-size: 12px; font-weight: 400; }
 .category-name { font-size: 14px; font-weight: 600; }
+/* 開いているカテゴリの稼働状況。長いときはここだけを省略記号で詰め、カテゴリ名は欠けさせない。 */
+.category-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+.category-status:empty { display: none; }
 .category-chevron { width: 20px; height: 20px; color: var(--accent); stroke: currentColor; stroke-width: 1.5; flex: 0 0 auto; }
 .category-trigger[aria-expanded="true"] .category-chevron { transform: rotate(180deg); }
 .category-menu {
@@ -239,7 +277,7 @@ body {
   margin: 0;
   padding: 8px;
   border: 1px solid var(--rule-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   color: var(--ink);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -249,26 +287,74 @@ body {
   scrollbar-color: var(--rule-strong) transparent;
   scroll-padding: 8px;
 }
-.category-menu:popover-open { display: grid; gap: 4px; }
+.category-menu:popover-open { display: grid; gap: 2px; }
 .category-menu::backdrop { background: transparent; }
+/* 3 つのグループ（サイト別 / ツール / 設定）。2 つ目以降は罫線で区切る。 */
+/* 600px の高さで 10 行がスクロール無しで収まるよう、行 30px・行間 0 にしている（操作領域は 24px 以上を保つ）。 */
+.category-group { display: grid; gap: 0; }
+.category-group + .category-group { padding-top: 2px; border-top: 1px solid var(--rule); }
+.category-group-label {
+  padding: 0 12px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .category-option {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 30px;
+  padding: 4px 12px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-soft);
   font: 600 12px/1.5 var(--font-sans);
   text-align: left;
   cursor: pointer;
-  transition: background 120ms var(--ease), color 120ms var(--ease);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 .category-option > .ic { flex: 0 0 auto; color: var(--ink-faint); }
-.category-option-name { flex: 1; }
+.category-option-name { flex: 1 0 auto; }
+/* 各カテゴリの稼働状況（文字で示す。空のときは出さない）。足りない幅はここで省略記号にする。 */
+.category-option-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+.category-option-status:empty { display: none; }
+/* 開いているサイトに合わせてカテゴリを出したときの 1 行（そのカテゴリの先頭に置く）。 */
+.site-context {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+/* 音量ブースターが OFF のときに、畳んだ詳細設定の代わりに出す 1 行。 */
+.volume-off-note { margin: 8px 0 0; }
+.volume-off-note[hidden] { display: none; }
+/* 数字キーの位置（1〜9、10 番目は 0）。名前の左隣に小さく出す。 */
+.category-option-key {
+  flex: none;
+  min-width: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink-soft);
+  font: 400 12px/18px var(--font-mono);
+  text-align: center;
+}
 .category-check { color: var(--accent); visibility: hidden; font-size: 14px; line-height: 1; }
 .category-option:hover, .category-option:focus-visible { outline: none; background: var(--bg-elev); color: var(--ink); }
 .category-option:focus-visible { border-color: var(--accent); }
@@ -312,7 +398,7 @@ body {
   color: var(--ink-soft);
   position: relative;
 
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 0;
   border-bottom: 0;
@@ -327,7 +413,7 @@ body {
 
 .grp-pill {
   margin-left: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 2px 8px;
   font-family: var(--font-sans);
   font-weight: 400;
@@ -336,7 +422,14 @@ body {
 
   background: var(--bg-elev);
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
+}
+/* マスターは ON なのに有効なサブ機能が 0 件。色だけでなく、枠と文言（「0 件 — 下から選ぶ」）でも示す。 */
+.grp-pill.is-warn {
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  padding: 1px 7px;
+  font-weight: 600;
 }
 
 .toggle-row {
@@ -351,9 +444,9 @@ body {
   position: relative;
   box-shadow: none;
 
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
-  transition: border-color 140ms var(--ease), background 140ms var(--ease);
+  transition: border-color var(--dur-base) var(--ease), background var(--dur-base) var(--ease);
 }
 
 .toggle-row:hover {
@@ -437,13 +530,13 @@ body {
   color: var(--ink-soft);
   margin-top: 4px;
 
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
 .tr-code {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   background: var(--bg-deep);
   color: var(--ink-soft);
   padding: 2px 4px;
@@ -474,8 +567,8 @@ body {
   inset: 0;
   background: var(--switch-off);
   border: 1px solid var(--rule-strong);
-  border-radius: 999px;
-  transition: background 160ms var(--ease), border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+  border-radius: var(--radius-pill);
+  transition: background var(--dur-slow) var(--ease), border-color var(--dur-slow) var(--ease), box-shadow var(--dur-slow) var(--ease);
   box-shadow: none;
 }
 
@@ -489,8 +582,8 @@ body {
   border-radius: 50%;
   box-shadow: none;
 
-  background: #fffaf7;
-  transition: transform 160ms var(--ease);
+  background: var(--switch-knob);
+  transition: transform var(--dur-slow) var(--ease);
 }
 
 .switch input:checked + .switch-track {
@@ -502,7 +595,7 @@ body {
 .switch input:checked + .switch-track::before {
   transform: translateX(16px);
 
-  background: #fffaf7;
+  background: var(--switch-knob);
 }
 
 .switch input:focus-visible + .switch-track {
@@ -510,13 +603,29 @@ body {
   box-shadow: var(--focus-ring);
 }
 
-/* 無効のスイッチは、オンでも差し色を使わず中立色にする（つまみの位置だけが状態を示す）。 */
+/* 無効のスイッチ。通常の OFF（実線の縁・濃い溝）と見分けられるよう、縁を点線・溝を面の色にし、操作不可のカーソルを出す。
+ * ON のまま無効なものは、差し色を薄めた溝とつまみの右寄せで「ON だが今は効かない」と示す。 */
+.switch input:disabled {
+  cursor: not-allowed;
+}
 .switch input:disabled + .switch-track,
+.switch input:disabled:checked + .switch-track {
+  background: var(--bg-elev);
+  border: 1px dashed var(--rule-strong);
+}
+.switch input:disabled + .switch-track::before {
+  background: var(--switch-off);
+}
 .switch input:disabled:checked + .switch-track,
 .cleaner-disabled .switch input:checked + .switch-track,
 .sub-block.volume-disabled .switch input:checked + .switch-track {
-  background: var(--switch-off);
-  border-color: var(--rule-strong);
+  background: color-mix(in srgb, var(--accent) 75%, var(--bg-card));
+  border: 1px dashed var(--accent);
+}
+.switch input:disabled:checked + .switch-track::before,
+.cleaner-disabled .switch input:checked + .switch-track::before,
+.sub-block.volume-disabled .switch input:checked + .switch-track::before {
+  background: var(--on-accent);
 }
 .toggle-row:has(input:disabled:checked) {
   background: var(--bg-card);
@@ -532,7 +641,7 @@ body {
   position: relative;
   box-shadow: none;
 
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-elev);
   padding: 12px 16px;
   margin: 0 0 12px;
@@ -581,7 +690,7 @@ body {
 }
 .sub-block .toggle-row--sub .tr-icon { font-size: 14px; }
 .sub-block .toggle-row--sub .tr-name { font-size: 12px; }
-.sub-block .toggle-row--sub .tr-desc { font-size: 11px; }
+.sub-block .toggle-row--sub .tr-desc { font-size: 12px; }
 
 .sub-head {
   display: flex;
@@ -596,7 +705,7 @@ body {
 
 .sub-label {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -607,6 +716,17 @@ body {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+
+/* 現在値の右に添える上限（"/ 300%"）。現在値より弱く見せる。 */
+.sub-value-group { display: inline-flex; align-items: baseline; gap: 4px; }
+.sub-value-max {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.sub-value-max:empty { display: none; }
 
 /* ============================================================
  * Segment control (ルーペ倍率 / 動画黒帯モード)
@@ -624,14 +744,14 @@ body {
   min-width: 0;
   padding: 8px 0;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
   background: var(--bg-card);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: border-color 120ms var(--ease), background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease);
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
   box-shadow: none;
 }
 
@@ -652,8 +772,8 @@ body {
 
 .loupe-zoom-segment .seg-btn:focus-visible,
 .fill-mode-segment .seg-btn:focus-visible {
-  outline: 1.5px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
 }
 
 /* ============================================================
@@ -683,9 +803,9 @@ body {
   border: 1px solid var(--rule);
   cursor: pointer;
   color: var(--ink-soft);
-  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+  transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
   box-shadow: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .volume-mute-btn:hover,
@@ -725,8 +845,8 @@ body {
 }
 
 .volume-mute-btn:focus-visible {
-  outline: 1.5px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
 }
 
 .volume-mute-icon {
@@ -740,26 +860,31 @@ body {
 .range {
   width: 100%;
   appearance: none;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   outline: none;
   cursor: pointer;
   box-shadow: none;
 
-  height: 4px;
-  background: var(--switch-off);
+  /* 操作領域は 24px。見た目の溝は背景で 4px だけ描く。 */
+  height: 24px;
+  background: linear-gradient(var(--switch-off), var(--switch-off)) center / 100% 4px no-repeat;
   border: 0;
 }
 
+/* つまみは見た目 16px の円。透明の縁 4px を足してヒット領域を 24px にする。 */
 .range::-webkit-slider-thumb {
   appearance: none;
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  background-clip: padding-box;
   border-radius: 50%;
   cursor: pointer;
   box-shadow: none;
-  transition: box-shadow 140ms var(--ease);
+  transition: box-shadow var(--dur-base) var(--ease);
 
-  background: var(--accent);
-  width: 16px;
-  height: 16px;
+  background-color: var(--accent);
+  width: 24px;
+  height: 24px;
 }
 
 /* つまみは拡大せず、周囲に淡い輪を出して状態を示す */
@@ -769,35 +894,47 @@ body {
 }
 
 .range::-moz-range-thumb {
-  border: 0;
+  box-sizing: border-box;
+  border: 4px solid transparent;
+  background-clip: padding-box;
   border-radius: 50%;
   cursor: pointer;
   box-shadow: none;
 
-  background: var(--accent);
-  width: 16px;
-  height: 16px;
+  background-color: var(--accent);
+  width: 24px;
+  height: 24px;
 }
 
-/* スライダー中央位置マーカー */
-.sub-block.slider-center-mark {
+/* スライダー中央位置マーカー。行全体ではなく、スライダーを直接包む行の疑似要素に付ける
+ * （行全体の中央・下端だと、ボタンや他の行を含むときにスライダーの中央と合わない）。 */
+.slider-mark-row {
   position: relative;
 }
-.sub-block.slider-center-mark::after {
+.slider-mark-row::after {
   content: "";
   position: absolute;
+  /* つまみ（24px）の幅はスライダーの両端で打ち消し合う。 */
   left: calc(12px + (100% - 24px) * 0.5);
-  bottom: 12px;
+  bottom: 0;
   width: 1px;
-  height: 12px;
+  height: 6px;
   background: var(--rule-strong);
-  box-shadow: none;
   pointer-events: none;
 }
-
-/* volume slider 中央マーカー: mute btn 分オフセット */
-#volumeRow.slider-center-mark::after {
-  left: calc(12px + 38px + (100% - 24px - 38px) * 0.5);
+.volume-slider-row {
+  position: relative;
+}
+.volume-slider-row::after {
+  content: "";
+  position: absolute;
+  /* 左はミュート・− ボタンと間隔（32+8+32+8）、右は間隔と + ボタン（8+32）。つまみの幅はスライダーの両端で打ち消し合う。 */
+  left: calc(80px + (100% - 120px) * 0.5);
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+  background: var(--rule-strong);
+  pointer-events: none;
 }
 
 /* ============================================================
@@ -813,15 +950,15 @@ body {
 
 .ghost-btn {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   background: var(--bg-card);
   color: var(--ink);
   border: 1px solid var(--rule-strong);
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+  transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
   box-shadow: none;
 }
 
@@ -836,10 +973,16 @@ body {
   box-shadow: none;
 }
 
-.ghost-btn:disabled {
-  opacity: 0.45;
+/* 無効は透かさず、点線枠と --ink-soft の文字色で示す（文字のコントラスト 4.5:1 以上を保つ）。 */
+.ghost-btn:disabled,
+.ghost-btn--danger:disabled {
+  opacity: 1;
   cursor: not-allowed;
   box-shadow: none;
+  background: var(--bg-elev);
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--rule-strong);
 }
 
 .ghost-btn:focus-visible {
@@ -847,9 +990,51 @@ body {
   box-shadow: var(--focus-ring);
 }
 
+/* 取り消しにくい操作（全削除・調整のやり直し）。文字色と枠を警告色にして、通常のボタンと見分ける。 */
+.ghost-btn--danger {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.ghost-btn--danger:hover:not(:disabled) {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--bg-card);
+}
+
+/* 通知の置き場。Undo 帯と #statusMsg を縦に並べて下端に貼り付ける（帯の高さが変わっても重ならない）。
+ * 箱そのものは操作を受けず、Undo ボタンだけが受ける。 */
+.toast-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  pointer-events: none;
+}
+
+/* 取り消し付きの通知。 */
+.undo-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: auto;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--ink);
+}
+.undo-toast[hidden] { display: none; }
+.undo-toast-text { min-width: 0; overflow-wrap: anywhere; }
+.undo-toast-btn { flex: none; min-height: 32px; font-weight: 600; }
+
 .volume-hint {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-faint);
   text-align: right;
   flex: 1;
@@ -878,13 +1063,13 @@ body {
   background: transparent;
   border-left: 0;
   padding: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
 .cleaner-hint code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   background: var(--bg-card);
   padding: 2px 4px;
   border-radius: 0;
@@ -915,19 +1100,19 @@ body {
   font-family: var(--font-sans);
   color: var(--ink-soft);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: border-color 120ms var(--ease), background 120ms var(--ease), color 120ms var(--ease), box-shadow 120ms var(--ease);
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
   box-shadow: none;
 
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   background: transparent;
 }
 
 .cat-subtabs--tune .cat-subtab {
   padding: 8px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .cat-subtab-icon {
@@ -976,11 +1161,6 @@ body {
   display: none;
 }
 
-.cleaner-disabled .cat-subtabs {
-  opacity: 0.5;
-  filter: grayscale(0.3);
-}
-
 /* ============================================================
  * Feature category
  * ============================================================ */
@@ -997,7 +1177,7 @@ body {
   align-items: center;
   gap: 8px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--ink-soft);
   padding: 4px 4px 8px;
@@ -1009,6 +1189,57 @@ body {
   color: inherit;
 }
 
+/* 開閉できる群の見出し（YouTube）。ボタン型で、右端に ON 数と開閉の向きを出す。 */
+.cat-head--toggle {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 4px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.cat-head--toggle:hover {
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.cat-head--toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cat-head-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cat-head-count {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.cat-head-chevron {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: inherit;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.cat-head--toggle[aria-expanded="true"] .cat-head-chevron {
+  transform: rotate(180deg);
+}
+
+.cat-list[hidden] {
+  display: none;
+}
+
 .cat-list {
   display: grid;
   grid-template-columns: 1fr;
@@ -1017,7 +1248,7 @@ body {
   position: relative;
   box-shadow: none;
 
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 4px 12px;
   gap: 0;
 }
@@ -1028,7 +1259,7 @@ body {
   align-items: start;
   border-radius: 0;
   cursor: pointer;
-  transition: background 120ms var(--ease);
+  transition: background var(--dur-fast) var(--ease);
   color: var(--ink);
   min-width: 0;
 
@@ -1063,7 +1294,7 @@ body {
 
 
 .feature-row .fr-desc {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
 
   padding-left: 0;
@@ -1071,21 +1302,34 @@ body {
 }
 
 .feature-row .switch {
-  margin-top: 2px;
+  margin-top: 0;
 
   width: 36px;
-  height: 20px;
+  height: 24px;
 }
 
+/* マスター OFF の一覧。全体を透かさず（文字のコントラストを保つ）、面と文字色の段階で「いまは効かない」を示す。
+ * 子機能が親に含まれて操作できない行（下の :has(input:disabled)）も同じ表現にそろえる。 */
 .cleaner-disabled .cat-list {
-  opacity: 0.5;
-  filter: grayscale(0.3);
+  background: var(--bg-elev);
+  border-style: dashed;
+}
+.cleaner-disabled .feature-row .fr-desc,
+.feature-row:has(input:disabled) .fr-desc {
+  color: var(--ink-faint);
+}
+/* 依存の注記は理由を伝える文なので、名前と同じ濃さにする（.fr-desc も併せ持つため、後に書いて勝たせる）。 */
+.cleaner-disabled .feature-row .fr-name,
+.feature-row:has(input:disabled) .fr-name,
+.cleaner-disabled .feature-row .fr-dep-note,
+.feature-row:has(input:disabled) .fr-dep-note {
+  color: var(--ink-soft);
 }
 
 /* サブ機能も主スイッチと同じ丸型に揃える。 */
-.feature-row .switch-track { border-radius: 999px; }
-.feature-row .switch-track::before { width: 14px; height: 14px; top: 2px; left: 2px; border-radius: 50%; }
-.feature-row .switch input:checked + .switch-track::before { transform: translateX(16px); }
+.feature-row .switch-track { border-radius: var(--radius-pill); }
+.feature-row .switch-track::before { width: 18px; height: 18px; top: 2px; left: 2px; border-radius: 50%; }
+.feature-row .switch input:checked + .switch-track::before { transform: translateX(12px); }
 
 /* switch の代わりに <select> を持つ feature 行（ホーム列数）。
    他のサブ機能行と同じ 1 行レイアウトのまま、右側コントロールだけ差し替える。 */
@@ -1098,7 +1342,7 @@ body {
  * ============================================================ */
 .select {
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px 8px;
   background: var(--bg-card);
@@ -1106,10 +1350,10 @@ body {
   border: 1px solid var(--rule);
   cursor: pointer;
   outline: none;
-  transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
   box-shadow: none;
 
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .select:hover {
@@ -1131,50 +1375,82 @@ body {
 /* ============================================================
  * Footer (status + version)
  * ============================================================ */
+/* 通知も Undo 帯も出ていないときは、dock ごと表示しない（空の枠や余白を残さない）。 */
+.toast-dock:not(:has(.undo-toast:not([hidden]), .footer-status.ok, .footer-status.error)) {
+  display: none;
+}
+
 .footer-status {
-  margin-top: 12px;
+  margin: 0;
   padding: 8px;
   min-height: 28px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   color: transparent;
-  transition: color 160ms var(--ease);
-  position: relative;
+  transition: color var(--dur-slow) var(--ease);
+  /* 下端への貼り付けは .toast-dock が担う。帯そのものは操作を受けない（下端の操作部品を覆わない）。 */
+  pointer-events: none;
 
   font-weight: 400;
   border-top: 0;
 }
 
-.footer-status.ok {
-  color: var(--ok);
+/* 通知が出ているあいだだけ、下の内容と重なっても読めるよう面を持たせる。 */
+/* 通知は枠線を持たず、状態色の淡い面とアイコンで示す（下端のボタン型の部品と見分ける）。面は不透明にして下の内容を透かさない。 */
+.footer-status.ok,
+.footer-status.error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  font-weight: 600;
 }
 
-/* 旧・">>" / "!!" の記号プレフィクスは廃止。状態は色だけで示す。 */
+.footer-status.ok::before,
+.footer-status.error::before {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: currentColor;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.footer-status.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg-card));
+}
+
+.footer-status.ok::before {
+  content: "\2713";
+  -webkit-text-fill-color: var(--bg-card);
+}
 
 .footer-status.error {
   color: var(--warn);
-  position: fixed;
-  z-index: 1000;
-  pointer-events: none;
-  left: 16px;
-  bottom: 16px;
-  width: calc(100% - 32px);
-  max-width: 428px;
-  margin-top: 0;
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg-card));
   padding: 12px;
-  border: 1px solid var(--warn);
-  border-radius: 8px;
-  background: var(--bg-card);
-  font-family: var(--font-sans);
   font-size: 12px;
+}
+
+.footer-status.error::before {
+  content: "!";
+  -webkit-text-fill-color: var(--bg-card);
 }
 
 .footer-version {
   margin: 4px 0 0;
   padding: 0 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   text-align: right;
   color: var(--ink-faint);
   user-select: text;
@@ -1201,13 +1477,13 @@ body {
   position: relative;
   overflow: hidden;
   font: inherit;
-  transition: border-color 160ms var(--ease);
+  transition: border-color var(--dur-slow) var(--ease);
 
   box-shadow: none;
   filter: none;
 
   background: var(--accent-soft);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .pick-btn:hover:not(:disabled) {
@@ -1219,9 +1495,12 @@ body {
 .pick-btn:active:not(:disabled) { transform: translateY(0); }
 
 .pick-btn:disabled {
-  opacity: 0.5;
+  opacity: 1;
   cursor: not-allowed;
-  border-color: var(--rule);
+  background: var(--bg-elev);
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--rule-strong);
   box-shadow: none;
   filter: none;
 }
@@ -1273,20 +1552,10 @@ body {
   font-weight: 600;
 }
 
-.pick-btn-en {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--ink-soft);
-
-  font-family: var(--font-sans);
-}
-
-.pick-btn-en em { font-style: normal; }
-
 .picker-note {
   margin-top: 12px;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
   text-align: center;
   line-height: 1.55;
@@ -1304,10 +1573,10 @@ body {
   overflow: hidden;
   margin-bottom: 12px;
   box-shadow: none;
-  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+  transition: border-color var(--dur-slow) var(--ease), box-shadow var(--dur-slow) var(--ease);
   position: relative;
 
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .specimen-card:not(.is-empty) {
@@ -1364,7 +1633,7 @@ body {
 
 .specimen-time {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -1397,7 +1666,7 @@ body {
   width: 4px;
   background: var(--accent);
   box-shadow: none;
-  transition: background 160ms var(--ease);
+  transition: background var(--dur-slow) var(--ease);
 }
 
 .value-label { margin: 0; }
@@ -1408,7 +1677,7 @@ body {
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
-  transition: color 160ms var(--ease);
+  transition: color var(--dur-slow) var(--ease);
 }
 
 .value-row[data-default="true"] .value-label-en {
@@ -1441,12 +1710,14 @@ body {
   border-radius: 0;
   padding: 4px;
   margin: 0;
-  transition: border-color 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease);
+  transition: border-color var(--dur-slow) var(--ease), background var(--dur-slow) var(--ease), color var(--dur-slow) var(--ease);
 }
 
+/* 入力形式の例（#RRGGBB など）。実際の値（太字・濃い色）と取り違えないよう、細字・斜体・薄い色にする。 */
 .value-text::placeholder {
   color: var(--ink-faint);
   font-weight: 400;
+  font-style: italic;
 }
 
 .value-text:hover:not(:focus) {
@@ -1470,7 +1741,7 @@ body {
 
 .value-hint {
   margin: 8px 0 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--ink-faint);
 }
@@ -1495,7 +1766,7 @@ body {
   cursor: crosshair;
   touch-action: none;
   outline: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .palette-area:focus-visible {
@@ -1527,27 +1798,43 @@ body {
       to right,
       #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%,
       #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%
-    );
+    ) center / 100% 4px no-repeat;
+}
+
+/* 現在値の数値表示。桁が変わっても幅が動かないよう右寄せで幅を固定する。 */
+.palette-value {
+  flex: 0 0 auto;
+  min-width: 4ch;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-soft);
 }
 
 /* 2D エリアの縦横が何を表すかは見た目だけでは伝わらないので必ず文字で添える */
 .palette-axis {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--ink-faint);
   text-align: center;
 }
 
+/* ラベル列を固定幅にして、3 本のスライダーの開始位置と値表示の位置をそろえる。 */
 .palette-hue-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 5ch;
   align-items: center;
   gap: 8px;
 }
 
+.palette-hue-row .range { width: 100%; min-width: 0; }
+
 .palette-hue-label {
-  flex-shrink: 0;
-  font-size: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-soft);
 }
@@ -1573,11 +1860,11 @@ body {
   border: 1px solid var(--rule);
   color: var(--ink-soft);
   cursor: pointer;
-  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+  transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
   flex-shrink: 0;
   font: inherit;
   box-shadow: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .copy-btn:hover:not(:disabled) {
@@ -1590,17 +1877,20 @@ body {
 }
 
 .copy-btn:disabled {
-  opacity: 0.3;
+  opacity: 1;
   cursor: not-allowed;
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--rule-strong);
 }
 
 .copy-btn:focus-visible {
-  outline: 1.5px solid var(--accent);
-  outline-offset: 1px;
+  outline: var(--focus-outline);
+  outline-offset: var(--focus-offset);
 }
 
 .copy-btn-glyph {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -1648,8 +1938,8 @@ body {
   padding: 16px 8px;
   background: var(--bg-card);
   border: 1px solid var(--rule);
-  border-radius: 4px;
-  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+  border-radius: var(--radius-sm);
+  transition: background var(--dur-base) var(--ease), border-color var(--dur-base) var(--ease), color var(--dur-base) var(--ease);
   box-shadow: none;
 }
 
@@ -1660,12 +1950,12 @@ body {
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  transition: color 160ms var(--ease);
+  transition: color var(--dur-slow) var(--ease);
 }
 
 .fmt-chip-sub {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-faint);
   font-weight: 600;
 }
@@ -1703,13 +1993,13 @@ body {
   font-family: var(--font-sans);
 }
 .fmt-hash-toggle input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   accent-color: var(--accent);
   cursor: pointer;
 }
 .fmt-hash-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -1718,7 +2008,7 @@ body {
    本文と同じ書体・左寄せの読ませる文にそろえた。 */
 .section-hint {
   margin: 0 0 12px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--ink-faint);
 }
@@ -1735,7 +2025,7 @@ body {
   margin: 0 0 12px;
   background: var(--neutral-plate);
   border: 1px solid var(--neutral-plate-rule);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   position: relative;
   box-shadow: none;
 }
@@ -1758,7 +2048,7 @@ body {
   position: relative;
   padding: 0;
   background-clip: padding-box;
-  transition: border-color 160ms var(--ease);
+  transition: border-color var(--dur-slow) var(--ease);
   box-shadow: none;
 }
 
@@ -1775,7 +2065,7 @@ body {
 
 .history-meta {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
@@ -1789,7 +2079,7 @@ body {
   background: var(--bg-deep);
   color: var(--ink-faint);
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: 12px;
   margin: 0 0 12px;
 }
 
@@ -1834,9 +2124,9 @@ body {
   margin-top: 8px;
   padding: 12px 8px 8px;
   background: var(--bg-elev);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   box-shadow: none;
-  transition: opacity 160ms var(--ease);
+  transition: opacity var(--dur-slow) var(--ease);
 }
 .eq-panel.eq-disabled {
   opacity: 0.4;
@@ -1849,16 +2139,16 @@ body {
   margin-bottom: 12px;
 }
 .eq-preset-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 .eq-preset-select {
   flex: 1;
   min-width: 0;
-  font-size: 11px;
+  font-size: 12px;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--rule);
   background: var(--bg-card);
   color: inherit;
@@ -1879,10 +2169,10 @@ body {
   min-width: 0;
 }
 /* プリアンプ列は周波数バンドより長いラベル ("プリアンプ" / "Preamp") を持つので
- * 列幅を 1.7× に広げてラベル ellipsis を回避。Foobar/Winamp 系 EQ と同じく
+ * 列幅を 2.8× に広げてラベル ellipsis を回避 (12px 文字で en "Overall level"・de "Gesamtpegel" が収まる幅)。Foobar/Winamp 系 EQ と同じく
  * バンド列との視覚的分離も入れる (右側に細い区切り線 + 余白)。 */
 .eq-col--preamp {
-  flex: 1.7 1.7 0;
+  flex: 2.8 2.8 0;
   padding-right: 8px;
   margin-right: 4px;
   border-right: 1px solid var(--hairline);
@@ -1890,43 +2180,66 @@ body {
 .eq-slider {
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 4px;
-  height: 80px;
+  /* 操作領域は 24px 幅。溝は背景で 4px だけ描く。つまみは 24x24 の箱に透明の縁を足し、
+   見た目 16x8 のまま。つまみの分だけ可動域が縮むので高さを 96px にしている。 */
+  width: 24px;
+  height: 96px;
   appearance: none;
-  background: var(--switch-off);
-  border-radius: 4px;
+  background: linear-gradient(var(--switch-off), var(--switch-off)) center / 4px 100% no-repeat;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .eq-slider::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--accent);
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: solid transparent;
+  border-width: 8px 4px;
+  background-clip: padding-box;
+  border-radius: 12px;
+  background-color: var(--accent);
   box-shadow: none;
   cursor: pointer;
 }
 .eq-slider::-webkit-slider-thumb:hover {
-  background: var(--accent-strong);
+  background-color: var(--accent-strong);
   box-shadow: none;
 }
 .eq-slider::-moz-range-thumb {
-  width: 16px;
-  height: 8px;
-  border: none;
-  border-radius: 4px;
-  background: var(--accent);
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: solid transparent;
+  border-width: 8px 4px;
+  background-clip: padding-box;
+  border-radius: 12px;
+  background-color: var(--accent);
+}
+.eq-col-value {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink-soft);
+  white-space: nowrap;
 }
 .eq-col-label {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-soft);
   /* プリアンプ列のラベル ("プリアンプ") が周波数バンドラベル ("32"/"1K" など) より長いため、
    * 列幅 (flex:1 配分の ~36-40px) を超えた場合は ellipsis で省略してレイアウト崩れを防ぐ。 */
   width: 100%;
   text-align: center;
-  white-space: nowrap;
+  /* fr の "Niveau global" などが省略されないよう、折り返し可（2行まで）にする。 */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 /* ---------- チャンネルブロックリスト管理 (search_only カテゴリ末尾) ---------- */
@@ -1952,13 +2265,13 @@ body {
 }
 
 .blocked-count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
   font-family: var(--font-mono);
 }
 
 .blocked-empty {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-soft);
   line-height: 1.5;
 }
@@ -1995,13 +2308,13 @@ body {
 
 .blocked-remove {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 8px;
   background: transparent;
   border: 1px solid var(--rule-strong);
   color: var(--ink-soft);
   cursor: pointer;
-  transition: color 120ms var(--ease), border-color 120ms var(--ease);
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
 .blocked-remove:hover {
@@ -2012,7 +2325,7 @@ body {
 /* ── お問い合わせ / 評価 ──────────────────────────────────────────
    Kagayoi.Support の共通部品 <kagayoi-support-footer> が描画する。
    ここは置き場所と配色の受け渡しだけを持つ。 */
-.support-footer { margin-top: 4px; }
+.support-footer { margin-top: 12px; }
 
 kagayoi-support-footer {
   --kgs-surface: var(--bg-card);
@@ -2022,7 +2335,7 @@ kagayoi-support-footer {
   --kgs-text: var(--ink);
   --kgs-muted: var(--ink-soft);
   --kgs-solid: var(--bg-card);
-  --kgs-radius: 8px;
+  --kgs-radius: var(--radius-md);
   --kgs-color-scheme: var(--support-scheme);
 }
 /* 同期とファイル操作は設定タブにまとめる。 */
@@ -2034,12 +2347,12 @@ kagayoi-support-footer {
   font-weight: 600;
   cursor: pointer;
 }
-.settings-sync-note {
+.settings-sync-note,
+.memo-note {
   margin: 8px 0;
-
   color: var(--ink-soft);
   line-height: 1.7;
-  font-size: 11px;
+  font-size: 12px;
 }
 .settings-sync input { accent-color: var(--accent); }
 .settings-sync button,
@@ -2047,16 +2360,21 @@ kagayoi-support-footer {
   color: var(--accent);
   background: transparent;
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
   cursor: pointer;
 }
 
 .settings-backup-buttons { display: flex; gap: 8px; }
+/* 上書きの確認。取り込み前の最後の確認なので、面と枠で通常の説明文と区別する。 */
+.settings-import-confirm { margin-top: 12px; padding: 12px; border: 1px solid var(--warn); border-radius: var(--radius-sm); background: var(--bg); }
+.settings-import-confirm[hidden] { display: none; }
+.settings-import-confirm p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.settings-import-confirm .settings-import-go { background: var(--accent-soft); font-weight: 600; }
 .settings-backup button:disabled { opacity: 0.5; cursor: wait; }
 
 .settings-sync,
-.settings-backup { padding: 16px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: 8px; }
+.settings-backup { padding: 16px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: var(--radius-md); }
 .settings-backup-buttons button { flex: 1; min-height: 36px; font: inherit; }
 .settings-sync button:hover:not(:disabled),
 .settings-backup button:hover:not(:disabled) { background: var(--accent-soft); }
@@ -2067,7 +2385,7 @@ kagayoi-support-footer {
 .volume-step-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* メモ帳タブ。 */
-.memo { padding: 16px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: 8px; }
+.memo { padding: 16px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: var(--radius-md); }
 .memo-text {
   box-sizing: border-box;
   width: 100%;
@@ -2078,13 +2396,14 @@ kagayoi-support-footer {
   color: inherit;
   background: var(--bg);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .memo-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.memo-note { margin: 8px 0; color: var(--ink-soft); line-height: 1.7; font-size: 11px; }
-.memo-meta { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 11px; color: var(--ink-soft); }
+/* カード上端の余白は .memo の padding だけにする（他のカードと同じ上余白）。 */
+.memo > .memo-note:first-child { margin-top: 0; }
+.memo-meta { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 12px; color: var(--ink-soft); }
 .memo-meta .is-over, .memo-meta .is-error { color: var(--warn); font-weight: 600; }
-.memo-conflict { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent-soft); }
+.memo-conflict { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); }
 .memo-conflict[hidden] { display: none; }
 .memo-conflict-buttons { display: flex; gap: 8px; }
 .memo-conflict-buttons button {
@@ -2094,7 +2413,7 @@ kagayoi-support-footer {
   color: var(--accent);
   background: var(--bg-card);
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 4px 8px;
   cursor: pointer;
 }
@@ -2104,31 +2423,75 @@ kagayoi-support-footer {
 
 .player-settings { padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 12px; }
 .player-settings summary { cursor: pointer; }
+/* 長い説明を 1 行に縮め、残りを開いて読む詳細。機能行の直後に置き、行どうしの区切り線を引き継ぐ。 */
+.fr-more { padding: 0 0 8px; border-bottom: 0; font-size: 12px; color: var(--ink-soft); }
+.fr-more summary { padding: 4px 0; color: var(--ink-soft); }
+.fr-more summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.fr-more + .feature-row { border-top: 1px solid var(--rule-soft); }
+.fr-more-note { margin: 4px 0 0; line-height: 1.6; }
+.fr-more-title { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.fr-more-list { margin: 0; padding-left: 16px; line-height: 1.6; }
+.fr-more-strong { font-weight: 600; color: var(--ink); }
+.settings-sync > .fr-more,
+.settings-backup > .fr-more { padding: 0 0 4px; }
+/* 親に含まれるため操作できない子機能（保存値は変えない）。 */
+.feature-row:has(input:disabled) { cursor: not-allowed; }
+.feature-row:has(input:disabled):hover { background: transparent; }
+/* 無効行の文字色は、マスター OFF 時と同じ規則（.cleaner-disabled 付近）で扱う。透かしは使わない。 */
+.fr-dep-note { color: var(--ink); }
 .player-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
-.player-settings-row select { width: 100px; background: var(--bg); color: inherit; border: 1px solid var(--rule); border-radius: 4px; padding: 4px; }
+.player-settings-row select { width: 100px; background: var(--bg); color: inherit; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 4px; }
 
 /* Wikipedia の外観設定を文字・レイアウト・表示にまとめる。 */
 .wikipedia-options { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
 .wikipedia-options:disabled { opacity: .5; }
-.wikipedia-group { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
-.wikipedia-group-title { margin: 0 0 4px; font-size: 12px; color: var(--ink); }
+/* 他タブの .cat-list と同じカード型（枠・面・角丸・内側余白）にそろえる。 */
+.wikipedia-group { margin-top: 12px; padding: 4px 12px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: var(--radius-md); }
+.wikipedia-group-title { margin: 8px 0 0; font-size: 12px; color: var(--ink); }
 .wikipedia-option { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
 .wikipedia-option > label { flex: 1; min-width: 0; text-align: left; }
 .wikipedia-group-title, .wikipedia-option-note { text-align: left; }
 .wikipedia-option-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; width: 230px; }
-.wikipedia-option select { width: 230px; max-width: 100%; padding: 8px; border: 1px solid var(--rule); border-radius: 4px; font: inherit; background: var(--bg-elev); color: var(--ink); }
-.wikipedia-option input[type="range"] { width: 150px; accent-color: var(--accent); }
+.wikipedia-option select { width: 230px; max-width: 100%; padding: 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); font: inherit; background: var(--bg-elev); color: var(--ink); }
+.wikipedia-option input[type="range"] { width: 150px; height: 24px; accent-color: var(--accent); }
 .wikipedia-option output { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+/* S/M/L は .wikipedia-segment と同じ塗り・文字色・太さ・高さにそろえる（aria-pressed の意味は変えない）。 */
 .wikipedia-presets { display: flex; gap: 4px; }
-.wikipedia-presets button { padding: 4px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg-elev); color: var(--ink); font: inherit; cursor: pointer; }
-.wikipedia-presets button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-.wikipedia-segment input:checked + span { background: var(--accent-soft); border-color: var(--accent); }
+.wikipedia-presets button { box-sizing: border-box; min-height: 32px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--ink-soft); font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.wikipedia-presets button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.wikipedia-presets button[aria-pressed="false"]:hover { border-color: var(--rule-strong); color: var(--ink); }
+/* 選択中の見た目は、他タブの .seg-btn.is-active と同じ（背景 accent-soft・文字と枠 accent）。意味は radio のまま。 */
+.wikipedia-segment input:checked + span { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.wikipedia-segment input:not(:checked):not(:disabled) + span:hover { border-color: var(--rule-strong); color: var(--ink); }
 .wikipedia-presets button:focus-visible, .wikipedia-option input:focus-visible, .wikipedia-option select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.wikipedia-segments { display: flex; flex-wrap: nowrap; gap: 4px; padding: 0; }
-.wikipedia-segment { position: relative; flex: 1; min-width: 0; cursor: pointer; }
+/* ラベルが長い言語（es の「Solo texto」など）でも 1 行に収め、幅が足りないときははみ出さず折り返す。 */
+.wikipedia-segments { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; }
+.wikipedia-segments > label.wikipedia-segment { position: relative; flex: 1 0 auto; min-width: max-content; cursor: pointer; }
+.wikipedia-segments > label.wikipedia-segment span { white-space: nowrap; }
 .wikipedia-segment input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.wikipedia-segment span { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%; min-height: 32px; padding: 8px 4px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg-elev); color: var(--ink); text-align: center; font-size: 11px; line-height: 1.4; }
-#wikipedia-articleStyle { width: 254px; }
-.wikipedia-segment input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wikipedia-segment span { display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 100%; min-height: 32px; padding: 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--ink-soft); text-align: center; font-size: 12px; font-weight: 600; line-height: 1.4; transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+/* セグメント行は固定幅をやめ、見出しと並ばない言語（es など）ではコントロール枠を見出しの下へ落として全幅を使わせる。 */
+.wikipedia-option:has(> .wikipedia-segments) { flex-wrap: wrap; }
+.wikipedia-option:has(> .wikipedia-segments) > label:first-child { flex: 1 1 auto; }
+.wikipedia-option > .wikipedia-segments { width: auto; flex: 1 1 272px; min-width: max-content; }
+.wikipedia-segment input:focus-visible + span { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
 .wikipedia-segment input:disabled + span { cursor: default; }
 .wikipedia-option-note { margin-top: 0; line-height: 1.6; }
+
+/* 説明・ヒント文の末尾 1 語（1 文字）だけが次の行に回らないようにする。非対応のブラウザーでは無視される。
+ * 日本語は auto-phrase で文節単位に折る。 */
+.feature-row .fr-desc,
+.fr-dep-note,
+.tr-desc,
+.cleaner-hint,
+.section-hint,
+.picker-note,
+.value-hint,
+.memo-note,
+.fr-more-note,
+.settings-sync-note,
+.wikipedia-option-note,
+.wikipedia-option > label {
+  text-wrap: pretty;
+  word-break: auto-phrase;
+}

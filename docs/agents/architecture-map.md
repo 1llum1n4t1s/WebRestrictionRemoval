@@ -29,5 +29,5 @@
 
 ## popup と設定・ローカライズ
 
-- popup は 9 カテゴリをカスタムドロップダウンで切り替える。順序は `PopupTabs.ALL`、最後のタブは `POPUP_LAST_TAB` に永続化。サブタブ（調整の オーディオ / 映像 / Amazon、YouTube / Instagram のカテゴリ）は `POPUP_LAST_SUBTAB`（親タブ id → サブタブ id）に永続化し、`PopupTabs.normalizeSubTabs` で形を正規化、保存済み id が無ければ先頭にフォールバック。1 キーに複数タブ分が相乗りするので書き戻し前に storage の現在値を再取得してマージする。
+- popup は 10 カテゴリをカスタムドロップダウンで切り替える。順序は `PopupTabs.ALL`、最後のタブは `POPUP_LAST_TAB` に永続化。サブタブは調整の オーディオ / 映像だけで、YouTube / Instagram / X / TikTok のカテゴリは見出し付きの縦の群（`_buildAccordionCategories`。YouTube だけ見出しを開閉ボタンにし、開閉は保存しない。群が 1 つだけなら見出しなし）。親が ON のとき実装上含まれる子機能（X の右ペイン）は popup が子を disabled にして理由を添える。サブタブは `POPUP_LAST_SUBTAB`（親タブ id → サブタブ id）に永続化し、`PopupTabs.normalizeSubTabs` で形を正規化、保存済み id が無ければ先頭にフォールバック。1 キーに複数タブ分が相乗りするので書き戻し前に storage の現在値を再取得してマージする。
 - 設定は `chrome.storage.local` の boolean / 数値キー。UI は Chrome i18n API で 9 言語（en / ja / zh_CN / zh_TW / ko / es / fr / de / pt_BR。合う言語が無ければ英語）。`_locales/<言語>/messages.json`（`en` が正本）が単一情報源で、popup 静的テキストは `data-i18n`、動的テキストと content script の注入テキストは `chrome.i18n.getMessage()`、言語選択は `Localizer`（`src/shared/ui-localizer.js`）が担う。コードコメント / `console.log` は日本語のまま。

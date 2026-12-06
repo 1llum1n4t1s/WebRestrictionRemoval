@@ -30,6 +30,7 @@ describe("setActiveTab", () => {
     const trigger = document.getElementById("categoryTrigger");
     const context = loadPopupFunctions(["setActiveTab"], {
       PopupTabs: G.PopupTabs, StorageKeys: K, TAB_REGISTRY: registry,
+      pendingClear: null, selectedCategory: () => null, commitPendingClear: () => Promise.resolve(true),
       $categoryName: name, $categoryIcon: icon, $categoryTrigger: trigger,
       savePopupStorage: (data) => { saved.push(JSON.parse(JSON.stringify(data))); return save(data); },
       logStorageError: (label) => (error) => logged.push([label, error.message]),
@@ -165,6 +166,8 @@ describe("renderPalette", () => {
     const elements = {
       $paletteArea: el("paletteArea"), $paletteThumb: el("paletteThumb"), $paletteHue: el("paletteHue"),
       $paletteSaturation: el("paletteSaturation"), $paletteBrightness: el("paletteBrightness"), $palettePill: el("palettePill"),
+      $paletteSaturationValue: el("paletteSaturationValue"), $paletteBrightnessValue: el("paletteBrightnessValue"),
+      $paletteHueValue: el("paletteHueValue"),
       $paletteAddBtn: el("paletteAddBtn"), $paletteResetBtn: el("paletteResetBtn"),
     };
     const context = loadPopupFunctions(["renderPalette", "i18n"], {
@@ -208,6 +211,15 @@ describe("renderPalette", () => {
     assert.deepEqual(
       [s.$paletteSaturation.value, s.$paletteSaturation.getAttribute("aria-valuetext"), s.$paletteBrightness.value, s.$paletteBrightness.getAttribute("aria-valuetext")],
       ["50", "palettePercentValue(50)", "75", "palettePercentValue(75)"],
+    );
+  });
+
+  it("the value readouts beside the three sliders", () => {
+    const s = setup();
+    s.context.renderPalette();
+    assert.deepEqual(
+      [s.$paletteSaturationValue.textContent, s.$paletteBrightnessValue.textContent, s.$paletteHueValue.textContent, s.$paletteHue.getAttribute("aria-valuetext")],
+      ["palettePercentValue(50)", "palettePercentValue(75)", "120°", "120°"],
     );
   });
 
@@ -466,5 +478,91 @@ describe("renderCurrentHistory", () => {
     const writes = watch(s.no, "textContent");
     s.context.renderCurrentHistory(1000);
     assert.deepEqual(writes, []);
+  });
+});
+
+describe("commitPendingClear", () => {
+  const setup = ({ pending = true, update = () => Promise.resolve() } = {}) => {
+    const document = createPopupDocument();
+    const updates = [];
+    const shown = [];
+    const restored = [];
+    const context = loadPopupFunctions(["commitPendingClear"], {
+      pendingClear: pending ? { timer: 0, snapshot: [{ hex: "#ff8000", ts: 1 }], external: null, hex: null } : null,
+      clearTimeout, hideUndoToast: () => {}, i18n: (key) => key,
+      updateHistory: (op) => { updates.push(op); return update(op); },
+      restoreClearedView: (p) => restored.push(p.snapshot.length),
+      showStatus: (text, kind) => shown.push([text, kind]),
+      document, clearUnsent: false,
+      $undoToastBtn: document.getElementById("undoToastBtn"),
+      $clearHistoryBtn: document.getElementById("clearHistoryBtn"),
+    });
+    return { context, updates, shown, restored, document };
+  };
+
+  it("a history changed elsewhere is shown instead of being deleted", async () => {
+    const s = setup();
+    s.context.pendingClear.external = [{ hex: "#112233", ts: 2 }, { hex: "#ff8000", ts: 1 }];
+    const result = await s.context.commitPendingClear();
+    assert.deepEqual([result, s.updates, s.restored, s.shown], [true, [], [1], [["pickerHistoryChangedElsewhere", ""]]]);
+  });
+
+  it("the unsent flag is up while the deletion waits and down afterwards", async () => {
+    let release;
+    const s = setup({ update: () => new Promise((resolve) => { release = resolve; }) });
+    const done = s.context.commitPendingClear();
+    const during = s.context.clearUnsent;
+    release();
+    await done;
+    assert.deepEqual([during, s.context.clearUnsent], [true, false]);
+  });
+
+  it("a repeated call sends the deletion once", async () => {
+    const s = setup();
+    const results = [await s.context.commitPendingClear(), await s.context.commitPendingClear()];
+    assert.deepEqual([results, s.updates], [[true, true], ["clear"]]);
+  });
+
+  it("a failed deletion restores the screen and reports the error", async () => {
+    const s = setup({ update: () => Promise.reject(new Error("down")) });
+    const result = await s.context.commitPendingClear();
+    assert.deepEqual([result, s.restored, s.shown], [false, [1], [["pickerHistorySaveFailed", "error"]]]);
+  });
+});
+
+describe("flushPendingClearOnClose", () => {
+  const setup = (state) => {
+    const sent = [];
+    const context = loadPopupFunctions(["flushPendingClearOnClose"], {
+      pendingClear: null, clearUnsent: false, clearTimeout, ...state,
+      chrome: { runtime: { sendMessage: (message) => { sent.push(message.operation); return Promise.resolve({ ok: true }); } } },
+    });
+    return { context, sent };
+  };
+
+  it("a confirmed but unsent deletion is sent directly on close", () => {
+    const s = setup({ clearUnsent: true });
+    s.context.flushPendingClearOnClose();
+    assert.deepEqual(s.sent, ["clear"]);
+  });
+
+  it("nothing is sent when no deletion is waiting", () => {
+    const s = setup({});
+    s.context.flushPendingClearOnClose();
+    assert.deepEqual(s.sent, []);
+  });
+});
+
+describe("commitInputColor", () => {
+  it("a failed deletion does not add the color", async () => {
+    const updates = [];
+    const context = loadPopupFunctions(["commitInputColor"], {
+      normalizeHex: (hex) => hex,
+      commitPendingClear: () => Promise.resolve(false),
+      updateHistory: (op) => { updates.push(op); return Promise.resolve(); },
+      showStatus: () => {}, i18n: (key) => key, setCurrentColor: () => {}, renderHistory: () => {},
+    });
+    await context.commitInputColor("#ff8000");
+    assert.deepEqual(updates, []);
   });
 });

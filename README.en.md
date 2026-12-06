@@ -58,7 +58,7 @@ Archive broadcast time appears outside the settings section in the same overlay.
 
 ### Popup tabs
 
-Use the category dropdown at the top to switch between nine tabs. Your last tab and subcategory are remembered.
+Use the category dropdown at the top to switch between ten tabs. Your last tab and subcategory are remembered.
 
 - **Tune**: Audio / Video / Amazon features and their settings
 - **YouTube**: 40 YouTube Enhancements sub-features

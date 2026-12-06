@@ -71,13 +71,15 @@ const createTab = (name) => {
   const use = new PopupElement("use");
   use.setAttribute("href", `#ic-${name}`);
   icon.append(use);
-  tab.append(icon, label);
+  const status = new PopupElement("span");
+  status.className = "category-option-status";
+  tab.append(icon, label, status);
   return tab;
 };
 
 const TAB_IDS = [
-  ["tabTune", "Tune"], ["tabYoutube", "YouTube"], ["tabX", "X"], ["tabInstagram", "Instagram"],
-  ["tabTikTok", "TikTok"], ["tabWikipedia", "Wikipedia"], ["tabPicker", "Picker"], ["tabMemo", "Memo"], ["tabSettings", "Settings"],
+  ["tabYoutube", "YouTube"], ["tabX", "X"], ["tabInstagram", "Instagram"], ["tabTikTok", "TikTok"],
+  ["tabWikipedia", "Wikipedia"], ["tabAmazon", "Amazon"], ["tabTune", "Tune"], ["tabPicker", "Picker"], ["tabMemo", "Memo"], ["tabSettings", "Settings"],
 ];
 
 /** 要素を作る偽 document。getElementById は id ごとに作って body に付ける（missingIds の id だけ null）。 */

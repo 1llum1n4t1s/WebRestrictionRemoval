@@ -116,15 +116,20 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
       });
     });
     await popup.waitForSelector("#categoryTrigger:not([disabled])");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "調整");
+    // 前面タブが en.wikipedia.org なので、開いているサイトに対応する Wikipedia が初期表示になる。
+    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "Wikipedia");
     await popup.click("#categoryTrigger");
-    await popup.waitForFunction(() => document.activeElement.id === "tabTune");
-    assert.equal(await popup.$$eval('#categoryMenu [role="option"]', els => els.length), 8);
+    await popup.waitForFunction(() => document.activeElement.id === "tabWikipedia");
+    assert.equal(await popup.$$eval('#categoryMenu [role="option"]', els => els.length), 10);
+    assert.equal(await popup.$$eval('#categoryMenu [role="group"]', els => els.length), 3);
     await popup.keyboard.press("End");
     assert.equal(await popup.evaluate(() => document.activeElement.id), "tabSettings");
     await popup.keyboard.press("Home");
+    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabYoutube");
     await popup.keyboard.press("ArrowDown");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "調整");
+    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabX");
+    await popup.keyboard.press("ArrowUp");
+    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "Wikipedia");
     await popup.keyboard.press("Enter");
     await popup.waitForSelector("#panelYoutube:not([hidden])");
     assert.equal(await popup.$eval("#categoryTrigger", el => el.getAttribute("aria-expanded")), "false");
@@ -148,7 +153,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
     await popup.keyboard.press("Tab");
     assert.equal(await popup.$eval("#categoryMenu", el => el.matches(":popover-open")), false);
     assert.equal(await popup.evaluate(() => document.activeElement.id === "categoryTrigger" || document.activeElement === document.body), false, "Tabで本文の操作へ進める");
-    for (const id of ["Tune", "Youtube", "X", "Instagram", "TikTok", "Picker", "Settings", "Wikipedia"]) {
+    for (const id of ["Tune", "Youtube", "X", "Instagram", "TikTok", "Picker", "Memo", "Amazon", "Settings", "Wikipedia"]) {
       await popup.click("#categoryTrigger");
       await popup.click("#tab" + id);
       await popup.waitForSelector("#panel" + id + ":not([hidden])");
@@ -164,7 +169,16 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
       await popup.screenshot({ path: path.join(output, "category-dropdown-" + theme + ".png") });
       const fits = await popup.$eval("#categoryMenu", el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; });
       assert.equal(fits, true, "一覧はポップアップ内に収まる");
-      assert.equal(await popup.$eval("#categoryMenu", el => el.scrollHeight <= el.clientHeight), true, "9カテゴリを一覧できる");
+      // 10 行がスクロール無しで収まる設計は高さ 600px のポップアップが前提。この検証のポップアップ窓は約 510px で
+      // （popup 対象は viewport を変えられない）、収まらない分は一覧内スクロールで末尾まで届くことを保証する。
+      const menuSize = await popup.$eval("#categoryMenu", el => {
+        const last = el.querySelector("#tabSettings");
+        last.scrollIntoView({ block: "nearest" });
+        const menu = el.getBoundingClientRect(), row = last.getBoundingClientRect();
+        return { options: el.querySelectorAll('[role="option"]').length, scrollable: el.scrollHeight > el.clientHeight, lastReachable: row.top >= menu.top && row.bottom <= menu.bottom, overflowY: getComputedStyle(el).overflowY };
+      });
+      assert.equal(menuSize.options, 10, "10カテゴリを一覧できる");
+      assert.equal(menuSize.lastReachable, true, "収まらない場合も一覧内スクロールで末尾へ届く " + JSON.stringify(menuSize));
       await popup.keyboard.press("Escape");
     }
     await popup.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);

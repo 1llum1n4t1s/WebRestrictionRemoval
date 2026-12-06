@@ -92,16 +92,18 @@ describe("the push when the popup opens", () => {
     assert.deepEqual(gainMessages(popup).map((m) => [m.data.tabId, m.data.antiClip]), [[5, true]]);
   });
 
+  // 開いているタブの問い合わせは、最初のカテゴリ（開いているサイトに合わせる）のために常に 1 回行う。
+  // 音量の送信はそれとは別で、ブースターが OFF・設定が中立のときは何も送らない。
   it("the booster off", async () => {
     const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ANTI_CLIP_ENABLED]: true }, tabs: [audibleTab] });
     await flush();
-    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [0, []]);
+    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [1, []]);
   });
 
   it("the booster on with a neutral setting", async () => {
     const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ENABLED]: true }, tabs: [audibleTab] });
     await flush();
-    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [0, []]);
+    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [1, []]);
   });
 
   it("a tab that is not playing sound", async () => {
@@ -119,7 +121,7 @@ describe("the push when the popup opens", () => {
   it("a Firefox build", async () => {
     const popup = await runPopup({ gecko: true, stored: boosted, tabs: [audibleTab] });
     await flush();
-    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [0, []]);
+    assert.deepEqual([popup.log.tabQueries, gainMessages(popup)], [1, []]);
   });
 });
 
@@ -188,24 +190,121 @@ describe("the tab shown on open", () => {
     const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.PICKER } });
     assert.deepEqual(popup.log.messages.filter((m) => m.action === "SAVE_POPUP_STORAGE"), []);
   });
+
+  describe("the tab that matches the open site", () => {
+    const withSite = (url, extra = {}) => runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.PICKER }, tabs: [{ id: 3, url }], ...extra });
+    const panels = (popup) => ["panelYoutube", "panelAmazon", "panelPicker", "panelSettings"].filter((id) => !byId(popup, id).hidden);
+
+    it("a site with its own category", async () => {
+      const popup = await withSite("https://www.youtube.com/watch?v=1");
+      assert.deepEqual([panels(popup), byId(popup, "categoryName").textContent], [["panelYoutube"], "YouTube"]);
+    });
+
+    it("the site line names the host above the content", async () => {
+      const popup = await withSite("https://www.amazon.co.jp/dp/B0");
+      const line = byId(popup, "panelAmazon").children[0];
+      assert.deepEqual([line.className, line.textContent, panels(popup)], ["site-context", "siteContextNote", ["panelAmazon"]]);
+    });
+
+    it("the site is not saved as the last tab", async () => {
+      const popup = await withSite("https://www.youtube.com/");
+      assert.deepEqual(popup.log.messages.filter((m) => m.action === "SAVE_POPUP_STORAGE"), []);
+    });
+
+    it("a site without a category keeps the last tab", async () => {
+      const popup = await withSite("https://example.com/");
+      assert.deepEqual([panels(popup), byId(popup, "panelPicker").children.some((c) => c.className === "site-context")], [["panelPicker"], false]);
+    });
+
+    it("no active tab keeps the last tab", async () => {
+      const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.PICKER }, tabs: [] });
+      assert.deepEqual(panels(popup), ["panelPicker"]);
+    });
+
+    it("right after a settings import the settings tab wins", async () => {
+      const popup = await withSite("https://www.youtube.com/", { session: { settingsImportSuccess: "1" } });
+      assert.deepEqual(panels(popup), ["panelSettings"]);
+    });
+  });
+});
+
+describe("the status shown for each category", () => {
+  const option = (popup, id) => byId(popup, id).querySelector(".category-option-status").textContent;
+  const checked = (popup, ids) => ids.forEach((id) => { byId(popup, id).checked = true; });
+
+  it("every master off shows nothing, on the options and on the trigger", async () => {
+    const popup = await runPopup();
+    const ids = ["tabYoutube", "tabX", "tabInstagram", "tabTikTok", "tabWikipedia", "tabAmazon", "tabTune", "tabPicker", "tabMemo", "tabSettings"];
+    assert.deepEqual([ids.map((id) => option(popup, id)).filter(Boolean), byId(popup, "categoryStatus").textContent], [[], ""]);
+  });
+
+  it("the amazon toggles show how many are on", async () => {
+    const popup = await runPopup({ stored: { [K.AMAZON_DELIVERY_TOTAL_ENABLED]: true, [K.AMAZON_MERCHANT_INFO_ENABLED]: true } });
+    assert.equal(option(popup, "tabAmazon"), "pillTemplate");
+  });
+
+  it("the volume value shows only while the booster is on", async () => {
+    const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ENABLED]: true } });
+    assert.deepEqual([option(popup, "tabTune"), byId(popup, "categoryStatus").textContent], ["categoryStatusVolume", "categoryStatusVolume"]);
+  });
+
+  it("the video features are counted and joined to the volume", async () => {
+    const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ENABLED]: true, [K.LOUPE_ENABLED]: true } });
+    assert.equal(option(popup, "tabTune"), "categoryStatusVolume · categoryStatusVideo");
+  });
+
+  it("a change event on a toggle refreshes the status", async () => {
+    const popup = await runPopup();
+    checked(popup, ["amazonRankingJumpToggle"]);
+    popup.document.dispatch("change");
+    assert.equal(option(popup, "tabAmazon"), "pillTemplate");
+  });
+
+  it("the trigger follows the category that is open", async () => {
+    const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.AMAZON, [K.AMAZON_DELIVERY_TOTAL_ENABLED]: true } });
+    assert.equal(byId(popup, "categoryStatus").textContent, "pillTemplate");
+  });
+});
+
+describe("the volume section while the booster is off", () => {
+  it("the detail rows are folded and the note is shown", async () => {
+    const popup = await runPopup();
+    assert.deepEqual(
+      [byId(popup, "volumeRow").classList.contains("hidden"), byId(popup, "volumeOffNote").hidden],
+      [true, false],
+    );
+  });
+
+  it("the detail rows are shown and the note is hidden while it is on", async () => {
+    const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ENABLED]: true } });
+    assert.deepEqual(
+      [byId(popup, "volumeRow").classList.contains("hidden"), byId(popup, "volumeOffNote").hidden],
+      [false, true],
+    );
+  });
 });
 
 describe("the sub tab shown on open", () => {
-  const hiddenSections = (popup) => ["audioGroupSection", "videoGroupSection", "amazonGroupSection"]
+  const hiddenSections = (popup) => ["audioGroupSection", "videoGroupSection"]
     .filter((id) => byId(popup, id).classList.contains("tune-section-hidden"));
 
   it("a saved sub tab of the tune tab", async () => {
     const popup = await runPopup({ stored: { [K.POPUP_LAST_SUBTAB]: { [G.PopupTabs.TUNE]: "video" } } });
-    assert.deepEqual(hiddenSections(popup), ["audioGroupSection", "amazonGroupSection"]);
+    assert.deepEqual(hiddenSections(popup), ["audioGroupSection"]);
   });
 
   it("no saved sub tab", async () => {
     const popup = await runPopup();
-    assert.deepEqual(hiddenSections(popup), ["videoGroupSection", "amazonGroupSection"]);
+    assert.deepEqual(hiddenSections(popup), ["videoGroupSection"]);
   });
 
   it("a saved sub tab that no longer exists", async () => {
     const popup = await runPopup({ stored: { [K.POPUP_LAST_SUBTAB]: { [G.PopupTabs.TUNE]: "gone" } } });
-    assert.deepEqual(hiddenSections(popup), ["videoGroupSection", "amazonGroupSection"]);
+    assert.deepEqual(hiddenSections(popup), ["videoGroupSection"]);
+  });
+
+  it("the former amazon sub tab of the tune tab goes back to the first one", async () => {
+    const popup = await runPopup({ stored: { [K.POPUP_LAST_SUBTAB]: { [G.PopupTabs.TUNE]: "amazon" } } });
+    assert.deepEqual(hiddenSections(popup), ["videoGroupSection"]);
   });
 });

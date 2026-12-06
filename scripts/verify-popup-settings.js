@@ -95,7 +95,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  const channels=[{key:'@a',name:'A'},{key:'@b',name:'B'},{key:'@c',name:'C'}];
  await check(channels=>window.emit({searchFixerEnabled:true,searchFixerBlockedChannels:channels}),channels);
  await page.click('#categoryTrigger'); await page.click('#tabYoutube');
- await check(()=>document.querySelectorAll('#featureCategories .cat-subtab')[SearchFixer.CATEGORIES.findIndex(cat=>cat.id==='video_filter')].click());
+ await check(()=>{const head=document.querySelector('#featureCategories .cat-head--toggle[aria-controls="catlist-youtube-video_filter"]');if(head.getAttribute('aria-expanded')!=='true')head.click();});
  await page.focus('.blocked-row:nth-child(2) .blocked-remove');
  await page.keyboard.press('Enter');
  await page.waitForFunction(()=>window.blockedPending.length===1);
@@ -125,7 +125,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  blockedIndex=await unblock();
  await check(index=>window.finishBlocked(index,true,[]),blockedIndex);
  await page.waitForFunction(()=>document.querySelectorAll('.blocked-row').length===0);
- assert.equal(await check(()=>document.activeElement===document.querySelector('#featureCategories .cat-subtab[aria-selected="true"]')),true);
+ assert.equal(await check(()=>document.activeElement===document.querySelector('#featureCategories [aria-controls="catlist-youtube-video_filter"]')),true);
  // 外部追加でも既存keyのfocusを維持し、一覧外へ移したfocusは応答で奪わない。
  await check(channels=>window.emit({searchFixerBlockedChannels:channels}),channels);
  await page.focus('.blocked-row:nth-child(2) .blocked-remove');
@@ -158,8 +158,8 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  assert.match(await check(()=>document.querySelector('#specimenNo').textContent),/Not saved/i);
  console.log('PASS history reorder/clear preserves edit, selection, palette; invalid stored time safe');
  await page.screenshot({path:path.join(output,"picker.png")});
- await page.click('#categoryTrigger'); await page.click('#tabTune');
- await check(()=>[...document.querySelectorAll('.cat-subtab')].find(button=>button.textContent.trim()==='Amazon').click());
+ // Amazon は Tune のサブタブではなく独立した最上位カテゴリなので、メニューから選ぶ。
+ await page.click('#categoryTrigger'); await page.click('#tabAmazon');
  const toggle=async(id)=>page.click(`label:has(#${id}) .switch-track`);
  const settled=async()=>page.waitForFunction(()=>document.querySelector('#statusMsg').classList.contains('error'));
  await toggle('amazonDeliveryToggle');await check(()=>window.finish(0,'fail'));await settled();

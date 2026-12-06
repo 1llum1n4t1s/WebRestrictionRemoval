@@ -3,8 +3,15 @@
     "message": "在多部電腦間同步設定"
   },
   "settingsSyncDescription": {
-    "message": "請在每部電腦上使用同一瀏覽器登入相同帳戶、在瀏覽器中啟用擴充功能同步，並開啟此選項。啟用時會優先採用已同步的設定；之後若發生衝突，則依各項設定的較新更新資訊為準。Chrome 與 Firefox 之間無法互相同步。驗證資訊、目標帳戶、色彩記錄與面板位置只保留在本機。關閉此選項不會刪除雲端資料。 備忘錄（密文與金鑰）也會同步。"
+    "message": "在登入同一瀏覽器帳號的多部電腦之間同步設定。"
   },
+  "settingsSyncPrepTitle": { "message": "所需準備" },
+  "settingsSyncPrep1": { "message": "每部電腦都在同一瀏覽器中登入同一帳號。" },
+  "settingsSyncPrep2": { "message": "在瀏覽器中啟用擴充功能同步，並在每部電腦上開啟此選項。" },
+  "settingsSyncExcludedTitle": { "message": "不會同步的內容" },
+  "settingsSyncExcluded1": { "message": "Chrome 與 Firefox 之間無法互相同步。" },
+  "settingsSyncExcluded2": { "message": "驗證資訊、目標帳號、顏色歷史與面板位置僅保留在本機。" },
+  "settingsSyncBehaviorNote": { "message": "啟用時以已同步的設定為準；之後發生衝突時，每項設定以較新的更新為準。備忘錄（密文與金鑰）也會同步。關閉此選項不會刪除雲端資料。" },
   "settingsSyncOff": {
     "message": "同步已關閉。設定儲存於本機。"
   },
@@ -146,7 +153,7 @@
     "message": "預設組合"
   },
   "volumeEqPreamp": {
-    "message": "前置增益"
+    "message": "整體音量"
   },
   "volumeEqPresetFlat": {
     "message": "平坦"
@@ -181,11 +188,8 @@
   "videoGammaMaster": {
     "message": "影片 Gamma"
   },
-  "videoGammaMasterDescPre": {
-    "message": "對頁面上的 "
-  },
-  "videoGammaMasterDescPost": {
-    "message": " 元素套用 Gamma 校正。讓偏暗的影片變亮，並柔化過亮的影片。"
+  "videoGammaMasterDesc": {
+    "message": "對頁面上的影片套用 Gamma 校正。讓偏暗的影片變亮，並柔化過亮的影片。"
   },
   "videoGammaSubLabel": {
     "message": "Gamma 值"
@@ -265,11 +269,8 @@
   "amazonDeliveryMaster": {
     "message": "定期配送每月合計"
   },
-  "amazonDeliveryMasterDescPre": {
-    "message": "在 "
-  },
-  "amazonDeliveryMasterDescPost": {
-    "message": " 頁面顯示每月合計。缺少價格時，會從 Amazon 取得目前的定期配送價格；無法取得時，改用前次配送的單價。"
+  "amazonDeliveryMasterDesc": {
+    "message": "在定期配送頁面顯示每月合計。缺少價格時，會以 Amazon 目前的價格補上；無法取得時，改用前次配送的單價。"
   },
   "amazonRankingJumpMaster": {
     "message": "前往排行榜按鈕"
@@ -310,7 +311,7 @@
     "message": "YouTube 加強功能"
   },
   "searchFixerMasterDesc": {
-    "message": "一次管理 40 項子功能：移除 Shorts、過濾搜尋雜訊、整理觀看頁面、隱藏留言、隱藏即時聊天、加強訂閱內容、將影片傳送至 Gemini Notebook 等。"
+    "message": "一次管理 40 項子功能：Shorts、搜尋雜訊、留言、直播聊天等。"
   },
   "instagramCleanerMaster": {
     "message": "Instagram 清理器"
@@ -330,14 +331,13 @@
   "xCleanerMasterDesc": {
     "message": "以單一開關隱藏右側欄、廣告與升級推銷等干擾介面。"
   },
-  "cleanerHint": {
-    "message": "僅在主開關（清理器）開啟時生效。請選擇你要的個別子功能。"
-  },
+  "youtubeFeaturesHint": { "message": "選擇要使用的 YouTube 功能。僅在上方開關開啟時生效。" },
+  "xFeaturesHint": { "message": "選擇要隱藏的 X 部分。僅在上方開關開啟時生效。" },
+  "instagramFeaturesHint": { "message": "選擇要隱藏的 Instagram 部分。僅在上方開關開啟時生效。" },
+  "tiktokFeaturesHint": { "message": "選擇要隱藏的 TikTok 部分。僅在上方開關開啟時生效。" },
+  "featureIncludedIn": { "message": "已包含在「$PARENT$」中", "placeholders": {"parent":{"content":"$1"}} },
   "pickerActivateJp": {
     "message": "從畫面上選取顏色"
-  },
-  "pickerActivateEn": {
-    "message": "啟動吸管工具"
   },
   "pickerNoteIdle": {
     "message": "按下按鈕即可選取畫面上的任何顏色（按 Esc 取消）。"
@@ -541,6 +541,9 @@
   "pickerHistorySaveFailed": {
     "message": "無法儲存記錄。請再試一次。"
   },
+  "pickerHistoryChangedElsewhere": {
+    "message": "記錄已在其他地方更新，因此未刪除。"
+  },
   "copyOkToast": {
     "message": "已複製 $FORMAT$：$TEXT$",
     "placeholders": {
@@ -686,12 +689,6 @@
   "nlmErrorUnknown": {
     "message": "傳送至 Gemini Notebook 失敗"
   },
-  "ytCleanerSubtabsAria": {
-    "message": "YouTube 加強功能類別"
-  },
-  "igCleanerSubtabsAria": {
-    "message": "Instagram 清理器類別"
-  },
   "tuneSubtabsAria": {
     "message": "調整類別"
   },
@@ -744,10 +741,7 @@
     "message": "放大鏡"
   },
   "applyOkAllStopped": {
-    "message": "⏹  已全部停止"
-  },
-  "applyOkPrefix": {
-    "message": "✓  "
+    "message": "已全部停止"
   },
   "applyOkSeparator": {
     "message": "  /  "
@@ -891,14 +885,18 @@
     "message": "隱藏其他國家的頻道"
   },
   "feat_sf_hideForeignChannels_desc": {
-    "message": "在搜尋結果與動態消息中，移除來自你所在國家以外頻道的影片（YouTube 的搜尋篩選沒有國家條件，因此為自訂實作）。會先依文字系統分類標題與頻道名稱；只有無法判斷的才會查看頻道的「簡介」頁面。未公開國家的頻道仍會顯示。"
+    "message": "在搜尋結果與動態消息中，移除來自你所在國家以外頻道的影片。未公開國家的頻道仍會顯示。"
+  },
+  "feat_sf_hideForeignChannels_more": {
+    "message": "YouTube 的搜尋篩選沒有國家條件，因此為自訂實作。會先依文字系統分類標題與頻道名稱；只有無法判斷的才會查看頻道的「簡介」頁面。"
   },
   "feat_sf_notebookLmSend_label": {
     "message": "傳送至 Gemini Notebook"
   },
   "feat_sf_notebookLmSend_desc": {
-    "message": "將你正在觀看的影片，或搜尋結果／播放清單／頻道頁面上的影片，作為來源加入你自己的 Google Gemini Notebook。可從頁面內的按鈕選擇目標筆記本（觀看頁面在「喜歡」／「分享」旁，搜尋結果頁面在搜尋篩選旁，播放清單在「全部播放」下方，頻道在標題列），也能建立新的筆記本。影片網址只會在你按下按鈕時傳送——不會收集觀看記錄，也不會在背景傳送。需要先登入 Gemini Notebook。"
+    "message": "將影片作為來源加入 Gemini Notebook，僅在你按下頁面內按鈕時傳送"
   },
+  "feat_sf_notebookLmSend_more": { "message": "將你正在觀看的影片，或搜尋結果／播放清單／頻道頁面上的影片，作為來源加入你自己的 Google Gemini Notebook。可從頁面內的按鈕選擇目標筆記本（觀看頁面在「喜歡」／「分享」旁，搜尋結果頁面在搜尋篩選旁，播放清單在「全部播放」下方，頻道在標題列），也能建立新的筆記本。影片網址只會在你按下按鈕時傳送——不會收集觀看記錄，也不會在背景傳送。需要先登入 Gemini Notebook。" },
   "feat_sf_channelBlocklist_label": {
     "message": "頻道封鎖清單"
   },
@@ -996,8 +994,9 @@
     "message": "在播放清單顯示反向按鈕"
   },
   "feat_sf_playlistReverse_desc": {
-    "message": "此設定只控制是否顯示反向按鈕，不會改變順序。開啟後，播放清單面板會出現「反向：開／關」按鈕，播放清單頁面則會出現「反向播放」按鈕。是否反向是依每個播放清單以按鈕決定（僅保留在目前分頁）；反向開啟時，會從最後一部影片往第一部播放。將此設定關閉會移除按鈕並還原原本的順序。"
+    "message": "在播放清單顯示反向播放按鈕。此設定僅控制按鈕是否顯示"
   },
+  "feat_sf_playlistReverse_more": { "message": "此設定只控制是否顯示反向按鈕，不會改變順序。開啟後，播放清單面板會出現「反向：開／關」按鈕，播放清單頁面則會出現「反向播放」按鈕。是否反向是依每個播放清單以按鈕決定（僅保留在目前分頁）；反向開啟時，會從最後一部影片往第一部播放。將此設定關閉會移除按鈕並還原原本的順序。" },
   "ytPlaylistReverseStateOn": {
     "message": "反向：開"
   },
@@ -1017,8 +1016,9 @@
     "message": "顯示遊戲畫面放大按鈕"
   },
   "feat_sf_gameCrop_desc": {
-    "message": "此設定只控制是否顯示按鈕。開啟後，播放器工具列會出現「遊戲畫面」標籤。對於實況主將遊戲畫面裁切成影片的一部分、並在周圍放置邊框或虛擬形象的直播，只要在遊戲區域上拖曳，播放器就會放大到僅顯示該區域。該區域會依頻道儲存在本裝置，並自動套用於該頻道的影片。將此設定關閉會移除標籤與放大效果（已儲存的區域會保留）。"
+    "message": "在播放器工具列新增「遊戲畫面」標籤，可放大遊戲區域"
   },
+  "feat_sf_gameCrop_more": { "message": "此設定只控制是否顯示按鈕。開啟後，播放器工具列會出現「遊戲畫面」標籤。對於實況主將遊戲畫面裁切成影片的一部分、並在周圍放置邊框或虛擬形象的直播，只要在遊戲區域上拖曳，播放器就會放大到僅顯示該區域。該區域會依頻道儲存在本裝置，並自動套用於該頻道的影片。將此設定關閉會移除標籤與放大效果（已儲存的區域會保留）。" },
   "gcLabel": {
     "message": "遊戲畫面"
   },
@@ -1140,7 +1140,7 @@
     "message": "封鎖貼文中的影片"
   },
   "feat_ig_blockVideos_desc": {
-    "message": "標記動態消息 <article> 內的 <video> 元素，並透過 CSS 以縮圖取代，防止自動播放。"
+    "message": "將動態消息中的影片替換為縮圖，防止自動播放。"
   },
   "feat_ig_comments_label": {
     "message": "隱藏留言"
@@ -1203,7 +1203,7 @@
     "message": "在圖片上顯示下載按鈕"
   },
   "feat_x_imageDownload_desc": {
-    "message": "滑鼠移到貼文圖片上時，左上角會顯示按鈕；按一下即可以原始畫質儲存"
+    "message": "滑鼠移到貼文圖片上時，左上角會顯示按鈕；按一下即可以原始畫質儲存。"
   },
   "feat_x_hideRightPane_label": {
     "message": "隱藏右側欄"
@@ -1266,8 +1266,9 @@
     "message": "儲存與載入設定"
   },
   "settingsBackupDescription": {
-    "message": "將所有功能設定、等化器、已封鎖頻道、色彩記錄與所選分頁儲存為 JSON，供其他電腦或瀏覽器使用。匯入時會覆寫檔案中包含的項目。同步開關、目標帳戶、驗證資訊、快取與網站上覆蓋層的位置不包含在內。同步開啟時，匯入的功能設定也會同步到你的其他電腦。"
+    "message": "將設定儲存為 JSON，供其他電腦或瀏覽器使用；匯入會覆寫相同項目。"
   },
+  "settingsBackupMore": { "message": "將所有功能設定、等化器、已封鎖頻道、色彩記錄與所選分頁儲存為 JSON，供其他電腦或瀏覽器使用。匯入時會覆寫檔案中包含的項目。同步開關、目標帳戶、驗證資訊、快取與網站上覆蓋層的位置不包含在內。同步開啟時，匯入的功能設定也會同步到你的其他電腦。" },
   "settingsExport": {
     "message": "匯出"
   },
@@ -1458,7 +1459,7 @@
     "message": "調整 Wikipedia 條目的版面、文字與色彩。"
   },
   "wikipediaOptions": {
-    "message": "Wikipedia 閱讀選項"
+    "message": "選項"
   },
   "wikipedia_theme": {
     "message": "色彩"
@@ -1608,13 +1609,13 @@
     "message": "完整"
   },
   "wikipedia_pictures": {
-    "message": "文字與圖片"
+    "message": "文字+圖片"
   },
   "wikipedia_text": {
     "message": "僅文字"
   },
   "wikipedia_articleStyle_desc": {
-    "message": "「完整」包含表格與其他內容。「文字與圖片」會省略表格等元素。「僅文字」則連圖片也省略。"
+    "message": "「完整」包含表格與其他內容。「文字+圖片」會省略表格等元素。「僅文字」則連圖片也省略。"
   },
   "wikipedia_linkStyle_desc": {
     "message": "「底線」在滑鼠移到連結上之前使用文字顏色。「色彩」則一律使用連結顏色。"
@@ -1702,7 +1703,7 @@
   "kagayoiSupportContact": { "message": "聯絡支援" },
   "kagayoiSupportRate": { "message": "為 Vuora 評分" },
   "tabMemo": { "message": "備忘錄" },
-  "memoIntro": { "message": "儲存在此裝置上的一則備忘錄。永遠保持開啟，可隨時編輯。" },
+  "memoIntro": { "message": "一則永遠保持開啟、可隨時編輯的備忘錄。" },
   "memoPlaceholder": { "message": "在此輸入備忘錄" },
   "memoSaved": { "message": "已儲存" },
   "memoSaving": { "message": "儲存中…" },
@@ -1721,12 +1722,27 @@
   "memoSyncReady": { "message": "備忘錄已儲存到瀏覽器同步儲存空間。" },
   "memoSyncError": { "message": "備忘錄同步失敗。本機備忘錄已保留，正在重試。" },
   "memoSyncQuota": { "message": "備忘錄超出瀏覽器同步配額，僅保留在此電腦上。" },
-  "memoSyncKeyNote": { "message": "開啟設定同步後，加密金鑰會與備忘錄一起同步，因此能登入您 Google 帳戶的人都可以讀取。" },
+  "memoSyncKeyNote": { "message": "開啟設定同步後，加密金鑰會與備忘錄一起同步，因此能登入您瀏覽器帳戶的人都可以讀取。" },
   "memoConflict": { "message": "另一台電腦傳來了不同版本的備忘錄。" },
   "memoConflictAppend": { "message": "附加到結尾" },
   "memoConflictDiscard": { "message": "捨棄" },
   "memoConflictSeparator": { "message": "----- 另一台電腦的版本 -----" },
   "memoConflictLocal": { "message": "由於另一台電腦傳來了較新的版本，本機先前版本的備忘錄已另行保留。" },
   "memoConflictSeparatorLocal": { "message": "----- 本機先前的版本 -----" },
-  "memoEncryptedNote": { "message": "在此裝置上，備忘錄以 AES-256-GCM 加密儲存。" }
+  "memoEncryptedNote": { "message": "備忘錄在此裝置上以加密方式儲存。" },
+  "categoryGroupSites": { "message": "網站" },
+  "categoryGroupTools": { "message": "工具" },
+  "categoryGroupSettings": { "message": "設定" },
+  "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
+  "categoryStatusVideo": { "message": "影片 $COUNT$ 項已開啟", "placeholders": { "count": { "content": "$1" } } },
+  "volumeOffNote": { "message": "開啟後可設定音量、防失真、夜間模式、低音削減和等化器。" },
+  "siteContextNote": { "message": "目前網站：$HOST$", "placeholders": { "host": { "content": "$1" } } },
+  "undoBtn": { "message": "復原" },
+  "settingsImportCancel": { "message": "取消" },
+  "settingsImportConfirm": { "message": "要用此檔案覆寫 $COUNT$ 項設定嗎？包含：$ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
+  "settingsImportErrorSize": { "message": "檔案超過 5 MB。請選擇 Vuora 設定檔。" },
+  "settingsImportErrorJson": { "message": "此檔案不是有效的 JSON。請選擇從 Vuora 匯出的設定檔。" },
+  "settingsImportErrorVersion": { "message": "此設定檔的版本不受支援。請用目前的 Vuora 重新匯出。" },
+  "pillNoneActive": { "message": "0 項已啟用——請在下方選擇功能" },
+  "categoryShortcutTitle": { "message": "用數字鍵 1–9 和 0 切換類別（輸入時無效）" }
 }

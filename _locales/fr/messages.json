@@ -3,8 +3,15 @@
     "message": "Synchroniser les réglages entre PC"
   },
   "settingsSyncDescription": {
-    "message": "Sur chaque PC, connectez-vous au même compte dans le même navigateur, activez la synchronisation des extensions dans le navigateur, puis activez cette option. À l’activation, les réglages déjà synchronisés ont priorité ; ensuite, en cas de conflit, la mise à jour la plus récente de chaque réglage l’emporte. Chrome et Firefox ne peuvent pas se synchroniser entre eux. L’authentification, les comptes de destination, l’historique des couleurs et la position des panneaux restent sur ce PC. Désactiver l’option ne supprime pas les données dans le cloud. Les notes (texte chiffré et clé) sont également synchronisées."
+    "message": "Synchronise vos réglages entre les PC connectés au même compte de navigateur."
   },
+  "settingsSyncPrepTitle": { "message": "Ce qu’il faut" },
+  "settingsSyncPrep1": { "message": "Le même compte connecté dans le même navigateur sur chaque PC." },
+  "settingsSyncPrep2": { "message": "La synchronisation des extensions activée dans le navigateur, et cette option activée sur chaque PC." },
+  "settingsSyncExcludedTitle": { "message": "Ce qui n’est pas synchronisé" },
+  "settingsSyncExcluded1": { "message": "Chrome et Firefox ne se synchronisent pas entre eux." },
+  "settingsSyncExcluded2": { "message": "L’authentification, les comptes de destination, l’historique des couleurs et la position des panneaux restent sur ce PC." },
+  "settingsSyncBehaviorNote": { "message": "À l’activation, les réglages déjà synchronisés ont priorité ; les conflits ultérieurs retiennent la mise à jour la plus récente pour chaque réglage. Les notes (texte chiffré et clé) sont aussi synchronisées. La désactivation ne supprime pas les données du cloud." },
   "settingsSyncOff": {
     "message": "Synchronisation désactivée. Les réglages sont enregistrés sur ce PC."
   },
@@ -146,7 +153,7 @@
     "message": "Préréglage"
   },
   "volumeEqPreamp": {
-    "message": "Préampli"
+    "message": "Niveau global"
   },
   "volumeEqPresetFlat": {
     "message": "Neutre"
@@ -181,23 +188,20 @@
   "videoGammaMaster": {
     "message": "Gamma vidéo"
   },
-  "videoGammaMasterDescPre": {
-    "message": "Applique une correction gamma aux éléments "
-  },
-  "videoGammaMasterDescPost": {
-    "message": " de la page. Éclaircit les vidéos sombres et adoucit celles qui sont trop lumineuses."
+  "videoGammaMasterDesc": {
+    "message": "Applique une correction gamma aux vidéos de la page. Éclaircit les vidéos sombres et adoucit celles qui sont trop lumineuses."
   },
   "videoGammaSubLabel": {
     "message": "Valeur gamma"
   },
   "videoGammaSubDesc": {
-    "message": "1,0 = aucune correction. En dessous de 1,0, les ombres sont relevées (plus clair) ; au-dessus de 1,0, le contraste augmente (plus sombre)."
+    "message": "1.0 = aucune correction. En dessous de 1.0, les ombres sont relevées (plus clair) ; au-dessus de 1.0, le contraste augmente (plus sombre)."
   },
   "videoGammaResetBtn": {
-    "message": "Remettre à 1,0"
+    "message": "Remettre à 1.0"
   },
   "videoGammaResetAria": {
-    "message": "Remettre le gamma à 1,0"
+    "message": "Remettre le gamma à 1.0"
   },
   "videoFillMaster": {
     "message": "Supprimer les bandes noires"
@@ -265,11 +269,8 @@
   "amazonDeliveryMaster": {
     "message": "Total mensuel Abonnez-vous et économisez"
   },
-  "amazonDeliveryMasterDescPre": {
-    "message": "Affiche un total par mois sur la page "
-  },
-  "amazonDeliveryMasterDescPost": {
-    "message": ". Pour les prix absents, récupère auprès d’Amazon les prix actuels de Abonnez-vous et économisez, ou utilise le prix unitaire de la livraison précédente s’ils sont indisponibles."
+  "amazonDeliveryMasterDesc": {
+    "message": "Affiche un total par mois sur la page des livraisons Abonnez-vous et économisez. Les prix absents sont complétés avec les prix actuels d’Amazon ou, à défaut, avec le prix unitaire de la livraison précédente."
   },
   "amazonRankingJumpMaster": {
     "message": "Bouton Aller au classement"
@@ -310,7 +311,7 @@
     "message": "Améliorations YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gérez 40 sous-fonctions à la fois : suppression des Shorts, filtrage du bruit des recherches, épuration des pages de lecture, masquage des commentaires et du chat en direct, améliorations des abonnements, envoi de vidéos vers Gemini Notebook, et plus."
+    "message": "Gérez 40 sous-fonctions d’un coup : Shorts, bruit de recherche, commentaires, chat en direct, etc."
   },
   "instagramCleanerMaster": {
     "message": "Nettoyeur Instagram"
@@ -330,14 +331,13 @@
   "xCleanerMasterDesc": {
     "message": "Masque les éléments distrayants comme la colonne de droite, les publicités et les offres payantes d’un seul bouton."
   },
-  "cleanerHint": {
-    "message": "Actif uniquement quand l’interrupteur principal (nettoyeur) est activé. Choisissez les sous-fonctions souhaitées."
-  },
+  "youtubeFeaturesHint": { "message": "Choisissez les fonctions YouTube à utiliser. Elles ne s’appliquent que lorsque l’interrupteur ci-dessus est activé." },
+  "xFeaturesHint": { "message": "Choisissez les éléments de X à masquer. Ils ne s’appliquent que lorsque l’interrupteur ci-dessus est activé." },
+  "instagramFeaturesHint": { "message": "Choisissez les éléments de Instagram à masquer. Ils ne s’appliquent que lorsque l’interrupteur ci-dessus est activé." },
+  "tiktokFeaturesHint": { "message": "Choisissez les éléments de TikTok à masquer. Ils ne s’appliquent que lorsque l’interrupteur ci-dessus est activé." },
+  "featureIncludedIn": { "message": "Inclus dans « $PARENT$ »", "placeholders": {"parent":{"content":"$1"}} },
   "pickerActivateJp": {
     "message": "Choisir une couleur à l’écran"
-  },
-  "pickerActivateEn": {
-    "message": "activer la pipette"
   },
   "pickerNoteIdle": {
     "message": "Appuyez sur le bouton pour choisir une couleur à l’écran (Échap pour annuler)."
@@ -541,6 +541,9 @@
   "pickerHistorySaveFailed": {
     "message": "Impossible d’enregistrer l’historique. Veuillez réessayer."
   },
+  "pickerHistoryChangedElsewhere": {
+    "message": "L’historique a été modifié ailleurs ; il n’a donc pas été vidé."
+  },
   "copyOkToast": {
     "message": "$FORMAT$ copié : $TEXT$",
     "placeholders": {
@@ -686,12 +689,6 @@
   "nlmErrorUnknown": {
     "message": "Échec de l’envoi vers Gemini Notebook"
   },
-  "ytCleanerSubtabsAria": {
-    "message": "Catégories des améliorations YouTube"
-  },
-  "igCleanerSubtabsAria": {
-    "message": "Catégories du nettoyeur Instagram"
-  },
   "tuneSubtabsAria": {
     "message": "Catégories des réglages"
   },
@@ -744,10 +741,7 @@
     "message": "Loupe"
   },
   "applyOkAllStopped": {
-    "message": "⏹  Tout est arrêté"
-  },
-  "applyOkPrefix": {
-    "message": "✓  "
+    "message": "Tout est arrêté"
   },
   "applyOkSeparator": {
     "message": "  /  "
@@ -891,14 +885,18 @@
     "message": "Masquer les chaînes d’autres pays"
   },
   "feat_sf_hideForeignChannels_desc": {
-    "message": "Supprime les vidéos des chaînes hors de votre pays dans les résultats de recherche et les flux (les filtres de recherche de YouTube n’ont pas de critère de pays ; il s’agit donc d’une implémentation propre). Les titres et noms de chaînes sont d’abord classés selon leur système d’écriture ; seuls les cas indécis déclenchent la consultation de la page À propos de la chaîne. Les chaînes qui n’indiquent pas de pays restent visibles."
+    "message": "Supprime les vidéos des chaînes hors de votre pays dans les résultats de recherche et les flux. Les chaînes qui n’indiquent pas de pays restent visibles."
+  },
+  "feat_sf_hideForeignChannels_more": {
+    "message": "Les filtres de recherche de YouTube n’ont pas de critère de pays ; il s’agit donc d’une implémentation propre. Les titres et noms de chaînes sont d’abord classés selon leur système d’écriture ; seuls les cas indécis déclenchent la consultation de la page À propos de la chaîne."
   },
   "feat_sf_notebookLmSend_label": {
     "message": "Envoyer vers Gemini Notebook"
   },
   "feat_sf_notebookLmSend_desc": {
-    "message": "Ajoute la vidéo en cours de lecture, ou les vidéos d’une page de résultats / playlist / chaîne, comme sources à votre propre Gemini Notebook Google. Choisissez le bloc-notes de destination avec le bouton intégré à la page (à côté de J’aime/Partager sur les pages de lecture, près du filtre de recherche sur les pages de résultats, sous Tout lire pour les playlists, sur la ligne du titre pour les chaînes) ; vous pouvez aussi en créer un nouveau. Les URL de vidéos ne sont envoyées que lorsque vous appuyez sur le bouton — aucune collecte d’historique de visionnage, aucune transmission en arrière-plan. Nécessite d’être connecté à Gemini Notebook."
+    "message": "Ajoute des vidéos à Gemini Notebook comme sources, uniquement quand vous appuyez sur le bouton de la page."
   },
+  "feat_sf_notebookLmSend_more": { "message": "Ajoute la vidéo en cours de lecture, ou les vidéos d’une page de résultats / playlist / chaîne, comme sources à votre propre Gemini Notebook Google. Choisissez le bloc-notes de destination avec le bouton intégré à la page (à côté de J’aime/Partager sur les pages de lecture, près du filtre de recherche sur les pages de résultats, sous Tout lire pour les playlists, sur la ligne du titre pour les chaînes) ; vous pouvez aussi en créer un nouveau. Les URL de vidéos ne sont envoyées que lorsque vous appuyez sur le bouton — aucune collecte d’historique de visionnage, aucune transmission en arrière-plan. Nécessite d’être connecté à Gemini Notebook." },
   "feat_sf_channelBlocklist_label": {
     "message": "Liste de chaînes bloquées"
   },
@@ -996,8 +994,9 @@
     "message": "Afficher le bouton d’ordre inverse sur les playlists"
   },
   "feat_sf_playlistReverse_desc": {
-    "message": "Ce réglage contrôle uniquement l’affichage du bouton d’ordre inverse ; il ne modifie pas l’ordre. Activé, le panneau de playlist reçoit un bouton « Inverser : ON/OFF » et les pages de playlist un bouton « Lire à l’envers ». L’inversion se choisit par playlist avec le bouton (conservée uniquement dans l’onglet actuel) ; tant qu’elle est activée, la lecture va de la dernière vidéo vers la première. Désactiver ce réglage supprime les boutons et rétablit l’ordre d’origine."
+    "message": "Affiche un bouton de lecture inversée sur les playlists. Ce réglage ne commande que le bouton."
   },
+  "feat_sf_playlistReverse_more": { "message": "Ce réglage contrôle uniquement l’affichage du bouton d’ordre inverse ; il ne modifie pas l’ordre. Activé, le panneau de playlist reçoit un bouton « Inverser : ON/OFF » et les pages de playlist un bouton « Lire à l’envers ». L’inversion se choisit par playlist avec le bouton (conservée uniquement dans l’onglet actuel) ; tant qu’elle est activée, la lecture va de la dernière vidéo vers la première. Désactiver ce réglage supprime les boutons et rétablit l’ordre d’origine." },
   "ytPlaylistReverseStateOn": {
     "message": "Inverser : ON"
   },
@@ -1017,8 +1016,9 @@
     "message": "Afficher le bouton de zoom sur l’écran de jeu"
   },
   "feat_sf_gameCrop_desc": {
-    "message": "Ce réglage contrôle uniquement l’affichage du bouton. Activé, la barre d’outils du lecteur reçoit une puce « Écran de jeu ». Pour les directs où le streamer recadre l’image du jeu dans une partie de la vidéo et l’entoure de cadres ou d’un avatar, faites glisser sur la zone de jeu pour zoomer le lecteur sur cette seule zone. La zone est enregistrée sur cet appareil pour chaque chaîne et réutilisée automatiquement pour les vidéos de cette chaîne. Désactiver ce réglage supprime la puce et le zoom (les zones enregistrées sont conservées)."
+    "message": "Ajoute une puce « Écran de jeu » à la barre du lecteur pour zoomer sur la zone de jeu."
   },
+  "feat_sf_gameCrop_more": { "message": "Ce réglage contrôle uniquement l’affichage du bouton. Activé, la barre d’outils du lecteur reçoit une puce « Écran de jeu ». Pour les directs où le streamer recadre l’image du jeu dans une partie de la vidéo et l’entoure de cadres ou d’un avatar, faites glisser sur la zone de jeu pour zoomer le lecteur sur cette seule zone. La zone est enregistrée sur cet appareil pour chaque chaîne et réutilisée automatiquement pour les vidéos de cette chaîne. Désactiver ce réglage supprime la puce et le zoom (les zones enregistrées sont conservées)." },
   "gcLabel": {
     "message": "Écran de jeu"
   },
@@ -1140,7 +1140,7 @@
     "message": "Bloquer les vidéos des publications"
   },
   "feat_ig_blockVideos_desc": {
-    "message": "Repère les éléments <video> dans les <article> du fil et les remplace par une miniature via CSS pour empêcher la lecture automatique."
+    "message": "Remplace les vidéos du fil par une miniature pour empêcher la lecture automatique."
   },
   "feat_ig_comments_label": {
     "message": "Masquer les commentaires"
@@ -1203,7 +1203,7 @@
     "message": "Afficher un bouton de téléchargement sur les images"
   },
   "feat_x_imageDownload_desc": {
-    "message": "Survolez l’image d’un post pour afficher un bouton dans son coin supérieur gauche ; cliquez pour l’enregistrer en qualité d’origine"
+    "message": "Survolez l’image d’un post pour afficher un bouton dans son coin supérieur gauche ; cliquez pour l’enregistrer en qualité d’origine."
   },
   "feat_x_hideRightPane_label": {
     "message": "Masquer la colonne de droite"
@@ -1266,8 +1266,9 @@
     "message": "Enregistrer et charger les réglages"
   },
   "settingsBackupDescription": {
-    "message": "Enregistre dans un fichier JSON tous les réglages des fonctions, l’égaliseur, les chaînes bloquées, l’historique des couleurs et les onglets choisis, pour un autre PC ou navigateur. L’importation écrase les éléments inclus dans le fichier. L’activation de la synchro, les comptes de destination, l’authentification, les caches et la position des incrustations sur les sites sont exclus. Quand la synchro est activée, les réglages de fonctions importés se synchronisent aussi vers vos autres PC."
+    "message": "Enregistrez les réglages en JSON pour un autre PC ou navigateur ; l’import écrase les entrées correspondantes."
   },
+  "settingsBackupMore": { "message": "Enregistre dans un fichier JSON tous les réglages des fonctions, l’égaliseur, les chaînes bloquées, l’historique des couleurs et les onglets choisis, pour un autre PC ou navigateur. L’importation écrase les éléments inclus dans le fichier. L’activation de la synchro, les comptes de destination, l’authentification, les caches et la position des incrustations sur les sites sont exclus. Quand la synchro est activée, les réglages de fonctions importés se synchronisent aussi vers vos autres PC." },
   "settingsExport": {
     "message": "Exporter"
   },
@@ -1458,7 +1459,7 @@
     "message": "Ajuste la mise en page, le texte et les couleurs des articles Wikipedia."
   },
   "wikipediaOptions": {
-    "message": "Options de lecture Wikipedia"
+    "message": "Options"
   },
   "wikipedia_theme": {
     "message": "Couleurs"
@@ -1608,13 +1609,13 @@
     "message": "Complète"
   },
   "wikipedia_pictures": {
-    "message": "Texte et images"
+    "message": "Texte+images"
   },
   "wikipedia_text": {
     "message": "Texte seul"
   },
   "wikipedia_articleStyle_desc": {
-    "message": "Complète inclut les tableaux et autres contenus. Texte et images omet les tableaux et éléments similaires. Texte seul omet aussi les images."
+    "message": "Complète inclut les tableaux et autres contenus. Texte+images omet les tableaux et éléments similaires. Texte seul omet aussi les images."
   },
   "wikipedia_linkStyle_desc": {
     "message": "Souligné utilise la couleur du texte jusqu’au survol d’un lien. Couleur utilise toujours la couleur des liens."
@@ -1702,7 +1703,7 @@
   "kagayoiSupportContact": { "message": "Contacter le support" },
   "kagayoiSupportRate": { "message": "Évaluer Vuora" },
   "tabMemo": { "message": "Note" },
-  "memoIntro": { "message": "Une seule note conservée sur cet appareil. Toujours ouverte et modifiable." },
+  "memoIntro": { "message": "Une seule note, toujours ouverte et modifiable." },
   "memoPlaceholder": { "message": "Écrivez une note ici" },
   "memoSaved": { "message": "Enregistré" },
   "memoSaving": { "message": "Enregistrement…" },
@@ -1721,12 +1722,27 @@
   "memoSyncReady": { "message": "Note enregistrée dans le stockage de synchronisation du navigateur." },
   "memoSyncError": { "message": "Échec de la synchronisation de la note. La note locale est conservée ; nouvelle tentative en cours." },
   "memoSyncQuota": { "message": "La note dépasse le quota de synchronisation du navigateur. Elle est conservée uniquement sur ce PC." },
-  "memoSyncKeyNote": { "message": "Lorsque la synchronisation des réglages est activée, la clé de chiffrement est synchronisée avec la note : toute personne pouvant se connecter à votre compte Google peut la lire." },
+  "memoSyncKeyNote": { "message": "Lorsque la synchronisation des réglages est activée, la clé de chiffrement est synchronisée avec la note : toute personne pouvant se connecter au compte de votre navigateur peut la lire." },
   "memoConflict": { "message": "Une version différente de la note est arrivée depuis un autre PC." },
   "memoConflictAppend": { "message": "Ajouter à la fin" },
   "memoConflictDiscard": { "message": "Ignorer" },
   "memoConflictSeparator": { "message": "----- Version de l’autre PC -----" },
   "memoConflictLocal": { "message": "L’ancienne version de la note de ce PC a été mise de côté, car une version plus récente est arrivée d’un autre PC." },
   "memoConflictSeparatorLocal": { "message": "----- Ancienne version de ce PC -----" },
-  "memoEncryptedNote": { "message": "Sur cet appareil, la note est enregistrée chiffrée avec AES-256-GCM." }
+  "memoEncryptedNote": { "message": "La note est enregistrée chiffrée sur cet appareil." },
+  "categoryGroupSites": { "message": "Sites" },
+  "categoryGroupTools": { "message": "Outils" },
+  "categoryGroupSettings": { "message": "Réglages" },
+  "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
+  "categoryStatusVideo": { "message": "Vidéo : $COUNT$ activé(s)", "placeholders": { "count": { "content": "$1" } } },
+  "volumeOffNote": { "message": "Activez-le pour régler le volume, l'anti-saturation, le mode nuit, la coupure des basses et l'égaliseur." },
+  "siteContextNote": { "message": "Sur ce site : $HOST$", "placeholders": { "host": { "content": "$1" } } },
+  "undoBtn": { "message": "Annuler" },
+  "settingsImportCancel": { "message": "Annuler l’import" },
+  "settingsImportConfirm": { "message": "Écraser $COUNT$ réglages avec ce fichier ? Contenu : $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
+  "settingsImportErrorSize": { "message": "Le fichier dépasse 5 Mo. Choisissez un fichier de réglages Vuora." },
+  "settingsImportErrorJson": { "message": "Ce fichier n’est pas un JSON valide. Choisissez un fichier de réglages exporté depuis Vuora." },
+  "settingsImportErrorVersion": { "message": "Ce fichier de réglages vient d’une version non prise en charge. Exportez-le à nouveau avec la version actuelle de Vuora." },
+  "pillNoneActive": { "message": "0 active : choisissez des fonctions ci-dessous" },
+  "categoryShortcutTitle": { "message": "Changer de catégorie avec les touches 1–9 et 0 (pas pendant la saisie)" }
 }

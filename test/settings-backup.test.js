@@ -580,3 +580,37 @@ describe("SettingsBackup.stringify", () => {
     });
   });
 });
+
+describe("SettingsBackup.diagnose", () => {
+  it("splits the failure kinds", () => {
+    assert.deepEqual(
+      ["{", "[]", JSON.stringify({ format: "other", version: 1 }), JSON.stringify({ format: "vuora-settings", version: 2 }), file({})].map(B.diagnose),
+      ["json", "invalid", "invalid", "version", "invalid"],
+    );
+  });
+});
+
+describe("SettingsBackup.summarize", () => {
+  it("counts enabled feature flags and omits absent items", () => {
+    const items = B.summarize({ [G.StorageKeys.SEARCH_FIXER_FEATURES]: { a: true, b: false, c: true } });
+    assert.deepEqual(items, [{ id: "youtube", on: 2, total: 3 }]);
+  });
+
+  it("reports tune, equalizer, blocked channels, history and Amazon; an empty record gives nothing", () => {
+    const S = G.StorageKeys;
+    const items = B.summarize({
+      [S.VOLUME_BOOSTER_LAST_GAIN]: 2,
+      [S.VOLUME_BOOSTER_EQ_PRESET]: "flat",
+      [S.SEARCH_FIXER_BLOCKED_CHANNELS]: ["a", "b"],
+      [S.COLOR_PICKER_HISTORY]: [{ hex: "#ff8000", ts: 1 }],
+      [S.AMAZON_DELIVERY_TOTAL_ENABLED]: true,
+      [S.AMAZON_RANKING_JUMP_ENABLED]: false,
+      [S.AMAZON_MERCHANT_INFO_ENABLED]: true,
+    });
+    assert.deepEqual(items, [
+      { id: "amazon", on: 2, total: 3 }, { id: "tune" }, { id: "eq" },
+      { id: "blocked", count: 2 }, { id: "history", count: 1 },
+    ]);
+    assert.deepEqual(B.summarize({}), []);
+  });
+});

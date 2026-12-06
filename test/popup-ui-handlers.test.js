@@ -35,7 +35,7 @@ describe("the category menu keydown", () => {
     menu.popoverOpen = true;
     const clock = { now: 1_000_000 };
     const { callback, context } = bind({
-      document, TAB_REGISTRY: tabs.map((tab) => ({ tab })), $categoryMenu: menu, $categoryTrigger: trigger,
+      document, PopupTabs: G.PopupTabs, TAB_REGISTRY: tabs.map((tab) => ({ tab })), $categoryMenu: menu, $categoryTrigger: trigger,
       categorySearch: "", categorySearchTime: 0, Date: { now: () => clock.now },
     });
     if (active !== null) tabs[active].focus();
@@ -214,13 +214,15 @@ describe("the storage change listener", () => {
   const setup = (state = {}) => {
     const calls = [];
     const spy = (name) => (...args) => { calls.push([name, ...args.map(copy)]); };
+    // カテゴリ一覧の稼働表示の更新は、他の呼び出し記録と分けて回数だけ数える。
+    const refreshes = { count: 0 };
     const { sanitizeHistory } = loadPopupFunctions(["sanitizeHistory", "normalizeHex"], { ColorPicker: G.ColorPicker });
     const document = createPopupDocument();
     const radios = ["hex", "rgb", "hsl"].map((value) => { const r = document.createElement("input"); r.value = value; return r; });
     const checkbox = () => document.createElement("input");
     const globals = {
       StorageKeys: K, ColorPicker: G.ColorPicker, SearchFixer: G.SearchFixer,
-      settingNotifications: new Map(), sanitizeHistory,
+      settingNotifications: new Map(), sanitizeHistory, pendingClear: null,
       history: [], defaultFormat: "hex", hexIncludeHash: true, volumeMuted: false, blockedChannels: [], blockedChannelsRevision: 0,
       $fmtRadios: radios, $hexHashCheck: checkbox(), $volumeBoosterToggle: checkbox(), $volumeAntiClipToggle: checkbox(),
       $volumeNightModeToggle: checkbox(), $volumeBassCutToggle: checkbox(), $volumeEqToggle: checkbox(), $loupeToggle: checkbox(),
@@ -229,16 +231,23 @@ describe("the storage change listener", () => {
       updateEqPanelState: spy("updateEqPanelState"), applyPresetSelection: spy("applyPresetSelection"),
       updateMuteBtnVisual: spy("updateMuteBtnVisual"), renderBlockedChannels: spy("renderBlockedChannels"),
       updateLoupeRowVisibility: spy("updateLoupeRowVisibility"),
+      refreshCategoryStatus: () => { refreshes.count += 1; },
       ...state,
     };
     const { callback, context } = bindStorage(globals);
-    return { context, calls, radios, change: (changes, area = "local") => callback(changes, area) };
+    return { context, calls, radios, refreshes, change: (changes, area = "local") => callback(changes, area) };
   };
 
   it("a change in another storage area", () => {
     const s = setup();
     s.change({ [K.COLOR_PICKER_HISTORY]: { newValue: HISTORY } }, "sync");
-    assert.deepEqual([s.calls, s.context.settingNotifications.size], [[], 0]);
+    assert.deepEqual([s.calls, s.context.settingNotifications.size, s.refreshes.count], [[], 0, 0]);
+  });
+
+  it("the category status is refreshed once after a local change", () => {
+    const s = setup();
+    s.change({ [K.VOLUME_BOOSTER_ENABLED]: { newValue: true } });
+    assert.equal(s.refreshes.count, 1);
   });
 
   it("every changed key is recorded as a notification", () => {

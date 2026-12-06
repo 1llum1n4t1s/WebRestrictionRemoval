@@ -3,8 +3,15 @@
     "message": "Sync settings across PCs"
   },
   "settingsSyncDescription": {
-    "message": "On each PC, sign in to the same account in the same browser, enable extension sync in the browser, and turn this option on. Existing synced settings take priority when enabling; subsequent conflicts use the newer update information for each setting. Chrome and Firefox cannot sync with each other. Authentication, destination accounts, color history, and panel positions stay on this PC. Turning this off does not delete cloud data. Notes (ciphertext and key) are also synced."
+    "message": "Keep your settings in sync across PCs signed in to the same browser account."
   },
+  "settingsSyncPrepTitle": { "message": "What you need" },
+  "settingsSyncPrep1": { "message": "The same account signed in to the same browser on every PC." },
+  "settingsSyncPrep2": { "message": "Extension sync turned on in the browser, and this option turned on on each PC." },
+  "settingsSyncExcludedTitle": { "message": "What is not synced" },
+  "settingsSyncExcluded1": { "message": "Chrome and Firefox do not sync with each other." },
+  "settingsSyncExcluded2": { "message": "Authentication, destination accounts, color history, and panel positions stay on this PC." },
+  "settingsSyncBehaviorNote": { "message": "Existing synced settings take priority when you turn this on; later conflicts use the newer update for each setting. Notes (ciphertext and key) are synced too. Turning this off does not delete cloud data." },
   "settingsSyncOff": {
     "message": "Sync is off. Settings are saved on this PC."
   },
@@ -79,7 +86,7 @@
   "volumeEqLabel": { "message": "Equalizer" },
   "volumeEqDesc": { "message": "Adjust each frequency band with a 10-band EQ. Boost bass or treble, or pick a preset." },
   "volumeEqPresetLabel": { "message": "Preset" },
-  "volumeEqPreamp": { "message": "Preamp" },
+  "volumeEqPreamp": { "message": "Overall level" },
   "volumeEqPresetFlat": { "message": "Flat" },
   "volumeEqPresetBass": { "message": "Bass Boost" },
   "volumeEqPresetTreble": { "message": "Treble Boost" },
@@ -92,8 +99,7 @@
   "volumeEqPresetCustom": { "message": "Custom" },
 
   "videoGammaMaster": { "message": "Video Gamma" },
-  "videoGammaMasterDescPre": { "message": "Apply gamma correction to " },
-  "videoGammaMasterDescPost": { "message": " elements on the page. Brightens dark videos and softens overly bright ones." },
+  "videoGammaMasterDesc": { "message": "Apply gamma correction to videos on the page. Brightens dark videos and softens overly bright ones." },
   "videoGammaSubLabel": { "message": "Gamma value" },
   "videoGammaSubDesc": { "message": "1.0 means no correction. Below 1.0 lifts shadows (brighter); above 1.0 boosts contrast (darker)." },
   "videoGammaResetBtn": { "message": "Reset to 1.0" },
@@ -125,8 +131,7 @@
   "loupeErrorUnknown": { "message": "Failed to start the loupe" },
 
   "amazonDeliveryMaster": { "message": "Subscribe & Save monthly total" },
-  "amazonDeliveryMasterDescPre": { "message": "Show a per-month total on the " },
-  "amazonDeliveryMasterDescPost": { "message": " page. For missing prices, retrieve current Subscribe & Save prices from Amazon, using the previous delivery's unit price when unavailable." },
+  "amazonDeliveryMasterDesc": { "message": "Show a monthly total on your Subscribe & Save deliveries page. Missing prices are filled in from Amazon's current prices, or from the previous delivery's unit price if unavailable." },
   "amazonRankingJumpMaster": { "message": "Jump-to-ranking button" },
   "amazonRankingJumpMasterDesc": {
     "message": "Show a \"Go to this product's ranking\" button at the top of product pages.",
@@ -146,7 +151,7 @@
   "amazonMerchantInfoAriaUnknown": { "message": "Seller unverified" },
 
   "searchFixerMaster": { "message": "YouTube Enhancements" },
-  "searchFixerMasterDesc": { "message": "Manage 40 sub-features at once: Shorts removal, search noise filtering, watch-page cleanup, comment hiding, live-chat hiding, subscriptions enhancements, sending videos to Gemini Notebook, and more." },
+  "searchFixerMasterDesc": { "message": "Manage 40 sub-features at once: Shorts, search noise, comments, live chat, and more." },
 
   "instagramCleanerMaster": { "message": "Instagram cleaner" },
   "instagramCleanerMasterDesc": { "message": "Hide redundant UI such as Reels, Explore, and Stories in one toggle." },
@@ -157,10 +162,13 @@
   "xCleanerMaster": { "message": "X Cleaner" },
   "xCleanerMasterDesc": { "message": "Hide distracting UI such as the right pane, ads, and upsells in one toggle." },
 
-  "cleanerHint": { "message": "Active only while the master toggle (cleaner) is on. Pick the individual sub-features you want." },
+  "youtubeFeaturesHint": { "message": "Choose which YouTube features to use. They only work while the switch above is on." },
+  "xFeaturesHint": { "message": "Choose which parts of X to hide. They only work while the switch above is on." },
+  "instagramFeaturesHint": { "message": "Choose which parts of Instagram to hide. They only work while the switch above is on." },
+  "tiktokFeaturesHint": { "message": "Choose which parts of TikTok to hide. They only work while the switch above is on." },
+  "featureIncludedIn": { "message": "Included in “$PARENT$”", "placeholders": {"parent":{"content":"$1"}} },
 
   "pickerActivateJp": { "message": "Pick a color from the screen" },
-  "pickerActivateEn": { "message": "activate eyedropper" },
   "pickerNoteIdle": { "message": "Press the button to pick any color on screen (Esc cancels)." },
   "specimenTitle": { "message": "Current color" },
   "specimenPillEmpty": { "message": "None" },
@@ -247,6 +255,7 @@
   },
   "historyClearedToast": { "message": "History deleted." },
   "pickerHistorySaveFailed": { "message": "Could not save the history. Please try again." },
+  "pickerHistoryChangedElsewhere": { "message": "The history was updated elsewhere, so it was not deleted." },
   "copyOkToast": {
     "message": "Copied $FORMAT$: $TEXT$",
     "placeholders": {
@@ -315,8 +324,6 @@
   "nlmErrorNoUrls": { "message": "No videos found to send" },
   "nlmErrorRpc": { "message": "Failed to send to Gemini Notebook" },
   "nlmErrorUnknown": { "message": "Failed to send to Gemini Notebook" },
-  "ytCleanerSubtabsAria": { "message": "YouTube Enhancements categories" },
-  "igCleanerSubtabsAria": { "message": "Instagram cleaner categories" },
   "tuneSubtabsAria": { "message": "Tune categories" },
   "categoryIgMain": { "message": "Main" },
   "categoryIgExtra": { "message": "Extras" },
@@ -335,8 +342,7 @@
   "applyOkVideoGamma": { "message": "Video gamma" },
   "applyOkVideoFill": { "message": "Black bar removal" },
   "applyOkLoupe": { "message": "Loupe" },
-  "applyOkAllStopped": { "message": "⏹  All stopped" },
-  "applyOkPrefix": { "message": "✓  " },
+  "applyOkAllStopped": { "message": "All stopped" },
   "applyOkSeparator": { "message": "  /  " },
   "applyError": { "message": "Could not save or apply settings" },
 
@@ -387,9 +393,11 @@
   "feat_sf_channel_label": { "message": "Channel intro card" },
   "feat_sf_channel_desc": { "message": "Remove the \"This channel\" intro cards (ytd-channel-renderer) injected into search results." },
   "feat_sf_hideForeignChannels_label": { "message": "Hide channels from other countries" },
-  "feat_sf_hideForeignChannels_desc": { "message": "Remove videos from channels outside your own country in search results and feeds (YouTube's search filters have no country condition, so this is a custom implementation). Titles and channel names are classified by writing system first; only the undecided ones trigger a look at the channel's about page. Channels that don't publish a country stay visible." },
+  "feat_sf_hideForeignChannels_desc": { "message": "Remove videos from channels outside your own country in search results and feeds. Channels that don't publish a country stay visible." },
+  "feat_sf_hideForeignChannels_more": { "message": "YouTube's search filters have no country condition, so this is a custom implementation. Titles and channel names are classified by writing system first; only the undecided ones trigger a look at the channel's about page." },
   "feat_sf_notebookLmSend_label": { "message": "Send to Gemini Notebook" },
-  "feat_sf_notebookLmSend_desc": { "message": "Add the video you're watching, or the videos on a search results / playlist / channel page, to your own Google Gemini Notebook as sources. Pick the destination notebook from the in-page button (next to Like/Share on watch pages, beside the search filter on results pages, under Play all for playlists, on the title row for channels); creating a new one is also possible. Video URLs are sent only when you press the button — no watch-history collection, no background transmission. Requires being signed in to Gemini Notebook." },
+  "feat_sf_notebookLmSend_desc": { "message": "Add videos to your Gemini Notebook as sources, only when you press the in-page button." },
+  "feat_sf_notebookLmSend_more": { "message": "Add the video you're watching, or the videos on a search results / playlist / channel page, to your own Google Gemini Notebook as sources. Pick the destination notebook from the in-page button (next to Like/Share on watch pages, beside the search filter on results pages, under Play all for playlists, on the title row for channels); creating a new one is also possible. Video URLs are sent only when you press the button — no watch-history collection, no background transmission. Requires being signed in to Gemini Notebook." },
   "feat_sf_channelBlocklist_label": { "message": "Channel blocklist" },
   "feat_sf_channelBlocklist_desc": { "message": "Remove videos from blocked channels across all of YouTube — search results, home, subscriptions, trending, and more (an extended version of Home's official \"Don't recommend channel\"). Register with the 🚫 button next to a channel name in search results; unblock from the list below." },
   "sfBlockChannelBtnTitle": { "message": "Hide this channel from search results" },
@@ -422,14 +430,16 @@
   "feat_sf_redirectShortsUrl_label": { "message": "Redirect Shorts URL to /watch" },
   "feat_sf_redirectShortsUrl_desc": { "message": "Force a /shorts/<ID> vertical-video page to the regular /watch?v=<ID> player." },
   "feat_sf_playlistReverse_label": { "message": "Show reverse button on playlists" },
-  "feat_sf_playlistReverse_desc": { "message": "This setting only controls whether the reverse button is shown; it does not change the order. When ON, the playlist panel gets a \"Reverse: ON/OFF\" button and playlist pages get a \"Play in reverse\" button. Reversing is chosen per playlist with the button (kept only in the current tab); while it is ON, playback goes from the last video toward the first. Turning this setting OFF removes the buttons and restores the original order." },
+  "feat_sf_playlistReverse_desc": { "message": "Show a reverse-playback button on playlists. This only controls the button." },
+  "feat_sf_playlistReverse_more": { "message": "This setting only controls whether the reverse button is shown; it does not change the order. When ON, the playlist panel gets a \"Reverse: ON/OFF\" button and playlist pages get a \"Play in reverse\" button. Reversing is chosen per playlist with the button (kept only in the current tab); while it is ON, playback goes from the last video toward the first. Turning this setting OFF removes the buttons and restores the original order." },
   "ytPlaylistReverseStateOn": { "message": "Reverse: ON" },
   "ytPlaylistReverseStateOff": { "message": "Reverse: OFF" },
   "ytPlaylistReverseOnTitle": { "message": "This playlist plays in reverse. Click to restore the original order" },
   "ytPlaylistReverseOffTitle": { "message": "Playing in the original order. Click to reverse" },
   "ytPlaylistReversePlay": { "message": "Play in reverse" },
   "feat_sf_gameCrop_label": { "message": "Show game-screen zoom button" },
-  "feat_sf_gameCrop_desc": { "message": "This setting only controls whether the button is shown. When ON, the player toolbar gets a \"Game screen\" chip. For streams where the streamer crops the game footage into part of the video and places frames or an avatar around it, drag over the game area to zoom the player to just that area. The area is saved on this device per channel and reused automatically for that channel's videos. Turning this setting OFF removes the chip and the zoom (saved areas are kept)." },
+  "feat_sf_gameCrop_desc": { "message": "Adds a “Game screen” chip to the player toolbar to zoom into the game area." },
+  "feat_sf_gameCrop_more": { "message": "This setting only controls whether the button is shown. When ON, the player toolbar gets a \"Game screen\" chip. For streams where the streamer crops the game footage into part of the video and places frames or an avatar around it, drag over the game area to zoom the player to just that area. The area is saved on this device per channel and reused automatically for that channel's videos. Turning this setting OFF removes the chip and the zoom (saved areas are kept)." },
   "gcLabel": { "message": "Game screen" },
   "gcToggleOn": { "message": "Zoom: ON" },
   "gcToggleOff": { "message": "Zoom: OFF" },
@@ -471,7 +481,7 @@
   "feat_ig_vanity_label": { "message": "Hide like and follower counts" },
   "feat_ig_vanity_desc": { "message": "Detect numeric buttons (commas, k, M, etc.) inside <article> and hide them to reduce comparison fatigue." },
   "feat_ig_blockVideos_label": { "message": "Block videos in posts" },
-  "feat_ig_blockVideos_desc": { "message": "Mark <video> elements inside feed <article>s and replace them with a thumbnail via CSS to prevent autoplay." },
+  "feat_ig_blockVideos_desc": { "message": "Replace videos in the feed with a thumbnail to prevent autoplay." },
   "feat_ig_comments_label": { "message": "Hide comments" },
   "feat_ig_comments_desc": { "message": "Hide the comment list, input form, and \"View N comments\" link via CSS." },
   "feat_ig_notes_label": { "message": "Hide Notes" },
@@ -494,7 +504,7 @@
 
   "categoryXExtra": { "message": "Extras" },
   "feat_x_imageDownload_label": { "message": "Show download button on images" },
-  "feat_x_imageDownload_desc": { "message": "Hover over a post image to show a button in its top-left corner; click to save it in original quality" },
+  "feat_x_imageDownload_desc": { "message": "Hover over a post image to show a button in its top-left corner; click to save it in original quality." },
   "feat_x_hideRightPane_label": { "message": "Hide the right pane" },
   "feat_x_hideRightPane_desc": { "message": "Hide the entire right column of the three-pane layout (search, trends, who to follow, upsells) and widen the timeline into the freed space." },
   "feat_x_hideTrends_label": { "message": "Hide trends" },
@@ -515,7 +525,8 @@
   "feat_x_followingTabDefault_desc": { "message": "Switch Home from \"For you\" to \"Following\" (once per page view; if you switch back to \"For you\" yourself, it stops interfering)." },
   "tabSettings": {"message":"Settings"},
   "settingsBackupTitle": {"message":"Save and load settings"},
-  "settingsBackupDescription": {"message":"Save all feature settings, EQ, blocked channels, color history and selected tabs to JSON for another PC or browser. Import overwrites the entries included in the file. Sync on/off, destination accounts, authentication, caches and on-site overlay positions are excluded. When sync is on, imported feature settings also sync to your other PCs."},
+  "settingsBackupDescription": {"message":"Export settings as JSON for another PC or browser; importing overwrites matching entries."},
+  "settingsBackupMore": { "message": "Save all feature settings, EQ, blocked channels, color history and selected tabs to JSON for another PC or browser. Import overwrites the entries included in the file. Sync on/off, destination accounts, authentication, caches and on-site overlay positions are excluded. When sync is on, imported feature settings also sync to your other PCs." },
   "settingsExport": {"message":"Export"},
   "settingsImport": {"message":"Import"},
   "settingsExportSuccess": {"message":"Settings download started."},
@@ -586,7 +597,7 @@
     "message": "Adjust the layout, text, and colors of Wikipedia articles."
   },
   "wikipediaOptions": {
-    "message": "Wikipedia reading options"
+    "message": "Options"
   },
   "wikipedia_theme": {
     "message": "Colors"
@@ -716,13 +727,13 @@
     "message": "Full"
   },
   "wikipedia_pictures": {
-    "message": "Text & images"
+    "message": "Text+images"
   },
   "wikipedia_text": {
     "message": "Text only"
   },
   "wikipedia_articleStyle_desc": {
-    "message": "Full includes tables and other content. Text & images omits tables and similar elements. Text only also omits images."
+    "message": "Full includes tables and other content. Text+images omits tables and similar elements. Text only also omits images."
   },
   "wikipedia_linkStyle_desc": {
     "message": "Underline uses the text color until you hover over a link. Color always uses the link color."
@@ -788,7 +799,7 @@
   "kagayoiSupportContact": { "message": "Contact support" },
   "kagayoiSupportRate": { "message": "Rate Vuora" },
   "tabMemo": { "message": "Memo" },
-  "memoIntro": { "message": "A single note kept on this device. Always open and editable." },
+  "memoIntro": { "message": "A single note, always open and editable." },
   "memoPlaceholder": { "message": "Write a note here" },
   "memoSaved": { "message": "Saved" },
   "memoSaving": { "message": "Saving…" },
@@ -807,12 +818,27 @@
   "memoSyncReady": { "message": "Note synced to browser sync storage." },
   "memoSyncError": { "message": "Note sync failed. The local note is kept; retrying." },
   "memoSyncQuota": { "message": "The note exceeds the browser sync quota. It is kept on this PC only." },
-  "memoSyncKeyNote": { "message": "When settings sync is on, the encryption key is synced together with the note, so anyone who can sign in to your Google account can read it." },
+  "memoSyncKeyNote": { "message": "When settings sync is on, the encryption key syncs with the note, so anyone who can sign in to your browser account can read it." },
   "memoConflict": { "message": "A different version of the note arrived from another PC." },
   "memoConflictAppend": { "message": "Append to end" },
   "memoConflictDiscard": { "message": "Discard" },
   "memoConflictSeparator": { "message": "----- Other PC version -----" },
   "memoConflictLocal": { "message": "Your earlier version of the note on this PC was kept aside because a newer one arrived from another PC." },
   "memoConflictSeparatorLocal": { "message": "----- Earlier version on this PC -----" },
-  "memoEncryptedNote": { "message": "On this device the note is stored encrypted with AES-256-GCM." }
+  "memoEncryptedNote": { "message": "The note is stored encrypted on this device." },
+  "categoryGroupSites": { "message": "Sites" },
+  "categoryGroupTools": { "message": "Tools" },
+  "categoryGroupSettings": { "message": "Settings" },
+  "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
+  "categoryStatusVideo": { "message": "Video $COUNT$ on", "placeholders": { "count": { "content": "$1" } } },
+  "volumeOffNote": { "message": "Turn on to set volume, anti-distortion, night mode, bass cut and equalizer." },
+  "siteContextNote": { "message": "On this site: $HOST$", "placeholders": { "host": { "content": "$1" } } },
+  "undoBtn": { "message": "Undo" },
+  "settingsImportCancel": { "message": "Cancel" },
+  "settingsImportConfirm": { "message": "Overwrite $COUNT$ settings with this file? Included: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
+  "settingsImportErrorSize": { "message": "The file is larger than 5 MB. Choose a Vuora settings file." },
+  "settingsImportErrorJson": { "message": "This file is not valid JSON. Choose a settings file exported from Vuora." },
+  "settingsImportErrorVersion": { "message": "This settings file is from an unsupported version. Export it again with the current Vuora." },
+  "pillNoneActive": { "message": "0 active — pick features below" },
+  "categoryShortcutTitle": { "message": "Switch category with keys 1–9 and 0 (not while typing)" }
 }

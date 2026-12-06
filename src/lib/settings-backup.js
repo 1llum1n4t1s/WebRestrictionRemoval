@@ -72,6 +72,44 @@
     }
     return record;
   }
+  /**
+   * parse が失敗した本文の失敗理由を種類で返す（検証そのものは parse が行い、ここは文言の出し分け専用）。
+   * "json" = JSON として読めない / "version" = Vuora の設定ファイルだが版が違う / "invalid" = それ以外。
+   */
+  function diagnose(text) {
+    let data;
+    try { data = JSON.parse(text); } catch { return "json"; }
+    if (!object(data) || data.format !== "vuora-settings") return "invalid";
+    return data.version !== 1 ? "version" : "invalid";
+  }
+  /**
+   * parse 済みの設定から、上書きされる内容の要約を作る（確認画面用）。表示名は呼び出し側が決める。
+   * 機能群は有効数 / 全数、ブロック済みチャンネルと色の履歴は件数。含まれない項目は出さない。
+   */
+  function summarize(record) {
+    const items = [];
+    const groups = [["youtube", K.SEARCH_FIXER_FEATURES], ["x", K.X_CLEANER_FEATURES],
+      ["instagram", K.INSTAGRAM_CLEANER_FEATURES], ["tiktok", K.TIKTOK_CLEANER_FEATURES],
+      ["wikipedia", K.WIKIPEDIA_FEATURES]];
+    for (const [id, key] of groups) {
+      if (!object(record[key])) continue;
+      const flags = Object.values(record[key]);
+      items.push({ id, on: flags.filter(Boolean).length, total: flags.length });
+    }
+    // Amazon は 1 つのオブジェクトではなく 3 つの独立した *_ENABLED なので、有効数 / 全数へ数え直す。
+    const amazonKeys = [K.AMAZON_DELIVERY_TOTAL_ENABLED, K.AMAZON_RANKING_JUMP_ENABLED, K.AMAZON_MERCHANT_INFO_ENABLED];
+    const amazonPresent = amazonKeys.filter((key) => Object.hasOwn(record, key));
+    if (amazonPresent.length > 0) {
+      items.push({ id: "amazon", on: amazonPresent.filter((key) => record[key] === true).length, total: amazonPresent.length });
+    }
+    const tuneKeys = [K.VOLUME_BOOSTER_ENABLED, K.VOLUME_BOOSTER_LAST_GAIN, K.VIDEO_GAMMA_VALUE, K.LOUPE_ZOOM, K.VIDEO_FILL_MODE];
+    if (tuneKeys.some((key) => Object.hasOwn(record, key))) items.push({ id: "tune" });
+    const eqKeys = [K.VOLUME_BOOSTER_EQ_ENABLED, K.VOLUME_BOOSTER_EQ_GAINS, K.VOLUME_BOOSTER_EQ_PRESET, K.VOLUME_BOOSTER_EQ_PREAMP];
+    if (eqKeys.some((key) => Object.hasOwn(record, key))) items.push({ id: "eq" });
+    if (Array.isArray(record[K.SEARCH_FIXER_BLOCKED_CHANNELS])) items.push({ id: "blocked", count: record[K.SEARCH_FIXER_BLOCKED_CHANNELS].length });
+    if (Array.isArray(record[K.COLOR_PICKER_HISTORY])) items.push({ id: "history", count: record[K.COLOR_PICKER_HISTORY].length });
+    return items;
+  }
   function stringify(stored, extensionVersion) {
     const settings = {};
     for (const [key, rule] of rules) {
@@ -84,5 +122,5 @@
     parse(text);
     return text;
   }
-  globalThis.SettingsBackup = Object.freeze({ keys: Object.freeze([...rules.keys()]), MAX_BYTES, parse, stringify });
+  globalThis.SettingsBackup = Object.freeze({ keys: Object.freeze([...rules.keys()]), MAX_BYTES, parse, diagnose, summarize, stringify });
 })();

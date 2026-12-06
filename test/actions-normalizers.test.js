@@ -254,12 +254,12 @@ describe("WikipediaReader.normalizeAppearance", () => {
 describe("PopupTabs.normalizeSubTabs", () => {
   const norm = G.PopupTabs.normalizeSubTabs;
 
-  for (const id of ["tune", "youtube", "x", "instagram", "tiktok", "wikipedia", "picker", "memo", "settings"]) {
+  for (const id of ["tune", "youtube", "x", "instagram", "tiktok", "wikipedia", "amazon", "picker", "memo", "settings"]) {
     it(`親タブ ${id} のサブタブを残す`, () => assert.deepEqual(norm({ [id]: "sub" }), { [id]: "sub" }));
   }
 
   it("全ての親タブを同時に残す", () => {
-    const all = { tune: "a", youtube: "b", x: "c", instagram: "d", tiktok: "e", wikipedia: "f", picker: "g", memo: "h", settings: "i" };
+    const all = { tune: "a", youtube: "b", x: "c", instagram: "d", tiktok: "e", wikipedia: "f", amazon: "j", picker: "g", memo: "h", settings: "i" };
     assert.deepEqual(norm(all), all);
   });
 

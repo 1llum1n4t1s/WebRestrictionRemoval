@@ -759,8 +759,50 @@ describe("ColorPicker.hexToPaletteHsv", () => {
 // ---------- PopupTabs ----------
 
 describe("PopupTabs", () => {
-  it("has 9 tabs (the single source for the documents)", () => {
-    assert.equal(G.PopupTabs.ALL.length, 9);
+  it("has 10 tabs (the single source for the documents)", () => {
+    assert.equal(G.PopupTabs.ALL.length, 10);
+  });
+
+  it("lists the sites first, then the tools, then the settings", () => {
+    assert.deepStrictEqual([...G.PopupTabs.ALL], ["youtube", "x", "instagram", "tiktok", "wikipedia", "amazon", "tune", "picker", "memo", "settings"]);
+  });
+
+  describe("forUrl", () => {
+    for (const [url, expected] of [
+      ["https://www.youtube.com/watch?v=1", "youtube"],
+      ["https://youtube.com/", "youtube"],
+      ["https://m.youtube.com/feed", "youtube"],
+      ["https://x.com/home", "x"],
+      ["https://mobile.twitter.com/a", "x"],
+      ["https://twitter.com", "x"],
+      ["https://www.instagram.com/p/1/", "instagram"],
+      ["https://www.tiktok.com/@a", "tiktok"],
+      ["https://ja.wikipedia.org/wiki/A", "wikipedia"],
+      ["https://www.amazon.co.jp/dp/B0", "amazon"],
+      ["https://www.amazon.com/dp/B0", "amazon"],
+      ["https://www.amazon.de/", "amazon"],
+      ["https://www.amazon.com.au/", "amazon"],
+      ["http://WWW.YouTube.COM./", "youtube"],
+      ["https://www.youtube.com:8443/", "youtube"],
+    ]) {
+      it(`${url} is ${expected}`, () => assert.equal(G.PopupTabs.forUrl(url), expected));
+    }
+
+    for (const url of [
+      "https://notamazon.com/", "https://amazon.co.jp.evil.com/", "https://www.amazonaws.com/", "https://amazon.example/",
+      "https://notyoutube.com/", "https://youtube.com.evil.example/", "https://fakex.com/", "https://wikipedia.org.evil.example/",
+      "https://youtube.com@evil.example/", "https://evil.example/?u=https://www.youtube.com/", "https://evil.example/#x.com",
+      "https://[::1]/", "chrome://extensions", "file:///a.html", "about:blank", "", undefined, null, 5,
+    ]) {
+      it(`${show(url)} has no category`, () => assert.equal(G.PopupTabs.forUrl(url), null));
+    }
+  });
+
+  it("hostOf drops the port, the user info and the trailing dot", () => {
+    assert.deepStrictEqual(
+      ["https://User:pw@WWW.Amazon.co.jp.:8080/a?b#c", "ftp://a.example/", "https://[::1]/"].map((url) => G.PopupTabs.hostOf(url)),
+      ["www.amazon.co.jp", "", ""],
+    );
   });
 
   it("every listed tab is valid", () => {
@@ -1407,5 +1449,24 @@ describe("WikipediaReader themes", () => {
 
   it("an unknown theme becomes original", () => {
     assert.equal(spec.normalizeAppearance({ theme: "unknown" }).theme, "original");
+  });
+});
+
+describe("PopupTabs.shortcutIndex / isTypingTarget", () => {
+  const key = (k, extra = {}) => ({ key: k, ...extra });
+  it("maps digits to the menu order and 0 to the 10th", () => {
+    assert.deepEqual(["1", "5", "9", "0"].map((k) => G.PopupTabs.shortcutIndex(key(k))), [0, 4, 8, 9]);
+  });
+  it("ignores modifiers, composition, repeat, other keys and out-of-range digits", () => {
+    const r = [key("1", { ctrlKey: true }), key("1", { altKey: true }), key("1", { metaKey: true }), key("1", { isComposing: true }),
+      key("1", { repeat: true }), key("a"), key("10")].map((e) => G.PopupTabs.shortcutIndex(e));
+    assert.deepEqual([...r, G.PopupTabs.shortcutIndex(key("9"), 5)], [-1, -1, -1, -1, -1, -1, -1, -1]);
+  });
+  it("treats text inputs, selects and contenteditable as typing targets only", () => {
+    const el = (tagName, type, contentEditable) => ({ tagName, type, isContentEditable: contentEditable });
+    assert.deepEqual(
+      [el("INPUT", "text"), el("INPUT", "range"), el("INPUT", "color"), el("TEXTAREA"), el("SELECT"), el("DIV", undefined, true), el("INPUT", "checkbox"), el("BUTTON")].map((e) => G.PopupTabs.isTypingTarget(e)),
+      [true, true, true, true, true, true, false, false],
+    );
   });
 });

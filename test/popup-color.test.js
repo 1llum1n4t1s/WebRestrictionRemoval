@@ -152,6 +152,7 @@ describe("onPick", () => {
       Date: { now: () => 1234 },
       i18n: (key, ...subs) => [key, ...subs].join("|"),
       updateHistory: async (...args) => { log.history.push(copy(args)); return history(); },
+      commitPendingClear: async () => true,
       setCurrentColor: (...args) => log.colors.push(copy(args)),
       renderHistory: () => { log.renders++; },
       navigator: { clipboard: { writeText: async (text) => { log.clipboard.push(text); return clipboard(); } } },

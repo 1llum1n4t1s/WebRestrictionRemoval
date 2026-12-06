@@ -17,15 +17,10 @@ const placeholders = (text) => (String(text).match(/\$[A-Za-z_0-9]+\$|\$\d/g) ||
 const keysWhere = (data, predicate) => Object.keys(data).filter((key) => predicate(key, data[key]));
 const en = read("en");
 
-// 前後を別の要素（<code> など）と連結して表示する文言は、英語で端に空白があるキーと同じ側に空白が必要。
-// 言語の文法上、空白なしで連結するキーだけ EXCEPTIONS に理由付きで許可する。
-const JOINED = ["videoGammaMasterDescPre", "videoGammaMasterDescPost", "amazonDeliveryMasterDescPre", "amazonDeliveryMasterDescPost"];
-const EXCEPTIONS = {
-  de: { videoGammaMasterDescPost: "複合語 `<video>`-Elemente として続ける" },
-  es: { amazonDeliveryMasterDescPost: "文を句点で閉じるため" },
-  fr: { amazonDeliveryMasterDescPost: "文を句点で閉じるため" },
-  pt_BR: { amazonDeliveryMasterDescPost: "文を句点で閉じるため" },
-};
+// 前後を別の要素と連結して表示する文言は今は無い（以前の Pre/Post 分割は 1 つの文言にまとめた）。
+// 連結表示を再び作るときは、ここへキーを足す。
+const JOINED = [];
+const EXCEPTIONS = {};
 const edge = (text) => `${/^\s/.test(text) ? "L" : "-"}${/\s$/.test(text) ? "R" : "-"}`;
 
 describe("locales", () => {

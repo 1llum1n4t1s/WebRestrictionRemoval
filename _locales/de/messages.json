@@ -3,8 +3,15 @@
     "message": "Einstellungen zwischen PCs synchronisieren"
   },
   "settingsSyncDescription": {
-    "message": "Auf jedem PC im selben Browser mit demselben Konto anmelden, die Erweiterungssynchronisierung im Browser aktivieren und diese Option einschalten. Beim Aktivieren haben bereits synchronisierte Einstellungen Vorrang; spätere Konflikte werden pro Einstellung anhand der neueren Änderung gelöst. Chrome und Firefox können nicht miteinander synchronisieren. Authentifizierung, Zielkonten, Farbverlauf und Panelpositionen bleiben auf diesem PC. Beim Ausschalten werden keine Cloud-Daten gelöscht. Notizen (Chiffretext und Schlüssel) werden ebenfalls synchronisiert."
+    "message": "Einstellungen zwischen PCs mit demselben Browser-Konto synchron halten."
   },
+  "settingsSyncPrepTitle": { "message": "Das wird benötigt" },
+  "settingsSyncPrep1": { "message": "Dasselbe Konto, auf jedem PC im selben Browser angemeldet." },
+  "settingsSyncPrep2": { "message": "Erweiterungssynchronisierung im Browser aktiviert und diese Option auf jedem PC eingeschaltet." },
+  "settingsSyncExcludedTitle": { "message": "Was nicht synchronisiert wird" },
+  "settingsSyncExcluded1": { "message": "Chrome und Firefox synchronisieren nicht miteinander." },
+  "settingsSyncExcluded2": { "message": "Authentifizierung, Zielkonten, Farbverlauf und Panelpositionen bleiben auf diesem PC." },
+  "settingsSyncBehaviorNote": { "message": "Beim Aktivieren haben bereits synchronisierte Einstellungen Vorrang; spätere Konflikte werden pro Einstellung anhand der neueren Änderung gelöst. Notizen (Chiffretext und Schlüssel) werden ebenfalls synchronisiert. Beim Ausschalten werden keine Cloud-Daten gelöscht." },
   "settingsSyncOff": {
     "message": "Synchronisierung aus. Einstellungen werden auf diesem PC gespeichert."
   },
@@ -146,7 +153,7 @@
     "message": "Preset"
   },
   "volumeEqPreamp": {
-    "message": "Vorverstärkung"
+    "message": "Gesamtpegel"
   },
   "volumeEqPresetFlat": {
     "message": "Linear"
@@ -181,23 +188,20 @@
   "videoGammaMaster": {
     "message": "Videogamma"
   },
-  "videoGammaMasterDescPre": {
-    "message": "Gammakorrektur auf alle "
-  },
-  "videoGammaMasterDescPost": {
-    "message": "-Elemente der Seite anwenden. Hellt dunkle Videos auf und dämpft zu helle."
+  "videoGammaMasterDesc": {
+    "message": "Gammakorrektur auf alle Videos der Seite anwenden. Hellt dunkle Videos auf und dämpft zu helle."
   },
   "videoGammaSubLabel": {
     "message": "Gammawert"
   },
   "videoGammaSubDesc": {
-    "message": "1,0 bedeutet keine Korrektur. Unter 1,0 werden Schatten aufgehellt (heller); über 1,0 steigt der Kontrast (dunkler)."
+    "message": "1.0 bedeutet keine Korrektur. Unter 1.0 werden Schatten aufgehellt (heller); über 1.0 steigt der Kontrast (dunkler)."
   },
   "videoGammaResetBtn": {
-    "message": "Auf 1,0 zurücksetzen"
+    "message": "Auf 1.0 zurücksetzen"
   },
   "videoGammaResetAria": {
-    "message": "Gamma auf 1,0 zurücksetzen"
+    "message": "Gamma auf 1.0 zurücksetzen"
   },
   "videoFillMaster": {
     "message": "Schwarze Videoränder entfernen"
@@ -265,11 +269,8 @@
   "amazonDeliveryMaster": {
     "message": "Monatssumme Sparabo"
   },
-  "amazonDeliveryMasterDescPre": {
-    "message": "Monatssumme auf der Seite "
-  },
-  "amazonDeliveryMasterDescPost": {
-    "message": " anzeigen. Fehlende Preise werden mit aktuellen Sparabo-Preisen von Amazon ergänzt, ersatzweise mit dem Stückpreis der letzten Lieferung."
+  "amazonDeliveryMasterDesc": {
+    "message": "Zeigt auf der Sparabo-Lieferseite eine Monatssumme an. Fehlende Preise werden mit aktuellen Preisen von Amazon ergänzt, ersatzweise mit dem Stückpreis der letzten Lieferung."
   },
   "amazonRankingJumpMaster": {
     "message": "Button „Zum Ranking“"
@@ -310,7 +311,7 @@
     "message": "YouTube-Erweiterungen"
   },
   "searchFixerMasterDesc": {
-    "message": "40 Unterfunktionen gesammelt verwalten: Shorts entfernen, Suchrauschen filtern, Wiedergabeseite aufräumen, Kommentare und Live-Chat ausblenden, Abo-Erweiterungen, Videos an Gemini Notebook senden und mehr."
+    "message": "40 Unterfunktionen gesammelt verwalten: Shorts, Suchrauschen, Kommentare, Live-Chat und mehr."
   },
   "instagramCleanerMaster": {
     "message": "Instagram-Aufräumer"
@@ -330,14 +331,13 @@
   "xCleanerMasterDesc": {
     "message": "Ablenkende Oberfläche wie rechte Spalte, Werbung und Upsells mit einem Schalter ausblenden."
   },
-  "cleanerHint": {
-    "message": "Nur aktiv, solange der Hauptschalter (Aufräumer) eingeschaltet ist. Einzelne Unterfunktionen nach Bedarf wählen."
-  },
+  "youtubeFeaturesHint": { "message": "Wählen Sie die gewünschten YouTube-Funktionen. Sie wirken nur bei eingeschaltetem Schalter oben." },
+  "xFeaturesHint": { "message": "Wählen Sie, welche Teile von X ausgeblendet werden. Sie wirken nur bei eingeschaltetem Schalter oben." },
+  "instagramFeaturesHint": { "message": "Wählen Sie, welche Teile von Instagram ausgeblendet werden. Sie wirken nur bei eingeschaltetem Schalter oben." },
+  "tiktokFeaturesHint": { "message": "Wählen Sie, welche Teile von TikTok ausgeblendet werden. Sie wirken nur bei eingeschaltetem Schalter oben." },
+  "featureIncludedIn": { "message": "Enthalten in „$PARENT$“", "placeholders": {"parent":{"content":"$1"}} },
   "pickerActivateJp": {
     "message": "Farbe vom Bildschirm wählen"
-  },
-  "pickerActivateEn": {
-    "message": "Pipette aktivieren"
   },
   "pickerNoteIdle": {
     "message": "Button drücken, um eine beliebige Farbe auf dem Bildschirm zu wählen (Esc bricht ab)."
@@ -541,6 +541,9 @@
   "pickerHistorySaveFailed": {
     "message": "Verlauf konnte nicht gespeichert werden. Bitte erneut versuchen."
   },
+  "pickerHistoryChangedElsewhere": {
+    "message": "Der Verlauf wurde anderswo geändert und deshalb nicht gelöscht."
+  },
   "copyOkToast": {
     "message": "$FORMAT$ kopiert: $TEXT$",
     "placeholders": {
@@ -686,12 +689,6 @@
   "nlmErrorUnknown": {
     "message": "Senden an Gemini Notebook fehlgeschlagen"
   },
-  "ytCleanerSubtabsAria": {
-    "message": "Kategorien der YouTube-Erweiterungen"
-  },
-  "igCleanerSubtabsAria": {
-    "message": "Kategorien des Instagram-Aufräumers"
-  },
   "tuneSubtabsAria": {
     "message": "Kategorien von Anpassen"
   },
@@ -744,10 +741,7 @@
     "message": "Lupe"
   },
   "applyOkAllStopped": {
-    "message": "⏹  Alles gestoppt"
-  },
-  "applyOkPrefix": {
-    "message": "✓  "
+    "message": "Alles gestoppt"
   },
   "applyOkSeparator": {
     "message": "  /  "
@@ -891,14 +885,18 @@
     "message": "Kanäle aus anderen Ländern ausblenden"
   },
   "feat_sf_hideForeignChannels_desc": {
-    "message": "Videos von Kanälen außerhalb des eigenen Landes in Suchergebnissen und Feeds entfernen (YouTubes Suchfilter kennen keine Länderbedingung, daher eine eigene Umsetzung). Titel und Kanalnamen werden zuerst nach Schriftsystem eingeordnet; nur unklare Fälle lösen einen Blick auf die Infoseite des Kanals aus. Kanäle ohne Länderangabe bleiben sichtbar."
+    "message": "Videos von Kanälen außerhalb des eigenen Landes in Suchergebnissen und Feeds entfernen. Kanäle ohne Länderangabe bleiben sichtbar."
+  },
+  "feat_sf_hideForeignChannels_more": {
+    "message": "YouTubes Suchfilter kennen keine Länderbedingung, daher eine eigene Umsetzung. Titel und Kanalnamen werden zuerst nach Schriftsystem eingeordnet; nur unklare Fälle lösen einen Blick auf die Infoseite des Kanals aus."
   },
   "feat_sf_notebookLmSend_label": {
     "message": "An Gemini Notebook senden"
   },
   "feat_sf_notebookLmSend_desc": {
-    "message": "Das angesehene Video oder die Videos einer Suchergebnis-, Playlist- oder Kanalseite als Quellen zum eigenen Google Gemini Notebook hinzufügen. Das Ziel-Notebook wird über den Button auf der Seite gewählt (auf Wiedergabeseiten neben Gefällt mir/Teilen, auf Suchseiten neben dem Suchfilter, bei Playlists unter „Alle abspielen“, bei Kanälen in der Titelzeile); auch ein neues Notebook ist möglich. Video-URLs werden nur gesendet, wenn der Button gedrückt wird – keine Erfassung des Wiedergabeverlaufs, keine Übertragung im Hintergrund. Erfordert Anmeldung bei Gemini Notebook."
+    "message": "Fügt Videos als Quellen zu Gemini Notebook hinzu – nur beim Klick auf den Button auf der Seite."
   },
+  "feat_sf_notebookLmSend_more": { "message": "Das angesehene Video oder die Videos einer Suchergebnis-, Playlist- oder Kanalseite als Quellen zum eigenen Google Gemini Notebook hinzufügen. Das Ziel-Notebook wird über den Button auf der Seite gewählt (auf Wiedergabeseiten neben Gefällt mir/Teilen, auf Suchseiten neben dem Suchfilter, bei Playlists unter „Alle abspielen“, bei Kanälen in der Titelzeile); auch ein neues Notebook ist möglich. Video-URLs werden nur gesendet, wenn der Button gedrückt wird – keine Erfassung des Wiedergabeverlaufs, keine Übertragung im Hintergrund. Erfordert Anmeldung bei Gemini Notebook." },
   "feat_sf_channelBlocklist_label": {
     "message": "Kanal-Sperrliste"
   },
@@ -996,8 +994,9 @@
     "message": "Umkehr-Button bei Playlists anzeigen"
   },
   "feat_sf_playlistReverse_desc": {
-    "message": "Diese Einstellung steuert nur, ob der Umkehr-Button angezeigt wird; die Reihenfolge ändert sie nicht. Bei EIN erhält das Playlist-Panel einen Button „Umgekehrt: EIN/AUS“ und Playlist-Seiten einen Button „Umgekehrt abspielen“. Die Umkehr wird pro Playlist per Button gewählt (nur im aktuellen Tab gespeichert); solange sie EIN ist, läuft die Wiedergabe vom letzten Video zum ersten. Bei AUS dieser Einstellung verschwinden die Buttons und die ursprüngliche Reihenfolge wird wiederhergestellt."
+    "message": "Zeigt in Playlists einen Button für umgekehrte Wiedergabe. Steuert nur den Button."
   },
+  "feat_sf_playlistReverse_more": { "message": "Diese Einstellung steuert nur, ob der Umkehr-Button angezeigt wird; die Reihenfolge ändert sie nicht. Bei EIN erhält das Playlist-Panel einen Button „Umgekehrt: EIN/AUS“ und Playlist-Seiten einen Button „Umgekehrt abspielen“. Die Umkehr wird pro Playlist per Button gewählt (nur im aktuellen Tab gespeichert); solange sie EIN ist, läuft die Wiedergabe vom letzten Video zum ersten. Bei AUS dieser Einstellung verschwinden die Buttons und die ursprüngliche Reihenfolge wird wiederhergestellt." },
   "ytPlaylistReverseStateOn": {
     "message": "Umgekehrt: EIN"
   },
@@ -1017,8 +1016,9 @@
     "message": "Button für Spielbild-Zoom anzeigen"
   },
   "feat_sf_gameCrop_desc": {
-    "message": "Diese Einstellung steuert nur, ob der Button angezeigt wird. Bei EIN erhält die Player-Leiste einen Chip „Spielbild“. Bei Streams, in denen das Spielmaterial in einen Teil des Videos eingepasst und von Rahmen oder einem Avatar umgeben ist, über den Spielbereich ziehen, um den Player auf genau diesen Bereich zu zoomen. Der Bereich wird pro Kanal auf diesem Gerät gespeichert und für Videos dieses Kanals automatisch wiederverwendet. Bei AUS dieser Einstellung verschwinden Chip und Zoom (gespeicherte Bereiche bleiben erhalten)."
+    "message": "Fügt der Player-Leiste einen Chip „Spielbild“ zum Zoomen auf den Spielbereich hinzu."
   },
+  "feat_sf_gameCrop_more": { "message": "Diese Einstellung steuert nur, ob der Button angezeigt wird. Bei EIN erhält die Player-Leiste einen Chip „Spielbild“. Bei Streams, in denen das Spielmaterial in einen Teil des Videos eingepasst und von Rahmen oder einem Avatar umgeben ist, über den Spielbereich ziehen, um den Player auf genau diesen Bereich zu zoomen. Der Bereich wird pro Kanal auf diesem Gerät gespeichert und für Videos dieses Kanals automatisch wiederverwendet. Bei AUS dieser Einstellung verschwinden Chip und Zoom (gespeicherte Bereiche bleiben erhalten)." },
   "gcLabel": {
     "message": "Spielbild"
   },
@@ -1140,7 +1140,7 @@
     "message": "Videos in Beiträgen blockieren"
   },
   "feat_ig_blockVideos_desc": {
-    "message": "<video>-Elemente in Feed-<article>-Elementen markieren und per CSS durch ein Vorschaubild ersetzen, um Autoplay zu verhindern."
+    "message": "Videos im Feed durch ein Vorschaubild ersetzen, um Autoplay zu verhindern."
   },
   "feat_ig_comments_label": {
     "message": "Kommentare ausblenden"
@@ -1203,7 +1203,7 @@
     "message": "Download-Button auf Bildern anzeigen"
   },
   "feat_x_imageDownload_desc": {
-    "message": "Über einem Beitragsbild den Button in der oberen linken Ecke einblenden; per Klick in Originalqualität speichern"
+    "message": "Über einem Beitragsbild den Button in der oberen linken Ecke einblenden; per Klick in Originalqualität speichern."
   },
   "feat_x_hideRightPane_label": {
     "message": "Rechte Spalte ausblenden"
@@ -1266,8 +1266,9 @@
     "message": "Einstellungen speichern und laden"
   },
   "settingsBackupDescription": {
-    "message": "Alle Funktionseinstellungen, EQ, gesperrte Kanäle, Farbverlauf und gewählte Tabs für einen anderen PC oder Browser als JSON speichern. Der Import überschreibt die in der Datei enthaltenen Einträge. Ausgenommen sind Sync ein/aus, Zielkonten, Authentifizierung, Caches und Overlay-Positionen auf Websites. Ist die Synchronisierung an, werden importierte Funktionseinstellungen auch auf andere PCs synchronisiert."
+    "message": "Einstellungen als JSON für einen anderen PC oder Browser speichern; der Import überschreibt passende Einträge."
   },
+  "settingsBackupMore": { "message": "Alle Funktionseinstellungen, EQ, gesperrte Kanäle, Farbverlauf und gewählte Tabs für einen anderen PC oder Browser als JSON speichern. Der Import überschreibt die in der Datei enthaltenen Einträge. Ausgenommen sind Sync ein/aus, Zielkonten, Authentifizierung, Caches und Overlay-Positionen auf Websites. Ist die Synchronisierung an, werden importierte Funktionseinstellungen auch auf andere PCs synchronisiert." },
   "settingsExport": {
     "message": "Exportieren"
   },
@@ -1458,7 +1459,7 @@
     "message": "Layout, Text und Farben von Wikipedia-Artikeln anpassen."
   },
   "wikipediaOptions": {
-    "message": "Wikipedia-Leseoptionen"
+    "message": "Optionen"
   },
   "wikipedia_theme": {
     "message": "Farben"
@@ -1608,13 +1609,13 @@
     "message": "Vollständig"
   },
   "wikipedia_pictures": {
-    "message": "Text & Bilder"
+    "message": "Text+Bilder"
   },
   "wikipedia_text": {
     "message": "Nur Text"
   },
   "wikipedia_articleStyle_desc": {
-    "message": "„Vollständig“ enthält Tabellen und weitere Inhalte. „Text & Bilder“ lässt Tabellen und ähnliche Elemente weg. „Nur Text“ lässt zusätzlich Bilder weg."
+    "message": "„Vollständig“ enthält Tabellen und weitere Inhalte. „Text+Bilder“ lässt Tabellen und ähnliche Elemente weg. „Nur Text“ lässt zusätzlich Bilder weg."
   },
   "wikipedia_linkStyle_desc": {
     "message": "„Unterstrichen“ nutzt die Textfarbe, bis die Maus über einen Link fährt. „Farbig“ nutzt immer die Linkfarbe."
@@ -1702,7 +1703,7 @@
   "kagayoiSupportContact": { "message": "Support kontaktieren" },
   "kagayoiSupportRate": { "message": "Vuora bewerten" },
   "tabMemo": { "message": "Notiz" },
-  "memoIntro": { "message": "Eine einzelne Notiz, die auf diesem Gerät gespeichert wird. Immer geöffnet und bearbeitbar." },
+  "memoIntro": { "message": "Eine einzelne Notiz, immer geöffnet und bearbeitbar." },
   "memoPlaceholder": { "message": "Notiz hier schreiben" },
   "memoSaved": { "message": "Gespeichert" },
   "memoSaving": { "message": "Speichern…" },
@@ -1721,12 +1722,27 @@
   "memoSyncReady": { "message": "Notiz im Browser-Sync-Speicher gespeichert." },
   "memoSyncError": { "message": "Notizsynchronisierung fehlgeschlagen. Die lokale Notiz bleibt erhalten; neuer Versuch läuft." },
   "memoSyncQuota": { "message": "Die Notiz überschreitet das Sync-Kontingent des Browsers. Sie wird nur auf diesem PC behalten." },
-  "memoSyncKeyNote": { "message": "Bei aktivierter Einstellungssynchronisierung wird der Schlüssel zusammen mit der Notiz synchronisiert. Jeder, der sich bei Ihrem Google-Konto anmelden kann, kann sie lesen." },
+  "memoSyncKeyNote": { "message": "Bei aktivierter Einstellungssynchronisierung wird der Schlüssel zusammen mit der Notiz synchronisiert. Jeder, der sich bei Ihrem Browser-Konto anmelden kann, kann sie lesen." },
   "memoConflict": { "message": "Von einem anderen PC ist eine abweichende Version der Notiz eingetroffen." },
   "memoConflictAppend": { "message": "Am Ende anfügen" },
   "memoConflictDiscard": { "message": "Verwerfen" },
   "memoConflictSeparator": { "message": "----- Version des anderen PCs -----" },
   "memoConflictLocal": { "message": "Die frühere Version der Notiz auf diesem PC wurde beiseitegelegt, weil von einem anderen PC eine neuere eingetroffen ist." },
   "memoConflictSeparatorLocal": { "message": "----- Frühere Version dieses PCs -----" },
-  "memoEncryptedNote": { "message": "Auf diesem Gerät wird die Notiz mit AES-256-GCM verschlüsselt gespeichert." }
+  "memoEncryptedNote": { "message": "Die Notiz wird auf diesem Gerät verschlüsselt gespeichert." },
+  "categoryGroupSites": { "message": "Websites" },
+  "categoryGroupTools": { "message": "Werkzeuge" },
+  "categoryGroupSettings": { "message": "Einstellungen" },
+  "categoryStatusVolume": { "message": "Lautstärke $VALUE$", "placeholders": { "value": { "content": "$1" } } },
+  "categoryStatusVideo": { "message": "Video: $COUNT$ an", "placeholders": { "count": { "content": "$1" } } },
+  "volumeOffNote": { "message": "Aktivieren, um Lautstärke, Verzerrungsschutz, Nachtmodus, Bassfilter und Equalizer einzustellen." },
+  "siteContextNote": { "message": "Auf dieser Seite: $HOST$", "placeholders": { "host": { "content": "$1" } } },
+  "undoBtn": { "message": "Rückgängig" },
+  "settingsImportCancel": { "message": "Abbrechen" },
+  "settingsImportConfirm": { "message": "$COUNT$ Einstellungen mit dieser Datei überschreiben? Enthalten: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
+  "settingsImportErrorSize": { "message": "Die Datei ist größer als 5 MB. Wähle eine Vuora-Einstellungsdatei." },
+  "settingsImportErrorJson": { "message": "Diese Datei ist kein gültiges JSON. Wähle eine aus Vuora exportierte Einstellungsdatei." },
+  "settingsImportErrorVersion": { "message": "Diese Einstellungsdatei stammt aus einer nicht unterstützten Version. Exportiere sie mit dem aktuellen Vuora erneut." },
+  "pillNoneActive": { "message": "0 aktiv – unten Funktionen wählen" },
+  "categoryShortcutTitle": { "message": "Kategorie mit den Tasten 1–9 und 0 wechseln (nicht beim Tippen)" }
 }

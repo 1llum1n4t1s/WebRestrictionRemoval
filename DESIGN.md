@@ -10,7 +10,7 @@ Manifest V3 の Chrome / Firefox 拡張機能です。YouTube・Amazon・Instagr
 
 ## 主要部品と責務
 
-popup（設定 UI）、background（sender 検証・設定配布・権限処理）、content scripts（サイト DOM / CSS 適用）、offscreen（Chrome の音声処理）、共通 `src/lib/`（定義・DSP・走査）で責務を分けます。サイト DOM に触れるのは content script だけです。詳細は [主要コンポーネントと責務](docs/design/components.md)。
+popup（設定 UI）、background（sender 検証・設定配布・権限処理）、content scripts（サイト DOM / CSS 適用）、offscreen（Chrome の音声処理）、共通 `src/lib/`（定義・DSP・走査）で責務を分けます。サイト DOM に触れるのは content script だけです。popup は 3 グループのカテゴリメニュー・稼働状態の表示・数字キー切り替え・下端の通知帯・Undo 帯・読み込み確認を持ちます。詳細は [主要コンポーネントと責務](docs/design/components.md)。
 
 ## データフロー
 

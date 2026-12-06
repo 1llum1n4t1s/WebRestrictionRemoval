@@ -18,6 +18,9 @@
        参照側は <svg class="ic"><use href="#ic-*"></use></svg>。JS 生成側は popup.js の
        createIcon() が同じ形を組む（単一情報源はこのスプライト）。 -->
   <svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="ic-chevron" viewBox="0 0 24 24">
+      <path d="M6 9l6 6 6-6" />
+    </symbol>
     <symbol id="ic-volume" viewBox="0 0 24 24">
       <path d="M4 9h3.5L13 4.5v15L7.5 15H4z" />
       <path d="M16.5 9.5a4 4 0 0 1 0 5" />
@@ -169,68 +172,96 @@
 
     <!-- ===== Category selector ===== -->
     <button type="button" id="categoryTrigger" class="category-trigger" popovertarget="categoryMenu" disabled aria-haspopup="listbox"
-            aria-expanded="false" aria-controls="categoryMenu" aria-labelledby="categoryLabel categoryName">
+            aria-expanded="false" aria-controls="categoryMenu" aria-labelledby="categoryLabel categoryName categoryStatus"
+            data-i18n-attr="title:categoryShortcutTitle" title="1–9, 0">
       <span class="category-icon" aria-hidden="true"><svg class="ic"><use id="categoryIcon" href="#ic-sliders"></use></svg></span>
       <span class="category-current"><span id="categoryLabel" class="category-label" data-i18n="categorySelectorLabel">カテゴリ</span><span id="categoryName" class="category-name">Tune</span></span>
+      <span id="categoryStatus" class="category-status"></span>
       <svg class="category-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
     </button>
     <div id="categoryMenu" class="category-menu" popover="auto" role="listbox" data-i18n-attr="aria-label:tabbarAriaLabel" aria-label="表示するカテゴリ">
-      <button type="button" id="tabTune" class="category-option is-active"
-              role="option" aria-selected="true" aria-controls="panelTune" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-sliders"></use></svg>
-        <span class="category-option-name" data-i18n="tabTune">調整</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabYoutube" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelYoutube" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-clapper"></use></svg>
-        <span class="category-option-name" data-i18n="tabYoutube">YouTube</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabX" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelX" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-x-mark"></use></svg>
-        <span class="category-option-name" data-i18n="tabX">X</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabInstagram" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelInstagram" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-camera"></use></svg>
-        <span class="category-option-name" data-i18n="tabInstagram">Instagram</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabTikTok" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelTikTok" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-music"></use></svg>
-        <span class="category-option-name" data-i18n="tabTiktok">TikTok</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabWikipedia" class="category-option" role="option" aria-selected="false" aria-controls="panelWikipedia" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-book"></use></svg>
-        <span class="category-option-name" data-i18n="tabWikipedia">Wikipedia</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabPicker" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelPicker" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-compass"></use></svg>
-        <span class="category-option-name" data-i18n="tabPicker">カラーピッカー</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabMemo" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelMemo" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-note"></use></svg>
-        <span class="category-option-name" data-i18n="tabMemo">メモ</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
-      <button type="button" id="tabSettings" class="category-option"
-              role="option" aria-selected="false" aria-controls="panelSettings" tabindex="-1">
-        <svg class="ic" aria-hidden="true"><use href="#ic-window"></use></svg>
-        <span class="category-option-name" data-i18n="tabSettings">設定</span>
-        <span class="category-check" aria-hidden="true">✓</span>
-      </button>
+      <!-- 3 つのグループ（サイト別 / ツール / 設定）。見出しは視覚用で、読み上げにはグループの aria-label を使う -->
+      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupSites" aria-label="サイト別">
+        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupSites">サイト別</span>
+        <button type="button" id="tabYoutube" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelYoutube" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-clapper"></use></svg>
+          <span class="category-option-name" data-i18n="tabYoutube">YouTube</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabX" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelX" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-x-mark"></use></svg>
+          <span class="category-option-name" data-i18n="tabX">X</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabInstagram" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelInstagram" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-camera"></use></svg>
+          <span class="category-option-name" data-i18n="tabInstagram">Instagram</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabTikTok" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelTikTok" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-music"></use></svg>
+          <span class="category-option-name" data-i18n="tabTiktok">TikTok</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabWikipedia" class="category-option" role="option" aria-selected="false" aria-controls="panelWikipedia" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-book"></use></svg>
+          <span class="category-option-name" data-i18n="tabWikipedia">Wikipedia</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabAmazon" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelAmazon" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-box"></use></svg>
+          <span class="category-option-name" data-i18n="groupAmazon">Amazon</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupTools" aria-label="ツール">
+        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupTools">ツール</span>
+        <button type="button" id="tabTune" class="category-option is-active"
+                role="option" aria-selected="true" aria-controls="panelTune" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-sliders"></use></svg>
+          <span class="category-option-name" data-i18n="tabTune">調整</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabPicker" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelPicker" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-compass"></use></svg>
+          <span class="category-option-name" data-i18n="tabPicker">カラーピッカー</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+        <button type="button" id="tabMemo" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelMemo" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-note"></use></svg>
+          <span class="category-option-name" data-i18n="tabMemo">メモ</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupSettings" aria-label="設定">
+        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupSettings">設定</span>
+        <button type="button" id="tabSettings" class="category-option"
+                role="option" aria-selected="false" aria-controls="panelSettings" tabindex="-1">
+          <svg class="ic" aria-hidden="true"><use href="#ic-window"></use></svg>
+          <span class="category-option-name" data-i18n="tabSettings">設定</span>
+          <span class="category-option-status"></span>
+          <span class="category-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
     </div>
 
-    <!-- ===== Panel: Tune (オーディオ / 映像 / Amazon) ===== -->
+    <!-- ===== Panel: Tune (オーディオ / 映像) ===== -->
     <div class="panel panel--tune is-active" id="panelTune"
          role="region" aria-labelledby="tabTune">
 
@@ -238,7 +269,8 @@
     <!-- id="audioGroupSection": Chrome は tabCapture 経路 / Firefox は MES 経路 (volume-booster-mes.js) で両対応。
          Firefox では popup.js が #volumeMesNote (DRM サイト非対応の注記) の hidden を外す -->
     <section class="grp" id="audioGroupSection" data-i18n-attr="aria-label:groupAudio" aria-label="オーディオ">
-      <h2 class="grp-title">
+      <!-- 見出しはサブタブ（オーディオ / 映像）と同じ語になるので、目では見せず、読み上げ用にだけ残す -->
+      <h2 class="grp-title visually-hidden">
         <span class="grp-title-text" data-i18n="groupAudio">オーディオ</span>
       </h2>
 
@@ -254,12 +286,16 @@
         </span>
       </label>
 
-      <div class="sub-block slider-center-mark" id="volumeRow">
+      <!-- ブースターが OFF のとき、下の詳細設定（音量・補正・EQ）を畳んでこの 1 行だけを見せる -->
+      <p class="tr-desc volume-off-note" id="volumeOffNote" data-i18n="volumeOffNote" hidden>オンにすると、音量・音割れ防止・ナイトモード・低音カット・イコライザーを設定できます</p>
+
+      <div class="sub-block" id="volumeRow">
         <div class="sub-head">
           <span class="sub-label">
             <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-volume"></use></svg>&nbsp;<span data-i18n="volumeSubLabel">音量ブースター</span>
           </span>
-          <span class="sub-value" id="volumeValue">100%</span>
+          <!-- 現在値の隣に、上限（VolumeBooster.MAX）を "/ 300%" の形で添える。popup.js が数値を入れる -->
+          <span class="sub-value-group"><span class="sub-value" id="volumeValue">100%</span><span class="sub-value-max" id="volumeMaxValue"></span></span>
         </div>
         <div class="tr-desc" data-i18n="volumeSubDesc">動画プレイヤー側の音量は 100% にして、このスライダーで調整するのがおすすめです</div>
         <!-- Firefox (MES 経路) 専用の注記。Chrome では hidden のまま (popup.js が VIA_MES 判定で外す) -->
@@ -361,7 +397,7 @@
 
     <!-- ===== Video Group ===== -->
     <section class="grp" id="videoGroupSection" data-i18n-attr="aria-label:groupVideo" aria-label="映像">
-      <h2 class="grp-title">
+      <h2 class="grp-title visually-hidden">
         <span class="grp-title-text" data-i18n="groupVideo">映像</span>
       </h2>
 
@@ -369,7 +405,7 @@
         <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-film"></use></svg>
         <span class="tr-text">
           <span class="tr-name" data-i18n="videoGammaMaster">動画ガンマ補正</span>
-          <span class="tr-desc"><span data-i18n="videoGammaMasterDescPre">ページ上の </span><code class="tr-code">&lt;video&gt;</code><span data-i18n="videoGammaMasterDescPost"> 要素にガンマ補正を適用。暗い動画を明るくしたり、明るすぎる動画のコントラストを抑えるのに便利</span></span>
+          <span class="tr-desc" data-i18n="videoGammaMasterDesc">ページ上の動画にガンマ補正を適用。暗い動画を明るくしたり、明るすぎる動画のコントラストを抑えるのに便利</span>
         </span>
         <span class="switch">
           <input type="checkbox" id="videoGammaToggle" />
@@ -378,7 +414,7 @@
       </label>
 
       <!-- マスタートグル ON 時のみ表示するガンマスライダー。中央 (1.0) = 補正なしを罫でマーク。 -->
-      <div class="sub-block slider-center-mark hidden" id="videoGammaRow">
+      <div class="sub-block hidden" id="videoGammaRow">
         <div class="sub-head">
           <span class="sub-label">
             <span aria-hidden="true">γ</span>&nbsp;<span data-i18n="videoGammaSubLabel">ガンマ値</span>
@@ -386,7 +422,9 @@
           <span class="sub-value" id="videoGammaValueLabel">1.00</span>
         </div>
         <div class="tr-desc" data-i18n="videoGammaSubDesc">1.0 で補正なし。1.0 未満で暗部を持ち上げて明るく、1.0 超でコントラストを上げて暗く</div>
-        <input type="range" id="videoGammaSlider" class="range" />
+        <div class="slider-mark-row">
+          <input type="range" id="videoGammaSlider" class="range" />
+        </div>
         <div class="volume-actions">
           <button type="button" id="videoGammaResetBtn" class="ghost-btn"
                   data-i18n="videoGammaResetBtn"
@@ -474,17 +512,22 @@
 
     </section>
 
-    <!-- ===== Amazon Group ===== -->
+    </div><!-- /panel.tune -->
+
+    <!-- ===== Panel: Amazon（独立したカテゴリ） ===== -->
+    <div class="panel panel--amazon" id="panelAmazon"
+         role="region" aria-labelledby="tabAmazon" hidden>
     <section class="grp" id="amazonGroupSection" data-i18n-attr="aria-label:groupAmazon" aria-label="Amazon">
       <h2 class="grp-title">
         <span class="grp-title-text" data-i18n="groupAmazon">Amazon</span>
+        <span class="grp-pill" id="amazonPill"></span>
       </h2>
 
       <label class="toggle-row" id="amazonDeliveryToggleRow">
         <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-box"></use></svg>
         <span class="tr-text">
           <span class="tr-name" data-i18n="amazonDeliveryMaster">定期おトク便 月別合計</span>
-          <span class="tr-desc"><span data-i18n="amazonDeliveryMasterDescPre">配送月ごとの合計金額を </span><code class="tr-code">/auto-deliveries</code><span data-i18n="amazonDeliveryMasterDescPost"> ページに表示</span></span>
+          <span class="tr-desc" data-i18n="amazonDeliveryMasterDesc">定期おトク便の配送ページに月ごとの合計金額を表示</span>
         </span>
         <span class="switch">
           <input type="checkbox" id="amazonDeliveryToggle" />
@@ -517,7 +560,7 @@
       </label>
     </section>
 
-    </div><!-- /panel.tune -->
+    </div><!-- /panel.amazon -->
 
     <!-- ===== Panel: YouTube (機能拡張 40 機能 + ホーム列数。配信時刻表示は watch_page カテゴリの
          サブ機能としてアコーディオン内に FEATURES 駆動で自動描画される) ===== -->
@@ -534,7 +577,7 @@
           <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-broom"></use></svg>
           <span class="tr-text">
             <span class="tr-name" data-i18n="searchFixerMaster">YouTube 機能拡張</span>
-            <span class="tr-desc" data-i18n="searchFixerMasterDesc">Shorts 削除・検索結果ノイズ除去・動画ページ整形・コメント欄非表示・ライブチャット非表示・登録チャンネル拡張・Gemini Notebook 送信など 40 サブ機能を一括管理</span>
+            <span class="tr-desc" data-i18n="searchFixerMasterDesc">Shorts 削除・検索ノイズ除去・コメント非表示など 40 サブ機能を一括管理</span>
           </span>
           <span class="switch">
             <input type="checkbox" id="searchFixerToggle" />
@@ -543,9 +586,8 @@
         </label>
 
         <div class="cleaner-detail">
-          <p class="cleaner-hint" data-i18n="cleanerHint">
-            マスタートグル（クリーナー）が ON のときだけ動作します。
-            個別に ON / OFF を選んでカスタマイズしてください。
+          <p class="cleaner-hint" data-i18n="youtubeFeaturesHint">
+            使う YouTube の機能を選びます。上のスイッチが ON のときだけ動作します。
           </p>
 
           <!-- カテゴリブロックは popup.js が SearchFixer.FEATURES から生成する。
@@ -579,9 +621,8 @@
         </label>
 
         <div class="cleaner-detail">
-          <p class="cleaner-hint" data-i18n="cleanerHint">
-            マスタートグル（クリーナー）が ON のときだけ動作します。
-            個別に ON / OFF を選んでカスタマイズしてください。
+          <p class="cleaner-hint" data-i18n="xFeaturesHint">
+            非表示にする X の要素を選びます。上のスイッチが ON のときだけ動作します。
           </p>
 
           <!-- カテゴリブロックは popup.js が XCleaner.FEATURES から生成する -->
@@ -601,7 +642,7 @@
           <span class="switch"><input type="checkbox" id="wikipediaToggle" /><span class="switch-track" aria-hidden="true"></span></span>
         </label>
         <fieldset id="wikipediaOptions" class="wikipedia-options">
-          <legend class="fr-name" data-i18n="wikipediaOptions">Wikipedia の閲覧設定</legend>
+          <legend class="fr-name" data-i18n="wikipediaOptions">オプション</legend>
           <div class="cat-list" id="wikipediaFeatures"></div>
           <div id="wikipediaAppearance"></div>
         </fieldset>
@@ -631,9 +672,8 @@
         </label>
 
         <div class="cleaner-detail">
-          <p class="cleaner-hint" data-i18n="cleanerHint">
-            マスタートグル（クリーナー）が ON のときだけ動作します。
-            個別に ON / OFF を選んでカスタマイズしてください。
+          <p class="cleaner-hint" data-i18n="instagramFeaturesHint">
+            非表示にする Instagram の要素を選びます。上のスイッチが ON のときだけ動作します。
           </p>
 
           <!-- カテゴリブロックは popup.js が InstagramCleaner.FEATURES から生成する -->
@@ -666,9 +706,8 @@
         </label>
 
         <div class="cleaner-detail">
-          <p class="cleaner-hint" data-i18n="cleanerHint">
-            マスタートグル（クリーナー）が ON のときだけ動作します。
-            個別に ON / OFF を選んでカスタマイズしてください。
+          <p class="cleaner-hint" data-i18n="tiktokFeaturesHint">
+            非表示にする TikTok の要素を選びます。上のスイッチが ON のときだけ動作します。
           </p>
 
           <!-- カテゴリブロックは popup.js が TikTokCleaner.FEATURES から生成する -->
@@ -691,9 +730,7 @@
             <span class="pick-btn-icon-dot"></span>
           </span>
           <span class="pick-btn-text">
-            <span class="pick-btn-jp" data-i18n="pickerActivateJp">スポイトで色を採取する</span>
-            <span class="pick-btn-en"><em data-i18n="pickerActivateEn">activate eyedropper</em></span>
-          </span>
+            <span class="pick-btn-jp" data-i18n="pickerActivateJp">スポイトで色を採取する</span>          </span>
         </button>
         <p class="picker-note" id="pickerNote" data-i18n="pickerNoteIdle">
           ボタンを押すと画面上のどこでも色を採取できます（Esc でキャンセル）。
@@ -795,23 +832,26 @@
             <label class="palette-hue-label" for="paletteSaturation" data-i18n="paletteSaturationLabel">鮮やかさ</label>
             <input type="range" class="range" id="paletteSaturation"
                    min="0" max="100" step="1" value="0" />
+            <output class="palette-value" id="paletteSaturationValue" for="paletteSaturation" aria-live="off"></output>
           </div>
           <div class="palette-hue-row">
             <label class="palette-hue-label" for="paletteBrightness" data-i18n="paletteBrightnessLabel">明るさ</label>
             <input type="range" class="range" id="paletteBrightness"
                    min="0" max="100" step="1" value="0" />
+            <output class="palette-value" id="paletteBrightnessValue" for="paletteBrightness" aria-live="off"></output>
           </div>
           <div class="palette-hue-row">
             <span class="palette-hue-label" data-i18n="paletteHueLabel">色あい</span>
             <input type="range" class="range palette-hue" id="paletteHue"
                    min="0" max="360" step="1" value="0"
                    data-i18n-attr="aria-label:paletteHueAria" aria-label="色あい" />
+            <output class="palette-value" id="paletteHueValue" for="paletteHue" aria-live="off"></output>
           </div>
           <div class="palette-actions">
             <button type="button" id="paletteAddBtn" class="ghost-btn" data-i18n="paletteAddBtn">
               この色を履歴に保存
             </button>
-            <button type="button" id="paletteResetBtn" class="ghost-btn" data-i18n="paletteResetBtn">
+            <button type="button" id="paletteResetBtn" class="ghost-btn ghost-btn--danger" data-i18n="paletteResetBtn">
               調整前に戻す
             </button>
           </div>
@@ -820,7 +860,7 @@
 
       <!-- ===== 履歴 ===== -->
       <section class="grp grp--history" data-i18n-attr="aria-label:historyTitle" aria-label="履歴">
-        <h2 class="grp-title">
+        <h2 class="grp-title" id="historyHeading" tabindex="-1">
           <span class="grp-title-text" data-i18n="historyTitle">履歴</span>
           <span class="grp-pill" id="historyCount">0 / 20</span>
         </h2>
@@ -834,7 +874,7 @@
         </p>
 
         <div class="history-actions">
-          <button type="button" id="clearHistoryBtn" class="ghost-btn" data-i18n="historyClearBtn" disabled>
+          <button type="button" id="clearHistoryBtn" class="ghost-btn ghost-btn--danger" data-i18n="historyClearBtn" disabled>
             履歴をすべて削除
           </button>
         </div>
@@ -912,6 +952,20 @@
         </span>
       </label>
       <p id="settingsSyncDescription" class="settings-sync-note" data-i18n="settingsSyncDescription"></p>
+      <details class="player-settings fr-more">
+        <summary data-i18n="yp_details">Details</summary>
+        <h3 class="fr-more-title" data-i18n="settingsSyncPrepTitle"></h3>
+        <ul class="fr-more-list">
+          <li data-i18n="settingsSyncPrep1"></li>
+          <li data-i18n="settingsSyncPrep2"></li>
+        </ul>
+        <h3 class="fr-more-title" data-i18n="settingsSyncExcludedTitle"></h3>
+        <ul class="fr-more-list">
+          <li class="fr-more-strong" data-i18n="settingsSyncExcluded1"></li>
+          <li data-i18n="settingsSyncExcluded2"></li>
+        </ul>
+        <p class="fr-more-note" data-i18n="settingsSyncBehaviorNote"></p>
+      </details>
       <p id="settingsSyncStatus" class="settings-sync-note" role="status" aria-live="polite"></p>
       <button type="button" id="settingsSyncRetry" data-i18n="settingsSyncRetry" hidden>同期を再試行</button>
     </section>
@@ -919,17 +973,38 @@
     <section class="grp settings-backup" aria-labelledby="settingsBackupTitle">
       <h2 class="grp-title" id="settingsBackupTitle" data-i18n="settingsBackupTitle">設定の保存と読み込み</h2>
       <p class="settings-sync-note" data-i18n="settingsBackupDescription"></p>
+      <details class="player-settings fr-more">
+        <summary data-i18n="yp_details">Details</summary>
+        <p class="fr-more-note" data-i18n="settingsBackupMore"></p>
+      </details>
       <div class="settings-backup-buttons">
         <button type="button" id="settingsExport" data-i18n="settingsExport">エクスポート</button>
         <button type="button" id="settingsImport" data-i18n="settingsImport">インポート</button>
       </div>
       <input type="file" id="settingsImportFile" accept=".json,application/json" hidden />
+      <!-- ファイルを選んで解析できた後に出す上書きの確認。Import を押すまで何も保存しない。 -->
+      <div id="settingsImportConfirm" class="settings-import-confirm" role="group" aria-labelledby="settingsImportConfirmText" hidden>
+        <p id="settingsImportConfirmText" class="settings-sync-note"></p>
+        <div class="settings-backup-buttons">
+          <button type="button" id="settingsImportCancel" data-i18n="settingsImportCancel">キャンセル</button>
+          <button type="button" id="settingsImportConfirmBtn" class="settings-import-go" data-i18n="settingsImport">インポート</button>
+        </div>
+      </div>
       <p id="settingsBackupStatus" class="settings-sync-note" role="status" aria-live="polite"></p>
     </section>
     </div><!-- /panel.settings -->
 
-    <!-- ===== Status (live region) ===== -->
-    <p class="footer-status" id="statusMsg" role="status" aria-live="polite"></p>
+    <!-- 通知の置き場。Undo 帯と通常の通知を 1 つの下端貼り付けの箱に縦に並べ、高さが変わっても重ならないようにする。 -->
+    <div class="toast-dock">
+      <!-- ===== 取り消し付きの通知（履歴の全削除）。#statusMsg とは別の領域で、Undo ボタンを含む ===== -->
+      <div class="undo-toast" id="undoToast" role="status" aria-live="polite" hidden>
+        <span class="undo-toast-text" id="undoToastText"></span>
+        <button type="button" class="ghost-btn undo-toast-btn" id="undoToastBtn" data-i18n="undoBtn">元に戻す</button>
+      </div>
+
+      <!-- ===== Status (live region) ===== -->
+      <p class="footer-status" id="statusMsg" role="status" aria-live="polite"></p>
+    </div>
 
     <!-- ===== Version footer ===== -->
     <!-- popup.js が DOMContentLoaded で chrome.runtime.getManifest().version を流し込む。

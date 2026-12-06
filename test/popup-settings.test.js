@@ -340,7 +340,8 @@ describe("restoreSettingUi", () => {
   ];
   const REFRESHES = ["updateCleanerCountBadge", "updateCleanerDimState", "updateIgCleanerCountBadge",
     "updateIgCleanerDimState", "updateTtCleanerCountBadge", "updateTtCleanerDimState", "updateXCleanerCountBadge",
-    "updateXCleanerDimState", "updateVideoGammaRowVisibility", "updateVideoFillRowVisibility", "updateLoupeRowVisibility"];
+    "updateXCleanerDimState", "updateVideoGammaRowVisibility", "updateVideoFillRowVisibility", "updateLoupeRowVisibility",
+    "refreshCategoryStatus"];
 
   const setup = () => {
     const calls = [];

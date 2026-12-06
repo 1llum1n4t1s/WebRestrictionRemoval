@@ -707,6 +707,8 @@ describe("popup controls", () => {
     const featureBindings = source.slice(featureStart, source.indexOf("  // ----- DOM 構築", featureStart));
     for (const name of new Set((bindings + featureBindings).match(/\$\w+/g))) context[name] = control(name);
     for (const name of new Set((bindings + featureBindings).match(/update\w+/g))) context[name] = () => {};
+    // マスター ON 時の画面寄せ（スクロール）は保存内容と無関係なので何もしない関数に差し替える。
+    context.guideToFeatures = () => {};
     // 定義された map を全て実行対象にし、追加時の保存先・change 登録漏れも検知する。
     const featureMaps = [...source.matchAll(/const\s+(\w*[Ff]eatureInputs)\s*=\s*new Map\(\)/g)].map((match) => match[1]);
     for (const name of featureMaps) {
