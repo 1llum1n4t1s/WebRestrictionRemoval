@@ -38,6 +38,7 @@
   --rule: #ddd5cf;
   --rule-soft: #e9e2dc;
   --rule-strong: #b6a8a1;
+  --rule-disabled: #857873; /* 無効表現の点線枠専用。背景 --bg-elev / --bg-card に対し 3:1 以上 */
   --accent: #805160;
   --accent-strong: #693e4c;
   --accent-deep: var(--accent-strong);
@@ -89,6 +90,7 @@
     --rule: #51434b;
     --rule-soft: #504349;
     --rule-strong: #796771;
+    --rule-disabled: #8f7d86;
     --hairline: color-mix(in srgb, var(--ink) 18%, transparent);
     --support-accent: #8f5a6b;
     --support-scheme: dark;
@@ -194,7 +196,7 @@ body {
 
 .hdr-lang:hover { border-color: var(--rule-strong); }
 .hdr-lang:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.hdr-lang:disabled { opacity: 0.55; cursor: wait; }
+.hdr-lang:disabled { opacity: 1; cursor: wait; background: var(--bg-elev); color: var(--ink-soft); border-style: dashed; border-color: var(--rule-disabled); }
 
 .hdr-title {
   font-family: var(--font-sans);
@@ -611,7 +613,7 @@ body {
 .switch input:disabled + .switch-track,
 .switch input:disabled:checked + .switch-track {
   background: var(--bg-elev);
-  border: 1px dashed var(--rule-strong);
+  border: 1px dashed var(--rule-disabled);
 }
 .switch input:disabled + .switch-track::before {
   background: var(--switch-off);
@@ -654,8 +656,16 @@ body {
 .sub-block.volume-disabled {
   pointer-events: none;
 
-  opacity: 0.55;
+  /* 無効は透かさず、点線枠と --ink-soft の文字色で示す（.ghost-btn:disabled と同じ表現）。 */
+  opacity: 1;
   filter: none;
+  border-style: dashed;
+  border-color: var(--rule-disabled);
+  color: var(--ink-soft);
+}
+
+.sub-block.volume-disabled :is(label, span, output, small, p, button, input, select) {
+  color: var(--ink-soft);
 }
 
 .sub-block .toggle-row--sub {
@@ -831,9 +841,12 @@ body {
 
 /* 上限 / 下限に達したボタンは押せないことを見た目でも示す */
 .volume-step-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-  border-color: var(--rule);
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--bg-elev);
+  color: var(--ink-soft);
+  border-style: dashed;
+  border-color: var(--rule-disabled);
 }
 
 .volume-mute-btn[aria-pressed="true"] {
@@ -982,7 +995,7 @@ body {
   background: var(--bg-elev);
   color: var(--ink-soft);
   border-style: dashed;
-  border-color: var(--rule-strong);
+  border-color: var(--rule-disabled);
 }
 
 .ghost-btn:focus-visible {
@@ -1313,6 +1326,7 @@ body {
 .cleaner-disabled .cat-list {
   background: var(--bg-elev);
   border-style: dashed;
+  border-color: var(--rule-disabled);
 }
 .cleaner-disabled .feature-row .fr-desc,
 .feature-row:has(input:disabled) .fr-desc {
@@ -1500,7 +1514,7 @@ body {
   background: var(--bg-elev);
   color: var(--ink-soft);
   border-style: dashed;
-  border-color: var(--rule-strong);
+  border-color: var(--rule-disabled);
   box-shadow: none;
   filter: none;
 }
@@ -1881,7 +1895,7 @@ body {
   cursor: not-allowed;
   color: var(--ink-soft);
   border-style: dashed;
-  border-color: var(--rule-strong);
+  border-color: var(--rule-disabled);
 }
 
 .copy-btn:focus-visible {
@@ -2126,11 +2140,16 @@ body {
   background: var(--bg-elev);
   border-radius: var(--radius-md);
   box-shadow: none;
-  transition: opacity var(--dur-slow) var(--ease);
+  border: 1px solid transparent;
 }
 .eq-panel.eq-disabled {
-  opacity: 0.4;
+  opacity: 1;
   pointer-events: none;
+  border: 1px dashed var(--rule-disabled);
+  color: var(--ink-soft);
+}
+.eq-panel.eq-disabled :is(label, span, output, small, button, input, select) {
+  color: var(--ink-soft);
 }
 .eq-preset-row {
   display: flex;
@@ -2371,7 +2390,7 @@ kagayoi-support-footer {
 .settings-import-confirm[hidden] { display: none; }
 .settings-import-confirm p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .settings-import-confirm .settings-import-go { background: var(--accent-soft); font-weight: 600; }
-.settings-backup button:disabled { opacity: 0.5; cursor: wait; }
+.settings-backup button:disabled { opacity: 1; cursor: wait; background: var(--bg-elev); color: var(--ink-soft); border-style: dashed; border-color: var(--rule-disabled); }
 
 .settings-sync,
 .settings-backup { padding: 16px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: var(--radius-md); }
@@ -2418,7 +2437,7 @@ kagayoi-support-footer {
   cursor: pointer;
 }
 .memo-conflict-buttons button:hover:not(:disabled) { background: var(--accent-soft); }
-.memo-conflict-buttons button:disabled { opacity: 0.5; cursor: wait; }
+.memo-conflict-buttons button:disabled { opacity: 1; cursor: wait; background: var(--bg-elev); color: var(--ink-soft); border-style: dashed; border-color: var(--rule-disabled); }
 .memo-conflict-buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .player-settings { padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 12px; }
@@ -2443,8 +2462,9 @@ kagayoi-support-footer {
 .player-settings-row select { width: 100px; background: var(--bg); color: inherit; border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 4px; }
 
 /* Wikipedia の外観設定を文字・レイアウト・表示にまとめる。 */
-.wikipedia-options { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
-.wikipedia-options:disabled { opacity: .5; }
+.wikipedia-options { border: 1px solid transparent; border-radius: var(--radius-md); padding: 0; margin: 12px 0 0; min-width: 0; }
+.wikipedia-options:disabled { opacity: 1; border: 1px dashed var(--rule-disabled); border-radius: var(--radius-md); color: var(--ink-soft); }
+.wikipedia-options:disabled :is(label, span, output, small, p, button, input, select) { color: var(--ink-soft); }
 /* 他タブの .cat-list と同じカード型（枠・面・角丸・内側余白）にそろえる。 */
 .wikipedia-group { margin-top: 12px; padding: 4px 12px; background: var(--bg-card); border: 1px solid var(--rule); border-radius: var(--radius-md); }
 .wikipedia-group-title { margin: 8px 0 0; font-size: 12px; color: var(--ink); }
