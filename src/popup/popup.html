@@ -292,7 +292,7 @@
       <div class="sub-block" id="volumeRow">
         <div class="sub-head">
           <span class="sub-label">
-            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-volume"></use></svg>&nbsp;<span data-i18n="volumeSubLabel">音量ブースター</span>
+            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-volume"></use></svg>&nbsp;<span id="volumeSliderLabel" data-i18n="volumeSubLabel">音量ブースター</span>
           </span>
           <!-- 現在値の隣に、上限（VolumeBooster.MAX）を "/ 300%" の形で添える。popup.js が数値を入れる -->
           <span class="sub-value-group"><span class="sub-value" id="volumeValue">100%</span><span class="sub-value-max" id="volumeMaxValue"></span></span>
@@ -316,7 +316,7 @@
                   title="音量を 10% 下げる">
             <span aria-hidden="true">−</span>
           </button>
-          <input type="range" id="volumeSlider" class="range" />
+          <input type="range" id="volumeSlider" class="range" aria-labelledby="volumeSliderLabel" />
           <button type="button" id="volumeUpBtn" class="volume-step-btn"
                   data-i18n-attr="aria-label:volumeStepUpAria;title:volumeStepUpTitle"
                   aria-label="音量を 10% 上げる"
@@ -417,13 +417,13 @@
       <div class="sub-block hidden" id="videoGammaRow">
         <div class="sub-head">
           <span class="sub-label">
-            <span aria-hidden="true">γ</span>&nbsp;<span data-i18n="videoGammaSubLabel">ガンマ値</span>
+            <span aria-hidden="true">γ</span>&nbsp;<span id="videoGammaSliderLabel" data-i18n="videoGammaSubLabel">ガンマ値</span>
           </span>
           <span class="sub-value" id="videoGammaValueLabel">1.00</span>
         </div>
         <div class="tr-desc" data-i18n="videoGammaSubDesc">1.0 で補正なし。1.0 未満で暗部を持ち上げて明るく、1.0 超でコントラストを上げて暗く</div>
         <div class="slider-mark-row">
-          <input type="range" id="videoGammaSlider" class="range" />
+          <input type="range" id="videoGammaSlider" class="range" aria-labelledby="videoGammaSliderLabel" />
         </div>
         <div class="volume-actions">
           <button type="button" id="videoGammaResetBtn" class="ghost-btn"
@@ -502,12 +502,12 @@
 
         <div class="sub-head sub-head--gap">
           <span class="sub-label">
-            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-frame"></use></svg>&nbsp;<span data-i18n="loupeSizeLabel">レンズサイズ</span>
+            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-frame"></use></svg>&nbsp;<span id="loupeSizeSliderLabel" data-i18n="loupeSizeLabel">レンズサイズ</span>
           </span>
           <span class="sub-value" id="loupeSizeValue">220px</span>
         </div>
         <div class="tr-desc" data-i18n="loupeSizeDesc">レンズの直径を 150〜1000px の範囲で調整できます</div>
-        <input type="range" id="loupeSizeSlider" class="range" />
+        <input type="range" id="loupeSizeSlider" class="range" aria-labelledby="loupeSizeSliderLabel" />
       </div>
 
     </section>
@@ -999,7 +999,7 @@
       <!-- ===== 取り消し付きの通知（履歴の全削除）。#statusMsg とは別の領域で、Undo ボタンを含む ===== -->
       <div class="undo-toast" id="undoToast" role="status" aria-live="polite" hidden>
         <span class="undo-toast-text" id="undoToastText"></span>
-        <button type="button" class="ghost-btn undo-toast-btn" id="undoToastBtn" data-i18n="undoBtn">元に戻す</button>
+        <button type="button" class="ghost-btn undo-toast-btn" id="undoToastBtn" aria-describedby="undoToastText" data-i18n="undoBtn">元に戻す</button>
       </div>
 
       <!-- ===== Status (live region) ===== -->

@@ -52,7 +52,7 @@
   --neutral-plate: #efefef;
   --neutral-plate-rule: #cccccc;
   --switch-off: #b6aaa4;
-  --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+  --focus-ring: 0 0 0 2px var(--accent);
   --ok: #386943;
   --warn: #a13c35;
   --hairline: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -195,7 +195,7 @@ body {
 }
 
 .hdr-lang:hover { border-color: var(--rule-strong); }
-.hdr-lang:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hdr-lang:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
 .hdr-lang:disabled { opacity: 1; cursor: wait; background: var(--bg-elev); color: var(--ink-soft); border-style: dashed; border-color: var(--rule-disabled); }
 
 .hdr-title {
@@ -242,7 +242,7 @@ body {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.category-trigger:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.category-trigger:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
 .category-icon {
   display: grid;
   place-items: center;
@@ -359,7 +359,7 @@ body {
 }
 .category-check { color: var(--accent); visibility: hidden; font-size: 14px; line-height: 1; }
 .category-option:hover, .category-option:focus-visible { outline: none; background: var(--bg-elev); color: var(--ink); }
-.category-option:focus-visible { border-color: var(--accent); }
+.category-option:focus-visible { border-color: var(--accent); outline: 2px solid transparent; outline-offset: -2px; }
 .category-option.is-active { background: var(--accent-soft); color: var(--ink); }
 .category-option.is-active > .ic { color: var(--accent); }
 .category-option.is-active .category-check { visibility: visible; }
@@ -600,9 +600,10 @@ body {
   background: var(--switch-knob);
 }
 
+/* ON の溝は accent なので、枠を 2px 離して溝の色と見分けられるようにする。 */
 .switch input:focus-visible + .switch-track {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 無効のスイッチ。通常の OFF（実線の縁・濃い溝）と見分けられるよう、縁を点線・溝を面の色にし、操作不可のカーソルを出す。
@@ -999,7 +1000,7 @@ body {
 }
 
 .ghost-btn:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1022,9 +1023,17 @@ body {
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin-top: 12px;
   pointer-events: none;
+}
+
+/* 空の #statusMsg（ライブ領域として残す）は高さも間隔も持たない。Undo 帯の下に 36px の空き（gap 8 + 最小高 28）が残らないようにする。 */
+.toast-dock .footer-status:not(.ok, .error) {
+  min-height: 0;
+  padding: 0;
+}
+.toast-dock .undo-toast:not([hidden]) + .footer-status:is(.ok, .error) {
+  margin-top: 8px;
 }
 
 /* 取り消し付きの通知。 */
@@ -1162,7 +1171,7 @@ body {
 }
 
 .cat-subtab:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1222,7 +1231,7 @@ body {
 }
 
 .cat-head--toggle:focus-visible {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1375,6 +1384,7 @@ body {
 }
 
 .select:focus {
+  outline: 2px solid transparent;
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
 }
@@ -1389,9 +1399,9 @@ body {
 /* ============================================================
  * Footer (status + version)
  * ============================================================ */
-/* 通知も Undo 帯も出ていないときは、dock ごと表示しない（空の枠や余白を残さない）。 */
+/* 通知も Undo 帯も出ていないときは余白だけ消す。display: none にするとライブ領域がアクセシビリティツリーから消え、読み上げられない。 */
 .toast-dock:not(:has(.undo-toast:not([hidden]), .footer-status.ok, .footer-status.error)) {
-  display: none;
+  margin-top: 0;
 }
 
 .footer-status {
@@ -1740,7 +1750,7 @@ body {
 }
 
 .value-text:focus {
-  outline: none;
+  outline: 2px solid transparent;
   border-color: var(--accent);
   background: var(--bg-elev);
   color: var(--ink);
@@ -1784,6 +1794,7 @@ body {
 }
 
 .palette-area:focus-visible {
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -1992,7 +2003,7 @@ body {
 }
 
 .fmt-chip input:focus-visible + .fmt-chip-text {
-  outline: none;
+  outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
 
@@ -2373,6 +2384,9 @@ kagayoi-support-footer {
   line-height: 1.7;
   font-size: 12px;
 }
+/* 空の状態表示（ライブ領域として残す）は上下の余白を持たず、カード下端の余白を左右・上と揃える。 */
+.settings-sync-note:empty,
+.memo-note:empty { margin: 0; }
 .settings-sync input { accent-color: var(--accent); }
 .settings-sync button,
 .settings-backup button {
@@ -2444,8 +2458,9 @@ kagayoi-support-footer {
 .player-settings summary { cursor: pointer; }
 /* 長い説明を 1 行に縮め、残りを開いて読む詳細。機能行の直後に置き、行どうしの区切り線を引き継ぐ。 */
 .fr-more { padding: 0 0 8px; border-bottom: 0; font-size: 12px; color: var(--ink-soft); }
-.fr-more summary { padding: 4px 0; color: var(--ink-soft); }
-.fr-more summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* フォーカス枠（外側 2px）が文字に接しないよう、左右 8px の余白を summary 自身に持たせ、同じだけ負のマージンで文字位置は動かさない。 */
+.fr-more summary { padding: 4px 8px; margin: 0 -8px; border-radius: var(--radius-sm); color: var(--ink-soft); }
+.fr-more summary:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
 .fr-more + .feature-row { border-top: 1px solid var(--rule-soft); }
 .fr-more-note { margin: 4px 0 0; line-height: 1.6; }
 .fr-more-title { margin: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--ink); }
@@ -2514,4 +2529,61 @@ kagayoi-support-footer {
 .wikipedia-option > label {
   text-wrap: pretty;
   word-break: auto-phrase;
+}
+
+/* ============================================================
+ * 強制配色（ハイコントラスト）。背景色と box-shadow は消されるので、状態をシステム色で描き直す。
+ * ============================================================ */
+@media (forced-colors: active) {
+  /* スライダーの溝（背景のグラデーション）とつまみ（背景色）は消されるので、システム色で描き直す。色相の溝は色そのものを残す。 */
+  .range, .eq-slider { forced-color-adjust: none; }
+  .range:not(.palette-hue), .eq-slider { background-image: linear-gradient(CanvasText, CanvasText); }
+  .range::-webkit-slider-thumb { background-color: Highlight; }
+  .range::-moz-range-thumb { background-color: Highlight; }
+  .eq-slider::-webkit-slider-thumb { background-color: Highlight; }
+  .eq-slider::-moz-range-thumb { background-color: Highlight; }
+  .range:disabled::-webkit-slider-thumb, .eq-slider:disabled::-webkit-slider-thumb { background-color: GrayText; }
+  .range:disabled::-moz-range-thumb, .eq-slider:disabled::-moz-range-thumb { background-color: GrayText; }
+  .range:focus-visible, .eq-slider:focus-visible,
+  .wikipedia-option input[type="range"]:focus-visible { outline-color: CanvasText; }
+  .slider-mark-row::after { forced-color-adjust: none; background: CanvasText; }
+
+  .switch-track::before { background: CanvasText; }
+  .switch input:checked + .switch-track { background: Highlight; border-color: Highlight; }
+  .switch input:checked + .switch-track::before { background: HighlightText; }
+  .switch input:focus-visible + .switch-track { outline-color: CanvasText; }
+  .switch input:disabled + .switch-track { border-color: GrayText; }
+  .switch input:disabled + .switch-track::before { background: GrayText; }
+  .switch input:disabled:checked + .switch-track,
+  .cleaner-disabled .switch input:checked + .switch-track,
+  .sub-block.volume-disabled .switch input:checked + .switch-track { background: GrayText; border-color: GrayText; }
+  .switch input:disabled:checked + .switch-track::before,
+  .cleaner-disabled .switch input:checked + .switch-track::before,
+  .sub-block.volume-disabled .switch input:checked + .switch-track::before { background: Canvas; }
+
+  /* 選択中の部品。文字の下敷きで読めなくならないよう自動調整を切り、子の色も揃える。 */
+  .loupe-zoom-segment .seg-btn.is-active,
+  .fill-mode-segment .seg-btn.is-active,
+  .cat-subtab.is-active,
+  .fmt-chip input:checked + .fmt-chip-text,
+  .wikipedia-segment input:checked + span,
+  .wikipedia-presets button[aria-pressed="true"],
+  .volume-mute-btn[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+  .cat-subtab.is-active *,
+  .cat-subtab.is-active .cat-subtab-icon,
+  .fmt-chip input:checked + .fmt-chip-text *,
+  .fmt-chip input:checked + .fmt-chip-text .fmt-chip-name { color: inherit; }
+  /* 自動調整を切った部品は透明の outline が置き換わらないので、フォーカス色を明示する。 */
+  .loupe-zoom-segment .seg-btn:focus-visible,
+  .fill-mode-segment .seg-btn:focus-visible,
+  .cat-subtab:focus-visible,
+  .fmt-chip input:focus-visible + .fmt-chip-text,
+  .wikipedia-segment input:focus-visible + span,
+  .wikipedia-presets button:focus-visible,
+  .volume-mute-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: 2px; }
 }

@@ -308,3 +308,14 @@ describe("the sub tab shown on open", () => {
     assert.deepEqual(hiddenSections(popup), ["videoGroupSection"]);
   });
 });
+
+describe("the slider names in popup.html", () => {
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/popup/popup.html"), "utf8");
+
+  it("every named range points at an existing translated heading", () => {
+    for (const id of ["volumeSlider", "videoGammaSlider", "loupeSizeSlider"]) {
+      assert.match(html, new RegExp(`id="${id}"[^>]*aria-labelledby="${id}Label"`));
+      assert.match(html, new RegExp(`id="${id}Label" data-i18n="`));
+    }
+  });
+});

@@ -335,7 +335,7 @@
   "xFeaturesHint": { "message": "Escolha as partes do X que quer ocultar. Só funcionam enquanto o interruptor acima estiver ativado." },
   "instagramFeaturesHint": { "message": "Escolha as partes do Instagram que quer ocultar. Só funcionam enquanto o interruptor acima estiver ativado." },
   "tiktokFeaturesHint": { "message": "Escolha as partes do TikTok que quer ocultar. Só funcionam enquanto o interruptor acima estiver ativado." },
-  "featureIncludedIn": { "message": "Incluído em “$PARENT$”", "placeholders": {"parent":{"content":"$1"}} },
+  "featureIncludedIn": { "message": "Incluído em \"$PARENT$\"", "placeholders": {"parent":{"content":"$1"}} },
   "pickerActivateJp": {
     "message": "Escolher uma cor da tela"
   },
@@ -1016,7 +1016,7 @@
     "message": "Mostrar botão de zoom na tela do jogo"
   },
   "feat_sf_gameCrop_desc": {
-    "message": "Adiciona à barra do player um chip “Tela do jogo” para ampliar a área do jogo."
+    "message": "Adiciona à barra do player um chip \"Tela do jogo\" para ampliar a área do jogo."
   },
   "feat_sf_gameCrop_more": { "message": "Esta configuração controla apenas se o botão é exibido. Quando ligada, a barra do player ganha um chip \"Tela do jogo\". Em transmissões em que o streamer recorta a imagem do jogo em parte do vídeo e coloca molduras ou um avatar ao redor, arraste sobre a área do jogo para aplicar zoom no player só nessa área. A área é salva neste dispositivo por canal e reutilizada automaticamente nos vídeos desse canal. Desligar esta configuração remove o chip e o zoom (as áreas salvas são mantidas)." },
   "gcLabel": {
@@ -1495,7 +1495,7 @@
     "message": "Largura do artigo"
   },
   "wikipedia_contentWidth_desc": {
-    "message": "Largura base do artigo. Ocultar o painel Aparência soma o espaço liberado por ele. Ative “Manter o artigo na largura definida” para manter esta largura."
+    "message": "Largura base do artigo. Ocultar o painel Aparência soma o espaço liberado por ele. Ative \"Manter o artigo na largura definida\" para manter esta largura."
   },
   "wikipedia_lineHeight": {
     "message": "Espaçamento entre linhas"
@@ -1555,7 +1555,7 @@
     "message": "Manter o artigo na largura definida"
   },
   "feat_wikipedia_narrowContent_desc": {
-    "message": "Mantém o artigo dentro da “Largura do artigo” abaixo, sem se expandir para o espaço liberado ao ocultar o painel Aparência. Altere a largura em “Largura do artigo”."
+    "message": "Mantém o artigo dentro da \"Largura do artigo\" abaixo, sem se expandir para o espaço liberado ao ocultar o painel Aparência. Altere a largura em \"Largura do artigo\"."
   },
   "feat_wikipedia_readableLayout_desc": {
     "message": "Reorganiza a página em torno da busca, do índice, do artigo e de suas informações. Desligue para restaurar o layout original."

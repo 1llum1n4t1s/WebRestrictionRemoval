@@ -2185,6 +2185,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function updateVideoGammaLabel(value) {
     const v = VideoGamma.clampValue(value);
     $videoGammaValueLabel.textContent = v.toFixed(2);
+    // スライダーの内部値はつまみの位置なので、画面と同じ値を読み上げさせる（音量・レンズサイズも同じ）。
+    $videoGammaSlider.setAttribute("aria-valuetext", $videoGammaValueLabel.textContent);
   }
 
   function updateVideoGammaRowVisibility() {
@@ -2246,11 +2248,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function updateLoupeSizeLabel(size) {
     $loupeSizeValue.textContent = `${size}px`;
+    $loupeSizeSlider.setAttribute("aria-valuetext", $loupeSizeValue.textContent);
   }
 
   // ----- 音量ブースター ヘルパー -----
   function updateVolumeLabel(v) {
     $volumeValue.textContent = `${v}%`;
+    $volumeSlider.setAttribute("aria-valuetext", $volumeValue.textContent);
     refreshCategoryStatus();
   }
 
@@ -2474,16 +2478,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function showStatus(msg, type) {
     $status.textContent = msg;
-    $status.className = "footer-status " + type;
+    // CSS が描くのは ok / error の 2 種だけ。それ以外は不可視になるので見た目をここで寄せる。
+    const tone = { warn: "error", "": "ok" }[type] ?? type;
+    $status.className = "footer-status " + tone;
     if (statusTimer) clearTimeout(statusTimer);
     statusTimer = null;
     // 失敗は次の通知で置き換わるまで残し、操作位置でも読み取れるようにする。
     if (type === "error") return;
+    // 警告は文を読める長さだけ出して消す（残し続けると、直した後も下端の帯が操作部品に重なる）。
     statusTimer = setTimeout(() => {
       $status.textContent = "";
       $status.className = "footer-status";
       statusTimer = null;
-    }, 1500);
+    }, type === "warn" ? 5000 : 1500);
   }
 
   // ============================================================
@@ -2535,7 +2542,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         await navigator.clipboard.writeText(text);
         showStatus(i18n("pickerCopyOk", label, text), "ok");
       } catch {
-        showStatus(i18n("pickerCopyFail", label, text), "");
+        showStatus(i18n("pickerCopyFail", label, text), "warn");
       }
       $pickerNote.classList.remove("is-error");
       $pickerNote.textContent = i18n("pickerNoteRetake");
@@ -2617,7 +2624,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 保留中に他所で履歴が変わっていたら、他所で増えた色まで消さないよう削除を送らず、他所の履歴を見せる。
     if (pending.external) {
       restoreClearedView(pending);
-      showStatus(i18n("pickerHistoryChangedElsewhere"), "");
+      showStatus(i18n("pickerHistoryChangedElsewhere"), "warn");
       return true;
     }
     // 確定済みだが送信が済んでいない間は印を立て、閉じる時点で直送できるようにする。
@@ -2902,7 +2909,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       await navigator.clipboard.writeText(text);
       showStatus(i18n("copyOkToast", label, text), "ok");
     } catch {
-      showStatus(i18n("copyToast", label, text), "");
+      // コピーできなかった値は、手で写せるよう失敗の文の後ろに添える。
+      showStatus(`${i18n("copyFailToast")} ${i18n("copyToast", label, text)}`, "warn");
     }
   }
 

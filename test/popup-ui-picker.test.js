@@ -504,7 +504,7 @@ describe("commitPendingClear", () => {
     const s = setup();
     s.context.pendingClear.external = [{ hex: "#112233", ts: 2 }, { hex: "#ff8000", ts: 1 }];
     const result = await s.context.commitPendingClear();
-    assert.deepEqual([result, s.updates, s.restored, s.shown], [true, [], [1], [["pickerHistoryChangedElsewhere", ""]]]);
+    assert.deepEqual([result, s.updates, s.restored, s.shown], [true, [], [1], [["pickerHistoryChangedElsewhere", "warn"]]]);
   });
 
   it("the unsent flag is up while the deletion waits and down afterwards", async () => {

@@ -214,7 +214,7 @@ describe("onPick", () => {
 
     await context.onPick();
 
-    assert.deepEqual(log.statuses, [["pickerCopyFail|HEX|#336699", ""]]);
+    assert.deepEqual(log.statuses, [["pickerCopyFail|HEX|#336699", "warn"]]);
     assert.equal(note.textContent, "pickerNoteRetake");
   });
 
