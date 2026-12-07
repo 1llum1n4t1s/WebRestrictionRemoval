@@ -6,7 +6,6 @@
 - `@kagayoi/support-extension` は exact 固定。`bun --bun run sync:support` で `src/shared/kagayoi-support-*` を同期し、同梱コピーへ製品固有の変更を加えない。正本一致は `bun --bun run kagayoi-support-sync --check`。
 - GitHub Actions は SHA ピン + タグコメント運用。Dependabot は SHA だけ更新しコメントの version 表記を直さないので、bump PR 取り込み後に `gh api repos/<owner>/<repo>/git/matching-refs/tags` で SHA → タグを引き直してコメントを合わせる。
 - 依存更新の正規ルートは `/deps` スキル（バージョン番号には触れない）。自動修正・自動マージは行わず、Dependabot PR は Dependency validation で検証する。
-- `scripts/fetch-bold-woff2.mjs`（popup の Bold フォント生成）は必要時のみ `fontkit`、`subset-font`、`@ibm/plex-sans-jp@3.0.0` を導入して実行し、完了後は `bun run deps` で復元して追加した依存を manifest と lockfile に残さない。
 
 ## 暫定セキュリティ修正
 
