@@ -70,7 +70,7 @@ Vuora es una extensión que reúne en una sola ventana emergente 14 funciones pa
 2. Elija la pantalla que necesite en el selector de categorías de la parte superior
 3. Configure cada función con sus interruptores, controles deslizantes y campos de selección (los cambios se guardan automáticamente y se aplican de inmediato)
 
-El Amplificador de volumen, el Gamma de video, la eliminación de barras negras, la Lupa y las 3 funciones de Amazon están en «Ajustar». La última pantalla que abrió se conserva para la próxima vez.
+El Amplificador de volumen, el Gamma de video, la eliminación de barras negras y la Lupa están en «Ajustar», y las 3 funciones de Amazon, en «Amazon». En un sitio compatible, la ventana emergente muestra la categoría de ese sitio; en los demás, la última pantalla que abrió.
 
 ■ Guardar y cargar ajustes
 En «Ajustes» puede sincronizar la configuración entre varios equipos mediante la función de sincronización del navegador, y exportarla o importarla como archivo JSON. Se guardan los ajustes de todas las funciones, el ecualizador, los canales bloqueados, el historial de colores y la pantalla que se está mostrando, y se pueden trasladar a otro equipo o entre Chrome y Firefox. La activación de la sincronización, la cuenta de destino de Gemini Notebook, los datos de autenticación, la caché y la posición de los elementos en la página se conservan por dispositivo. La interfaz está disponible en 9 idiomas (japonés, inglés, chino〈simplificado y tradicional〉, coreano, español, francés, alemán y portugués〈Brasil〉); cambia según el idioma del navegador y también puede elegirlo junto al título de la ventana emergente. Es compatible con los temas claro y oscuro.

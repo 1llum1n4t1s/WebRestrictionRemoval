@@ -63,7 +63,7 @@ When the YouTube Enhancements sub-feature "Show game-screen zoom button" (`gameC
 
 ## Settings file export and import
 
-Only when you operate the controls in **07 Settings**, the Extension saves feature settings, EQ, blocked channels, color history and selected tabs as a JSON file on your device, or imports a file you choose. Authentication, destination accounts, caches, sync on/off and on-site overlay positions are excluded. The Memo tab's note (ciphertext and key) is not included in the file. The file is not sent to the developer or an external server. When settings sync is on, imported entries covered by Exception 4 are saved to the browser sync service.
+Only when you operate the controls in **Settings**, the Extension saves feature settings, EQ, blocked channels, color history and selected tabs as a JSON file on your device, or imports a file you choose. Authentication, destination accounts, caches, sync on/off and on-site overlay positions are excluded. The Memo tab's note (ciphertext and key) is not included in the file. The file is not sent to the developer or an external server. When settings sync is on, imported entries covered by Exception 4 are saved to the browser sync service.
 
 ## Tab audio access
 

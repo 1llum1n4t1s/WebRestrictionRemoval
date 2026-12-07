@@ -58,9 +58,10 @@ Archive broadcast time appears outside the settings section in the same overlay.
 
 ### Popup tabs
 
-Use the category dropdown at the top to switch between ten tabs. Your last tab and subcategory are remembered.
+Use the category dropdown at the top to switch between ten tabs. On a supported site, the popup opens that site's tab; elsewhere, it shows the tab you used last. Your subcategory is remembered.
 
-- **Tune**: Audio / Video / Amazon features and their settings
+- **Tune**: Audio / Video features and their settings
+- **Amazon**: Amazon features and their settings
 - **YouTube**: 40 YouTube Enhancements sub-features
 - **X**: 10 X cleaner sub-features
 - **Instagram**: 12 Instagram cleaner sub-features
@@ -121,6 +122,6 @@ LLM-oriented working conventions are in [AGENTS.md](AGENTS.md), and the design s
 
 ## Export and import settings
 
-Open **07 Settings** to enable browser settings sync or export/import a JSON file. The file includes all feature settings, EQ, blocked channels, color history and selected tabs, and can be transferred between Chrome and Firefox. Import overwrites the entries included in the file and preserves missing entries.
+Open **Settings** to enable browser settings sync or export/import a JSON file. The file includes all feature settings, EQ, blocked channels, color history and selected tabs, and can be transferred between Chrome and Firefox. Import overwrites the entries included in the file and preserves missing entries.
 
 Sync on/off, Gemini Notebook destination accounts, authentication, caches and on-site overlay positions remain on each device. Imported feature settings sync to other PCs when sync is on. Invalid files and files larger than 5 MB are rejected.

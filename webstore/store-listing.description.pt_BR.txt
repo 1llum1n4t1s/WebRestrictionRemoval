@@ -70,7 +70,7 @@ O Vuora é uma extensão que reúne em um único pop-up 14 funções para tornar
 2. Escolha a tela desejada no seletor de categorias no topo
 3. Configure cada função com os interruptores, controles deslizantes e campos de seleção (as alterações são salvas automaticamente e aplicadas na hora)
 
-O Amplificador de volume, o Gama do vídeo, a remoção de faixas pretas, a Lupa e as 3 funções da Amazon ficam em «Ajustes». A última tela aberta é mantida na próxima vez.
+O Amplificador de volume, o Gama do vídeo, a remoção de faixas pretas e a Lupa ficam em «Ajustes», e as 3 funções da Amazon, em «Amazon». Em um site compatível, o pop-up mostra a categoria desse site; nos demais, a última tela aberta.
 
 ■ Salvar e carregar configurações
 Em «Configurações», você pode sincronizar as configurações entre vários PCs usando a sincronização do navegador, além de exportá-las e importá-las como arquivo JSON. São salvas as configurações de todas as funções, o equalizador, os canais bloqueados, o histórico de cores e a tela exibida, e é possível levá-las para outro PC ou entre o Chrome e o Firefox. A ativação da sincronização, a conta de destino do Gemini Notebook, as informações de autenticação, o cache e a posição dos elementos na página permanecem por dispositivo. A interface está disponível em 9 idiomas (japonês, inglês, chinês〈simplificado e tradicional〉, coreano, espanhol, francês, alemão e português〈Brasil〉); ela acompanha o idioma do navegador e também pode ser escolhida ao lado do título do pop-up. Os temas claro e escuro são compatíveis.
