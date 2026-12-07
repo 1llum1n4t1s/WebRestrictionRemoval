@@ -54,6 +54,9 @@
     if (object(normalized)) return object(value) && Object.keys(value).length === Object.keys(normalized).length && Object.entries(normalized).every(([key, item]) => Object.hasOwn(value, key) && sameShapeAndValues(value[key], item));
     return value === normalized;
   };
+  // NG ワードは丸めて取り込まない。正規化で変わる値（上限超え・空行・重複など）は拒否する。
+  add(K.SEARCH_FIXER_NG_WORDS, [], (v) =>
+    Array.isArray(v) && sameShapeAndValues(v, SearchFixer.normalizeNgWords(v)), SearchFixer.normalizeNgWords);
   add(K.YOUTUBE_PLAYER_SETTINGS, SearchFixer.PLAYER_CONTROLS.DEFAULT_SETTINGS, (v) =>
     object(v) && sameShapeAndValues(v, SearchFixer.PLAYER_CONTROLS.normalizeSettings(v)),
     SearchFixer.PLAYER_CONTROLS.normalizeSettings);
@@ -84,7 +87,7 @@
   }
   /**
    * parse 済みの設定から、上書きされる内容の要約を作る（確認画面用）。表示名は呼び出し側が決める。
-   * 機能群は有効数 / 全数、ブロック済みチャンネルと色の履歴は件数。含まれない項目は出さない。
+   * 機能群は有効数 / 全数、ブロック済みチャンネル・NG ワード・色の履歴は件数。含まれない項目は出さない。
    */
   function summarize(record) {
     const items = [];
@@ -107,6 +110,7 @@
     const eqKeys = [K.VOLUME_BOOSTER_EQ_ENABLED, K.VOLUME_BOOSTER_EQ_GAINS, K.VOLUME_BOOSTER_EQ_PRESET, K.VOLUME_BOOSTER_EQ_PREAMP];
     if (eqKeys.some((key) => Object.hasOwn(record, key))) items.push({ id: "eq" });
     if (Array.isArray(record[K.SEARCH_FIXER_BLOCKED_CHANNELS])) items.push({ id: "blocked", count: record[K.SEARCH_FIXER_BLOCKED_CHANNELS].length });
+    if (Array.isArray(record[K.SEARCH_FIXER_NG_WORDS])) items.push({ id: "ngWords", count: record[K.SEARCH_FIXER_NG_WORDS].length });
     if (Array.isArray(record[K.COLOR_PICKER_HISTORY])) items.push({ id: "history", count: record[K.COLOR_PICKER_HISTORY].length });
     return items;
   }

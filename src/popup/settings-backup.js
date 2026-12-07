@@ -56,6 +56,7 @@
     if (item.id === "tune") return text("tabTune");
     if (item.id === "eq") return text("volumeEqLabel");
     if (item.id === "blocked") return `${text("sfBlockedChannelsTitle")} ${item.count}`;
+    if (item.id === "ngWords") return `${text("settingsBackupNgWords")} ${item.count}`;
     return `${text("historyTitle")} ${item.count}`;
   };
   const errorKey = { size: "settingsImportErrorSize", json: "settingsImportErrorJson", version: "settingsImportErrorVersion" };

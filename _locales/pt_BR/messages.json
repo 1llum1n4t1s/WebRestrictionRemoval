@@ -311,7 +311,7 @@
     "message": "Melhorias do YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gerencie 40 subfunções de uma vez: Shorts, ruído de busca, comentários, chat ao vivo e mais."
+    "message": "Gerencie 41 subfunções de uma vez: Shorts, ruído de busca, comentários, chat ao vivo e mais."
   },
   "instagramCleanerMaster": {
     "message": "Limpeza do Instagram"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "Desbloquear"
   },
+  "feat_sf_ngWords_label": { "message": "Palavras bloqueadas" },
+  "feat_sf_ngWords_desc": { "message": "Oculta das listas de vídeos do YouTube aqueles cujo título ou nome do canal corresponde a uma palavra bloqueada. Se o próximo vídeo da reprodução automática corresponder, ele é cancelado; no player de Shorts, os vídeos correspondentes são pulados. Não se aplica a páginas de vídeo abertas diretamente, ao próximo vídeo de uma playlist nem à versão para celular." },
+  "sfNgWordsTitle": { "message": "Palavras bloqueadas" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "Uma entrada por linha. Linhas comuns fazem correspondência parcial, sem diferenciar maiúsculas nem largura total/meia. Linhas /padrão/ são expressões regulares (sem diferenciar maiúsculas)." },
+  "sfNgWordsSave": { "message": "Salvar" },
+  "sfNgWordsSaved": { "message": "Salvo" },
+  "sfNgWordsCount": { "message": "Entradas: $TOTAL$ (regex: $REGEX$)", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "Linha $LINE$: expressão regular inválida.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "Linha $LINE$: esta expressão regular pode travar a página.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "Linhas demais. O máximo é $MAX$.", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "A linha $LINE$ é longa demais.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "A lista inteira é longa demais." },
+  "settingsBackupNgWords": { "message": "Palavras bloqueadas" },
   "feat_sf_reel_label": {
     "message": "Prateleira horizontal de Shorts"
   },

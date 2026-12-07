@@ -311,7 +311,7 @@
     "message": "YouTube 加強功能"
   },
   "searchFixerMasterDesc": {
-    "message": "一次管理 40 項子功能：Shorts、搜尋雜訊、留言、直播聊天等。"
+    "message": "一次管理 41 項子功能：Shorts、搜尋雜訊、留言、直播聊天等。"
   },
   "instagramCleanerMaster": {
     "message": "Instagram 清理器"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "解除封鎖"
   },
+  "feat_sf_ngWords_label": { "message": "封鎖字詞" },
+  "feat_sf_ngWords_desc": { "message": "從 YouTube 影片清單中隱藏標題或頻道名稱符合封鎖字詞的影片。如果自動播放的下一部影片符合，將取消播放；在 Shorts 播放畫面中會跳到下一部。直接開啟的觀看頁面、播放清單的下一部影片，以及行動版不在範圍內。" },
+  "sfNgWordsTitle": { "message": "封鎖字詞" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "每行一筆。一般行採部分比對，不區分大小寫與全形半形。/模式/ 行為正規表示式（不區分大小寫）。" },
+  "sfNgWordsSave": { "message": "儲存" },
+  "sfNgWordsSaved": { "message": "已儲存" },
+  "sfNgWordsCount": { "message": "共 $TOTAL$ 筆（正規表示式 $REGEX$ 筆）", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "第 $LINE$ 行：正規表示式無效。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "第 $LINE$ 行：此正規表示式可能造成頁面當住。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "行數過多，最多 $MAX$ 行。", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "第 $LINE$ 行過長。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "整體內容過長。" },
+  "settingsBackupNgWords": { "message": "封鎖字詞" },
   "feat_sf_reel_label": {
     "message": "Shorts 橫向區塊"
   },

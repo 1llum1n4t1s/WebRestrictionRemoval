@@ -311,7 +311,7 @@
     "message": "Mejoras de YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gestiona 40 subfunciones a la vez: Shorts, ruido de búsqueda, comentarios, chat en directo y más."
+    "message": "Gestiona 41 subfunciones a la vez: Shorts, ruido de búsqueda, comentarios, chat en directo y más."
   },
   "instagramCleanerMaster": {
     "message": "Limpiador de Instagram"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "Desbloquear"
   },
+  "feat_sf_ngWords_label": { "message": "Palabras bloqueadas" },
+  "feat_sf_ngWords_desc": { "message": "Oculta de las listas de videos de YouTube aquellos cuyo título o nombre de canal coincida con una palabra bloqueada. Si el siguiente video de la reproducción automática coincide, se cancela; en el reproductor de Shorts, los videos coincidentes se saltan. No se aplica a páginas de reproducción abiertas directamente, al siguiente video de una lista de reproducción ni a la versión móvil." },
+  "sfNgWordsTitle": { "message": "Palabras bloqueadas" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "Una entrada por línea. Las líneas normales buscan coincidencias parciales sin distinguir mayúsculas ni ancho completo/medio. Las líneas /patrón/ son expresiones regulares (sin distinguir mayúsculas)." },
+  "sfNgWordsSave": { "message": "Guardar" },
+  "sfNgWordsSaved": { "message": "Guardado" },
+  "sfNgWordsCount": { "message": "Entradas: $TOTAL$ (regex: $REGEX$)", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "Línea $LINE$: expresión regular no válida.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "Línea $LINE$: esta expresión regular podría bloquear la página.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "Demasiadas líneas. El máximo es $MAX$.", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "La línea $LINE$ es demasiado larga.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "La lista completa es demasiado larga." },
+  "settingsBackupNgWords": { "message": "Palabras bloqueadas" },
   "feat_sf_reel_label": {
     "message": "Estante horizontal de Shorts"
   },

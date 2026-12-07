@@ -27,6 +27,7 @@
     K.VOLUME_BOOSTER_ANTI_CLIP_ENABLED, K.VOLUME_BOOSTER_NIGHT_MODE_ENABLED,
     K.VOLUME_BOOSTER_BASS_CUT_ENABLED, K.VOLUME_BOOSTER_MUTED_ENABLED,
     K.LOUPE_ZOOM, K.LOUPE_SIZE, K.COLOR_PICKER_DEFAULT_FORMAT, K.COLOR_PICKER_HEX_HASH,
+    K.SEARCH_FIXER_NG_WORDS,
   ])];
   const keys = [K.YOUTUBE_PLAYER_SETTINGS, ...scalarKeys, ...features.keys(), ...eqKeys, K.SEARCH_FIXER_BLOCKED_CHANNELS];
   // 同期でも popup / バックアップと同じ値域を守る。型だけ正しくても範囲外の値は受け入れない。
@@ -38,13 +39,15 @@
     [K.VIDEO_FILL_MODE, VideoFill.normalizeMode], [K.VIDEO_FILL_TARGET, VideoFill.normalizeTarget],
     [K.LOUPE_ZOOM, Loupe.validateZoom], [K.LOUPE_SIZE, Loupe.clampSize],
     [K.COLOR_PICKER_DEFAULT_FORMAT, ColorPicker.normalizeFormat],
+    [K.SEARCH_FIXER_NG_WORDS, SearchFixer.normalizeNgWords],
   ]);
   const normalizeScalar = (id, value) => scalarNormalizers.has(id)
     ? scalarNormalizers.get(id)(value) : id === K.COLOR_PICKER_HEX_HASH ? value !== false : value === true;
   const validScalar = (id, value) => id === K.WIKIPEDIA_APPEARANCE
     ? WikipediaReader.isValidAppearance(value)
     : scalarNormalizers.has(id)
-    ? value === normalizeScalar(id, value) : typeof value === "boolean";
+    // 配列の項目（NG ワード）は正規化が新しい配列を返すので、参照ではなく内容で比べる。
+    ? equal(value, normalizeScalar(id, value)) : typeof value === "boolean";
   const fixedBuckets = new Map(scalarKeys.map((key) => [key, key]));
   fixedBuckets.set(EQ, EQ);
   for (const group of playerGroups) fixedBuckets.set(playerPrefix + group, playerPrefix + group);

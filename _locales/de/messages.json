@@ -311,7 +311,7 @@
     "message": "YouTube-Erweiterungen"
   },
   "searchFixerMasterDesc": {
-    "message": "40 Unterfunktionen gesammelt verwalten: Shorts, Suchrauschen, Kommentare, Live-Chat und mehr."
+    "message": "41 Unterfunktionen gesammelt verwalten: Shorts, Suchrauschen, Kommentare, Live-Chat und mehr."
   },
   "instagramCleanerMaster": {
     "message": "Instagram-Aufräumer"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "Entsperren"
   },
+  "feat_sf_ngWords_label": { "message": "Sperrwörter" },
+  "feat_sf_ngWords_desc": { "message": "Videos, deren Titel oder Kanalname zu einem Sperrwort passt, aus den YouTube-Videolisten ausblenden. Passt das nächste Autoplay-Video, wird es abgebrochen; im Shorts-Player werden passende Videos übersprungen. Direkt geöffnete Wiedergabeseiten, das nächste Video in einer Playlist und die mobile Version sind ausgenommen." },
+  "sfNgWordsTitle": { "message": "Sperrwörter" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "Ein Eintrag pro Zeile. Normale Zeilen treffen Teiltexte, ohne Groß-/Kleinschreibung und volle/halbe Zeichenbreite zu unterscheiden. /Muster/-Zeilen sind reguläre Ausdrücke (ohne Unterscheidung der Groß-/Kleinschreibung)." },
+  "sfNgWordsSave": { "message": "Speichern" },
+  "sfNgWordsSaved": { "message": "Gespeichert" },
+  "sfNgWordsCount": { "message": "Einträge: $TOTAL$ (Regex: $REGEX$)", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "Zeile $LINE$: ungültiger regulärer Ausdruck.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "Zeile $LINE$: Dieser reguläre Ausdruck könnte die Seite einfrieren.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "Zu viele Zeilen. Maximal $MAX$.", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "Zeile $LINE$ ist zu lang.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "Die Liste ist insgesamt zu lang." },
+  "settingsBackupNgWords": { "message": "Sperrwörter" },
   "feat_sf_reel_label": {
     "message": "Horizontales Shorts-Regal"
   },

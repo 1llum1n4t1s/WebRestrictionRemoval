@@ -33,6 +33,7 @@ const fixture = (kind, { runtimeId = "extension", inline = true } = {}) => {
     style: { getPropertyValue: (k) => values.get(k)?.[0] || "",
       getPropertyPriority: (k) => values.get(k)?.[1] || "",
       setProperty: (k, v, p) => values.set(k, [v, p]), removeProperty: (k) => values.delete(k) },
+    hasAttribute: () => false,
     addEventListener: (name, fn, options) => listeners.push({ name, fn, signal: options.signal }) };
   let resolveInitial, change, message, requests = 0, scans = 0, controllers = 0, parses = 0, observer, raf, host;
   const events = {};

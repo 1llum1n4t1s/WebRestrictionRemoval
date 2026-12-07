@@ -311,7 +311,7 @@
     "message": "YouTube 기능 확장"
   },
   "searchFixerMasterDesc": {
-    "message": "Shorts, 검색 잡음, 댓글, 라이브 채팅 등 하위 기능 40개를 한 번에 관리합니다."
+    "message": "Shorts, 검색 잡음, 댓글, 라이브 채팅 등 하위 기능 41개를 한 번에 관리합니다."
   },
   "instagramCleanerMaster": {
     "message": "Instagram 클리너"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "차단 해제"
   },
+  "feat_sf_ngWords_label": { "message": "차단 단어" },
+  "feat_sf_ngWords_desc": { "message": "제목이나 채널 이름이 차단 단어와 일치하는 영상을 YouTube 목록에서 숨깁니다. 자동재생의 다음 영상이 일치하면 취소하고, Shorts 재생 화면에서는 일치하는 영상을 다음으로 넘깁니다. 직접 연 시청 페이지, 재생목록의 다음 영상, 모바일 버전은 대상이 아닙니다." },
+  "sfNgWordsTitle": { "message": "차단 단어" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "한 줄에 하나씩 입력합니다. 일반 줄은 대소문자와 전각/반각을 구분하지 않는 부분 일치입니다. /패턴/ 줄은 정규식입니다(대소문자 구분 안 함)." },
+  "sfNgWordsSave": { "message": "저장" },
+  "sfNgWordsSaved": { "message": "저장했습니다" },
+  "sfNgWordsCount": { "message": "등록 $TOTAL$개 (정규식 $REGEX$개)", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "$LINE$번째 줄: 잘못된 정규식입니다.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "$LINE$번째 줄: 페이지가 멈출 수 있는 정규식입니다.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "줄이 너무 많습니다. 최대 $MAX$줄입니다.", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "$LINE$번째 줄이 너무 깁니다.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "전체 내용이 너무 깁니다." },
+  "settingsBackupNgWords": { "message": "차단 단어" },
   "feat_sf_reel_label": {
     "message": "Shorts 가로 선반"
   },

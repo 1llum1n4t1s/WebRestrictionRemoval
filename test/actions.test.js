@@ -649,7 +649,7 @@ describe("SearchFixer.FEATURES categories", () => {
   const allIn = (keys, category) => Object.fromEntries(keys.map((key) => [key, category]));
 
   for (const [name, category, keys] of [
-    ["the video filters", "video_filter", ["playlist", "mix", "shortsBtn", "live", "membersOnly", "watched", "removeShortsShelf", "removeFeedSections", "channelBlocklist"]],
+    ["the video filters", "video_filter", ["playlist", "mix", "shortsBtn", "live", "membersOnly", "watched", "removeShortsShelf", "removeFeedSections", "channelBlocklist", "ngWords"]],
     ["the search-result-only features", "search_only", ["shelf", "cardList", "course", "channel", "reel", "secondary", "chapter", "verified", "artist", "demoteUnmatched", "highlightThumb", "searchGrid", "removeShortsChip"]],
     ["the watch page features", "watch_page", ["hideComments", "hideLiveChat", "redirectShortsUrl", "playlistReverse", "gameCrop", "broadcastClock"]],
     ["removeShortsSidebar", "menu_ui", ["removeShortsSidebar"]],
@@ -666,6 +666,63 @@ describe("SearchFixer.FEATURES categories", () => {
 
   it("broadcastClock can be turned on", () => {
     assert.equal(G.SearchFixer.mergeFeatures({ broadcastClock: true }).broadcastClock, true);
+  });
+});
+
+describe("SearchFixer NG words", () => {
+  const { normalizeNgWords, compileNgWords, matchesNgWords } = G.SearchFixer;
+  const matches = (lines, text) => matchesNgWords(compileNgWords(lines), text);
+
+  it("matches full-width and case variants", () => {
+    assert.equal(matches(["apex"], "ＡＰＥＸ ランク配信"), true);
+    assert.equal(matches(["ＶＡＬＯＲＡＮＴ"], "valorant highlights"), true);
+    assert.equal(matches(["/apex/"], "ＡＰＥＸ"), true);
+    assert.equal(matches(["splatoon"], "Minecraft"), false);
+  });
+
+  it("allows only the i, m, s and u flags and reports raw line numbers", () => {
+    const result = compileNgWords(["/a/imsu", "", "/a/g", "/a/y", "/(/", "/(a+)+/", "/a/ii"]);
+    assert.equal(result.regex.length, 1);
+    assert.deepStrictEqual(result.errors, [
+      { line: 3, reason: "invalid" }, { line: 4, reason: "invalid" }, { line: 5, reason: "invalid" },
+      { line: 6, reason: "unsafe" }, { line: 7, reason: "invalid" },
+    ]);
+  });
+
+  it("rejects the typical catastrophic forms and backreferences", () => {
+    for (const line of ["/(a+)+/", "/(.*)*/", "/(a|a)*/", "/((a+))+/", "/(a+){2,}/", "/(a)\\1/", "/(?<x>a)\\k<x>/",
+      "/(a+){10}b/", "/((a*)b){2}/", "/.*a.*b.+c.*/"]) {
+      assert.deepStrictEqual(compileNgWords([line]).errors, [{ line: 1, reason: "unsafe" }], line);
+    }
+  });
+
+  it("accepts ordinary patterns", () => {
+    const lines = ["/(apex|valorant)/", "/スプラ(トゥーン)?/", "/(?:ver\\.)?\\d+/", "/(apex|valorant)?/", "/(\\d{3})+/", "/[(a+)]+/", "/\\(a+\\)+/", "/a\\\\1/",
+      "/apex.*ranked.*/", "/(?:ver\\.)?\\d{2}/", "/(apex|valorant){2}/", "/.*a.*b.*\\.*[.*]/"];
+    const result = compileNgWords(lines);
+    assert.deepStrictEqual(result.errors, []);
+    assert.equal(result.regex.length, lines.length);
+  });
+
+  it("trims, drops invalid entries and duplicates, and caps lines and line length", () => {
+    assert.deepStrictEqual(normalizeNgWords([" apex ", "", 1, "apex", "x".repeat(201), "APEX"]), ["apex", "APEX"]);
+    assert.deepStrictEqual(normalizeNgWords("apex"), []);
+    assert.equal(normalizeNgWords(Array.from({ length: 301 }, (_, i) => `${i}`)).length, 300);
+  });
+
+  it("caps the JSON byte size and is idempotent", () => {
+    const once = normalizeNgWords(Array.from({ length: 300 }, (_, i) => `ゲーム実況${i}`));
+    const bytes = Buffer.byteLength(JSON.stringify(once));
+    assert.equal(bytes <= 6000 && bytes > 5970, true, String(bytes));
+    assert.deepStrictEqual(normalizeNgWords(once), once);
+  });
+
+  it("counts <, U+2028 and U+2029 as six bytes like storage.sync", () => {
+    for (const char of ["<", String.fromCodePoint(0x2028), String.fromCodePoint(0x2029)]) {
+      // 1 行 = 引用符 2 + 数字 2 + 6 バイト × 100 とカンマ。9 行で 5450、10 行目で 6000 を超える。
+      const lines = Array.from({ length: 20 }, (_, i) => `${10 + i}${char.repeat(100)}z`);
+      assert.equal(normalizeNgWords(lines).length, 9, char.codePointAt(0).toString(16));
+    }
   });
 });
 
@@ -970,7 +1027,7 @@ describe("SearchFixer.DEFAULT_FEATURES imageDownload", () => {
 
 // 件数を増減した場合はこことドキュメントを同時更新する。
 describe("FEATURES counts (drift against the documents)", () => {
-  for (const [name, count] of [["SearchFixer", 40], ["InstagramCleaner", 12], ["TikTokCleaner", 3], ["XCleaner", 10]]) {
+  for (const [name, count] of [["SearchFixer", 41], ["InstagramCleaner", 12], ["TikTokCleaner", 3], ["XCleaner", 10]]) {
     it(`${name} has ${count}`, () => {
       assert.equal(G[name].FEATURES.length, count);
     });

@@ -12,7 +12,7 @@ The interface follows your browser's UI language (9 languages: English, Japanese
 
 | Feature | Description |
 |---------|-------------|
-| 🧹 **YouTube Enhancements** | Shorts removal / hide comments / hide live chat / subscriptions-as-grid / broadcast-time overlay (show original air time on stream archives) / hide channels from other countries / reduce live latency / quality, speed, and volume selection / reverse playlist playback / game-screen zoom / send to Gemini Notebook and more — **40 sub-features** |
+| 🧹 **YouTube Enhancements** | Shorts removal / hide comments / hide live chat / subscriptions-as-grid / broadcast-time overlay (show original air time on stream archives) / hide channels from other countries / reduce live latency / quality, speed, and volume selection / reverse playlist playback / game-screen zoom / send to Gemini Notebook / blocked words (hide listed videos whose title or channel name matches) and more — **41 sub-features** |
 | 🐦 **X cleaner** | Hide the right pane (widening the timeline into it) / trends / who to follow / promoted posts / Premium upsells / Grok / engagement counts + open Home on "Following" + save post images in original quality (**10 sub-features**) |
 | 📦 **Amazon Subscribe & Save monthly total** | Shows unit price × quantity totals, including future deliveries whose prices are not listed. Retrieves current subscription prices and labels reference totals; previous-order prices are identified when used as a fallback. Legacy monthly pages remain supported |
 | 🏆 **Amazon jump-to-ranking button** | Consolidates Bestsellers links from the product detail section, one-click jump to the most specific subcategory |
@@ -49,7 +49,7 @@ Search for **"Vuora"** on [addons.mozilla.org](https://addons.mozilla.org/).
 
 1. Click the toolbar icon to open the popup.
 2. **Turn ON only the master toggles you need** (everything is OFF by default).
-3. Tune each feature in the popup (the 40 YouTube Enhancements sub-features, Volume Booster slider, etc.).
+3. Tune each feature in the popup (the 41 YouTube Enhancements sub-features, Volume Booster slider, etc.).
 4. Settings are persisted across sessions.
 
 The YouTube watch-page category includes live-latency reduction and controls for quality, playback speed, and player volume. When enabled, quality, volume, and speed can be selected in the shared overlay; speed choices range from 0.25 to 2 times. Other settings appear in a collapsible section, with detailed live-latency settings below. Assign shortcuts in your browser's extension settings.
@@ -62,7 +62,7 @@ Use the category dropdown at the top to switch between ten tabs. On a supported 
 
 - **Tune**: Audio / Video features and their settings
 - **Amazon**: Amazon features and their settings
-- **YouTube**: 40 YouTube Enhancements sub-features
+- **YouTube**: 41 YouTube Enhancements sub-features
 - **X**: 10 X cleaner sub-features
 - **Instagram**: 12 Instagram cleaner sub-features
 - **TikTok**: 3 TikTok cleaner sub-features
@@ -122,6 +122,6 @@ LLM-oriented working conventions are in [AGENTS.md](AGENTS.md), and the design s
 
 ## Export and import settings
 
-Open **Settings** to enable browser settings sync or export/import a JSON file. The file includes all feature settings, EQ, blocked channels, color history and selected tabs, and can be transferred between Chrome and Firefox. Import overwrites the entries included in the file and preserves missing entries.
+Open **Settings** to enable browser settings sync or export/import a JSON file. The file includes all feature settings, EQ, blocked channels, blocked words, color history and selected tabs, and can be transferred between Chrome and Firefox. Import overwrites the entries included in the file and preserves missing entries.
 
 Sync on/off, Gemini Notebook destination accounts, authentication, caches and on-site overlay positions remain on each device. Imported feature settings sync to other PCs when sync is on. Invalid files and files larger than 5 MB are rejected.

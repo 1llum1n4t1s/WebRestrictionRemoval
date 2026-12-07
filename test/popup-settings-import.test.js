@@ -12,7 +12,7 @@ const SOURCE = fs.readFileSync(path.join(__dirname, "..", "src", "popup", "setti
 const file = (settings) => JSON.stringify({ format: "vuora-settings", version: 1, settings });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const setup = ({ send = () => Promise.resolve({ ok: true }) } = {}) => {
+const setup = ({ send = () => Promise.resolve({ ok: true }), getMessage = (key) => key } = {}) => {
   const handlers = {};
   const element = (id) => ({
     id, hidden: true, disabled: false, textContent: "", value: "", files: [], focused: 0,
@@ -27,7 +27,7 @@ const setup = ({ send = () => Promise.resolve({ ok: true }) } = {}) => {
   const context = vm.createContext({
     document: { getElementById: (id) => els[id] },
     sessionStorage: { getItem: (k) => stored[k] ?? null, setItem: (k, v) => { stored[k] = v; } },
-    chrome: { i18n: { getMessage: (key) => key }, runtime: { sendMessage: (message) => { sent.push(message); return send(message); } } },
+    chrome: { i18n: { getMessage }, runtime: { sendMessage: (message) => { sent.push(message); return send(message); } } },
     location: { reload: () => { reloads += 1; } },
     Actions: G.Actions, SettingsBackup: globalThis.SettingsBackup,
   });
@@ -46,6 +46,12 @@ describe("the settings import confirmation", () => {
     const s = setup();
     await s.choose(valid);
     assert.deepEqual([s.els.settingsImportConfirm.hidden, s.sent.length, s.els.settingsImportConfirmText.textContent.length > 0], [false, 0, true]);
+  });
+
+  it("the NG word count is shown with its own label", async () => {
+    const s = setup({ getMessage: (key, subs) => (subs?.length ? `${key}(${[].concat(subs).join("|")})` : key) });
+    await s.choose(file({ [G.StorageKeys.SEARCH_FIXER_NG_WORDS]: ["APEX", "VALORANT"] }));
+    assert.equal(s.els.settingsImportConfirmText.textContent, "settingsImportConfirm(1|settingsBackupNgWords 2)");
   });
 
   it("cancel changes nothing", async () => {

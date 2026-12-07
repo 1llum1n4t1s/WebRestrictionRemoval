@@ -1,6 +1,6 @@
 # Privacy Policy — Vuora
 
-Last updated: December 3, 2026
+Last updated: December 7, 2026
 
 ## Introduction
 
@@ -14,10 +14,11 @@ Except for a contact form you submit yourself, the Extension does not collect an
 
 The Extension stores the following settings on the user's device (`chrome.storage.local`). See Exception 4 for optional settings sync:
 
-- **`searchFixerEnabled`** (boolean): master toggle for the YouTube Enhancements (parent of all 40 sub-features including Shorts removal, comment hiding, live-chat hiding, and subscriptions enhancements).
-- **`searchFixerFeatures`** (object): on/off state of each of the 40 YouTube Enhancements sub-features (Shorts removal / search-result noise / video-attribute filtering / highlight / watch-page cleanup including comment & live-chat hiding / layout / subscriptions enhancements).
+- **`searchFixerEnabled`** (boolean): master toggle for the YouTube Enhancements (parent of all 41 sub-features including Shorts removal, comment hiding, live-chat hiding, and subscriptions enhancements).
+- **`searchFixerFeatures`** (object): on/off state of each of the 41 YouTube Enhancements sub-features (Shorts removal / search-result noise / video-attribute filtering / highlight / watch-page cleanup including comment & live-chat hiding / layout / subscriptions enhancements).
 - **`searchFixerGridItems`** (number): YouTube home grid column count (0=auto / 4 / 5 / 6).
 - **`searchFixerBlockedChannels`** (array): the list of channels (handle or channel ID, plus display name) blocked via the channel-blocklist feature. Channels are registered with a button next to the channel name in search results; once blocked, their videos are removed from search results as well as YouTube feed pages (home, subscriptions, trending, etc.). Stored on-device by default; included in optional settings sync (Exception 4).
+- **`searchFixerNgWords`** (array of strings, up to 300 lines): the words and regular expressions you type and save under "Blocked words". While enabled, they are only compared on your device with video titles and channel names (including the heading of the official panel in search results) on YouTube pages; the compared text is neither stored nor sent. Stored on-device by default; included in optional settings sync (Exception 4).
 - **`amazonDeliveryTotalEnabled`** (boolean): whether the Subscribe & Save monthly-total feature on the Amazon recurring-delivery page is enabled.
 - **`amazonRankingJumpEnabled`** (boolean): whether the "Go to this product's ranking" button on Amazon product pages is enabled. Default OFF.
 - **`instagramCleanerEnabled`** (boolean): whether the Instagram cleaner is enabled.
@@ -63,7 +64,7 @@ When the YouTube Enhancements sub-feature "Show game-screen zoom button" (`gameC
 
 ## Settings file export and import
 
-Only when you operate the controls in **Settings**, the Extension saves feature settings, EQ, blocked channels, color history and selected tabs as a JSON file on your device, or imports a file you choose. Authentication, destination accounts, caches, sync on/off and on-site overlay positions are excluded. The Memo tab's note (ciphertext and key) is not included in the file. The file is not sent to the developer or an external server. When settings sync is on, imported entries covered by Exception 4 are saved to the browser sync service.
+Only when you operate the controls in **Settings**, the Extension saves feature settings, EQ, blocked channels, blocked words, color history and selected tabs as a JSON file on your device, or imports a file you choose. Authentication, destination accounts, caches, sync on/off and on-site overlay positions are excluded. The Memo tab's note (ciphertext and key) is not included in the file. The file is not sent to the developer or an external server. When settings sync is on, imported entries covered by Exception 4 are saved to the browser sync service.
 
 ## Tab audio access
 
@@ -122,7 +123,7 @@ On first use, the six-digit code delivered by email is sent to Kagayoi Support t
 
 ### Exception 4: Settings sync across PCs
 
-“Sync settings across PCs” is OFF by default. When enabled on each PC, feature toggles, sub-features, audio/equalizer, video/loupe settings, blocked channels, and color copy format are stored in the browser’s storage.sync. If browser sync is enabled, the browser provider (Google for Chrome, Mozilla for Firefox) shares them with PCs using the same browser and account. Nothing is sent to the developer’s server. Authentication, destination accounts, account caches, color history, selected popup tabs, HUD positions, browsing URLs, page content, audio, and images are excluded. Update timestamps, logical counters, a randomly generated extension device ID, and deletion records are also synced to resolve conflicts. The ID is not derived from hardware names or account information and is not used for advertising or analytics. The opt-in switch and applied-state bookkeeping remain local. Turning sync off stops this PC from sending or applying settings, but does not delete data already in browser sync storage.
+“Sync settings across PCs” is OFF by default. When enabled on each PC, feature toggles, sub-features, audio/equalizer, video/loupe settings, blocked channels, blocked words, and color copy format are stored in the browser’s storage.sync. If browser sync is enabled, the browser provider (Google for Chrome, Mozilla for Firefox) shares them with PCs using the same browser and account. Nothing is sent to the developer’s server. Authentication, destination accounts, account caches, color history, selected popup tabs, HUD positions, browsing URLs, page content, audio, and images are excluded. Update timestamps, logical counters, a randomly generated extension device ID, and deletion records are also synced to resolve conflicts. The ID is not derived from hardware names or account information and is not used for advertising or analytics. The opt-in switch and applied-state bookkeeping remain local. Turning sync off stops this PC from sending or applying settings, but does not delete data already in browser sync storage.
 
 While this settings sync is ON, the Memo tab's note is synced as well. It is stored in `storage.sync` as ciphertext encrypted with AES-256-GCM, together with the encryption key (a random 256-bit key), key ID, revision, and update stamp (key prefix `vuora.memo.v1.`; split into several chunks because of quota limits). **Because the key is stored in the same sync location, anyone with access to the browser provider account (the Google account for Chrome) can decrypt and read the note.** The key is synced only while settings sync is ON; while it is OFF, neither ciphertext nor key is sent. On-device encryption only keeps stored data from being read directly as plaintext. Nothing is sent to the developer's server. On a sync conflict the newer update wins, the losing side's ciphertext is kept aside on the device, and you choose "Append" or "Discard". If sending fails or exceeds the quota, the on-device copy is kept and the status is shown. The update stamp includes a timestamp and logical counter for conflict resolution, plus the random device ID described above. Turning settings sync off does not delete the note's ciphertext and key already in browser sync storage.
 

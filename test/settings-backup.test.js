@@ -581,6 +581,23 @@ describe("SettingsBackup.stringify", () => {
   });
 });
 
+describe("SettingsBackup NG words", () => {
+  const key = G.StorageKeys.SEARCH_FIXER_NG_WORDS;
+
+  it("round-trips the array and reports its count", () => {
+    const record = B.parse(B.stringify({ [key]: ["apex", "/foo/i"] }, "1.0.0"));
+    assert.deepEqual(record[key], ["apex", "/foo/i"]);
+    assert.deepEqual(B.summarize({ [key]: record[key] }), [{ id: "ngWords", count: 2 }]);
+  });
+
+  it("rejects values that normalization would change", () => {
+    const tooMany = Array.from({ length: G.SearchFixer.NG_WORDS_MAX_LINES + 1 }, (_, i) => `${i}`);
+    for (const value of ["apex", [1], [""], [" a "], ["a", "a"], tooMany]) {
+      assert.throws(() => B.parse(file({ [key]: value })), rejected);
+    }
+  });
+});
+
 describe("SettingsBackup.diagnose", () => {
   it("splits the failure kinds", () => {
     assert.deepEqual(

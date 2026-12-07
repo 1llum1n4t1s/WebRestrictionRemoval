@@ -191,6 +191,13 @@ describe("onInstalled", () => {
       });
     });
 
+    // 同期ではリスト全体が 1 レコードなので、空の既定値を書くと他端末の登録を消す。
+    it("an update writes nothing to an unset NG word list", async () => {
+      const h = await loadBackground();
+      await install(h);
+      assert.equal(K.SEARCH_FIXER_NG_WORDS in h.data, false);
+    });
+
     it("existing values are kept whatever their type", async () => {
       const h = await loadBackground({ data: { [K.LOUPE_ENABLED]: true, [K.SEARCH_FIXER_GRID_ITEMS]: 5, [K.VIDEO_GAMMA_ENABLED]: "yes" } });
       await install(h);

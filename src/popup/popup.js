@@ -267,6 +267,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   let blockedChannelsRevision = 0;
   let blockedChannelsRequestSequence = 0;
   let blockedChannelsAppliedSequence = 0;
+  /** NG ワードの保存済みの値と、入力欄を最後に保存値と揃えたときの本文（未編集の判定に使う）。 */
+  let savedNgWords = [];
+  let ngWordsBaseText = "";
+  let ngWordsRevision = 0;
+  let ngWordsSaving = false;
   /** @type {Map<string, (subId: string) => void>} 親タブ id → 保存済みサブタブ id を選び直す関数。
    *  サブタブ DOM の構築は storage 取得より先に走るため、復元は storage 読み込み後に
    *  このレジストリ経由で行う（見つからない id は無視して先頭のままにする）。 */
@@ -303,6 +308,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     StorageKeys.YOUTUBE_PLAYER_SETTINGS,
     StorageKeys.SEARCH_FIXER_GRID_ITEMS,
     StorageKeys.SEARCH_FIXER_BLOCKED_CHANNELS,
+    StorageKeys.SEARCH_FIXER_NG_WORDS,
     StorageKeys.AMAZON_DELIVERY_TOTAL_ENABLED,
     StorageKeys.AMAZON_RANKING_JUMP_ENABLED,
     StorageKeys.AMAZON_MERCHANT_INFO_ENABLED,
@@ -465,6 +471,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $gridItemsSelect.value = String(SearchFixer.clampGridItems(stored[StorageKeys.SEARCH_FIXER_GRID_ITEMS]));
   blockedChannels = SearchFixer.normalizeBlockedChannels(stored[StorageKeys.SEARCH_FIXER_BLOCKED_CHANNELS]);
   renderBlockedChannels();
+  applyStoredNgWords(stored[StorageKeys.SEARCH_FIXER_NG_WORDS]);
 
   restoreFeatureInputs(igFeatureInputs, InstagramCleaner, stored[StorageKeys.INSTAGRAM_CLEANER_FEATURES]);
 
@@ -940,6 +947,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         changes[StorageKeys.SEARCH_FIXER_BLOCKED_CHANNELS].newValue
       );
       renderBlockedChannels();
+    }
+    if (changes[StorageKeys.SEARCH_FIXER_NG_WORDS]) {
+      applyStoredNgWords(changes[StorageKeys.SEARCH_FIXER_NG_WORDS].newValue);
     }
     if (changes[StorageKeys.LOUPE_ENABLED]) {
       $loupeToggle.checked = changes[StorageKeys.LOUPE_ENABLED].newValue === true;
@@ -1612,6 +1622,138 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /**
+   * 動画フィルタカテゴリの末尾に置く NG ワードの入力欄を構築する。
+   * 保存値の反映は stored 読込後の applyStoredNgWords() が行う。
+   */
+  function _buildNgWordsEditor(listEl) {
+    const box = document.createElement("div");
+    box.className = "blocked-box";
+
+    const head = document.createElement("div");
+    head.className = "blocked-head";
+    const title = document.createElement("label");
+    title.className = "blocked-title";
+    title.setAttribute("for", "ngWordsInput");
+    title.textContent = i18n("sfNgWordsTitle");
+    const count = document.createElement("span");
+    count.className = "blocked-count";
+    count.id = "ngWordsCount";
+    head.append(title, count);
+
+    const input = document.createElement("textarea");
+    input.className = "ng-words-input";
+    input.id = "ngWordsInput";
+    input.rows = 6;
+    input.spellcheck = false;
+    input.setAttribute("wrap", "off");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("aria-describedby", "ngWordsHelp ngWordsStatus");
+    input.placeholder = i18n("sfNgWordsPlaceholder");
+    input.addEventListener("input", () => refreshNgWordsEditor());
+
+    const help = document.createElement("p");
+    help.className = "ng-words-help";
+    help.id = "ngWordsHelp";
+    help.textContent = i18n("sfNgWordsHelp");
+
+    const status = document.createElement("p");
+    status.className = "ng-words-status";
+    status.id = "ngWordsStatus";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "ng-words-save";
+    save.id = "ngWordsSave";
+    save.textContent = i18n("sfNgWordsSave");
+    save.disabled = true;
+    save.addEventListener("click", () => saveNgWords());
+
+    box.append(head, input, help, status, save);
+    listEl.appendChild(box);
+  }
+
+  /**
+   * 入力欄の本文を、保存する配列・正規表現の数・保存できない理由に分ける。
+   * normalizeNgWords は上限超過の行を黙って捨てるので、ここで先に判定する。
+   */
+  function checkNgWords(text) {
+    const raw = text.split("\n");
+    const lines = [...new Set(raw.map((line) => line.trim()).filter(Boolean))];
+    const errors = SearchFixer.compileNgWords(raw).errors.map(({ line, reason }) =>
+      i18n(reason === "unsafe" ? "sfNgWordsErrUnsafe" : "sfNgWordsErrInvalid", String(line)));
+    raw.forEach((line, index) => {
+      if (line.trim().length > SearchFixer.NG_WORDS_MAX_LINE_LENGTH) errors.push(i18n("sfNgWordsErrTooLong", String(index + 1)));
+    });
+    if (lines.length > SearchFixer.NG_WORDS_MAX_LINES) errors.push(i18n("sfNgWordsErrTooMany", String(SearchFixer.NG_WORDS_MAX_LINES)));
+    // 行数・行長の超過分を除いても削られるなら、総バイト数の超過。
+    const sized = lines.filter((line) => line.length <= SearchFixer.NG_WORDS_MAX_LINE_LENGTH)
+      .slice(0, SearchFixer.NG_WORDS_MAX_LINES);
+    if (SearchFixer.normalizeNgWords(sized).length < sized.length) errors.push(i18n("sfNgWordsErrBytes"));
+    return { lines, regexCount: SearchFixer.compileNgWords(lines).regex.length, errors };
+  }
+
+  /** 件数・エラー・保存ボタンを入力欄の本文に合わせる。message はエラーが無いときに出す結果の通知。 */
+  function refreshNgWordsEditor(message = "") {
+    const input = document.getElementById("ngWordsInput");
+    if (!input) return;
+    const { lines, regexCount, errors } = checkNgWords(input.value ?? "");
+    document.getElementById("ngWordsCount").textContent = i18n("sfNgWordsCount", String(lines.length), String(regexCount));
+    input.setAttribute("aria-invalid", String(errors.length > 0));
+    const status = document.getElementById("ngWordsStatus");
+    // 行ごとのエラーは先頭の数件だけ出す。同じ内容は書き直さない（読み上げの繰り返しを避ける）。
+    const text = errors.length > 0 ? errors.slice(0, 5).join("\n") : message;
+    if (status.textContent !== text) status.textContent = text;
+    status.classList.toggle("is-error", errors.length > 0);
+    document.getElementById("ngWordsSave").disabled =
+      ngWordsSaving || errors.length > 0 || JSON.stringify(lines) === JSON.stringify(savedNgWords);
+  }
+
+  /** 保存値を取り込む。入力欄は、未保存の編集が無いときだけ書き換える。 */
+  function applyStoredNgWords(value) {
+    ngWordsRevision += 1;
+    savedNgWords = SearchFixer.normalizeNgWords(value);
+    const input = document.getElementById("ngWordsInput");
+    if (!input) return;
+    const current = input.value ?? "";
+    if (JSON.stringify(checkNgWords(current).lines) === JSON.stringify(savedNgWords)) {
+      ngWordsBaseText = current;
+    } else if (!ngWordsSaving && current === ngWordsBaseText) {
+      input.value = ngWordsBaseText = savedNgWords.join("\n");
+    }
+    refreshNgWordsEditor();
+  }
+
+  /** 「保存」ボタン。background の保存キューで書き込む。 */
+  async function saveNgWords() {
+    const input = document.getElementById("ngWordsInput");
+    const submitted = input.value;
+    const { lines, errors } = checkNgWords(submitted);
+    if (ngWordsSaving || errors.length > 0) return;
+    const revision = ngWordsRevision;
+    const hadFocus = document.activeElement === document.getElementById("ngWordsSave");
+    ngWordsSaving = true;
+    refreshNgWordsEditor();
+    let message = "";
+    try {
+      await savePopupStorage({ [StorageKeys.SEARCH_FIXER_NG_WORDS]: lines });
+      // 保存中に変更通知が届いていたら、その値を優先する。
+      if (ngWordsRevision === revision) savedNgWords = lines;
+      ngWordsBaseText = submitted;
+      message = i18n("sfNgWordsSaved");
+    } catch (err) {
+      logStorageError("ng-words-save")(err);
+      message = i18n("applyError");
+    }
+    ngWordsSaving = false;
+    refreshNgWordsEditor(message);
+    // 押せなくなったボタンからフォーカスが外れるので、入力欄へ戻す。
+    if (hadFocus && document.getElementById("ngWordsSave").disabled) input.focus();
+  }
+
+  /**
    * 1 カテゴリ分の `cat-list`（機能トグル行の集合）を構築して返す。
    * menu_ui カテゴリのときは先頭にホーム列数行を挿入する。
    * YouTube 機能拡張 / Instagram クリーナー / TikTok クリーナーのサブタブ・スタック表示で共通利用する。
@@ -1635,6 +1777,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // （video_filter カテゴリは YouTube 機能拡張のみ / データ描画は stored 読込後の renderBlockedChannels）
     if (cat.id === "video_filter") {
       _buildBlockedChannelsManager(list);
+      _buildNgWordsEditor(list);
     }
     return list;
   }

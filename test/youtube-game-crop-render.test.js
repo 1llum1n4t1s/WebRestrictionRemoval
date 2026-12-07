@@ -42,7 +42,7 @@ const load = ({ saved, channel = "/@Patra", search = "?v=abc", top = true, runni
   const chrome = { runtime: { id: runtimeId } };
   const stored = [];
   const context = vm.createContext({
-    window, document, chrome, location, SearchFixer, StorageKeys, Actions, URLSearchParams, AbortController,
+    window, document, chrome, location, SearchFixer, StorageKeys, Actions, URLSearchParams, AbortController, Event,
     CleanerCore: { subscribeStored: (config) => stored.push(config) },
     MutationObserver: createObserverClass(mutationObservers),
     ResizeObserver: createObserverClass(resizeObservers),
@@ -197,6 +197,31 @@ describe("render / applyToVideo（チップと映像への適用）", () => {
     env.mutationObservers[0].callback([{ target: env.player }]);
     env.flush();
     assert.deepEqual(env.prop("scale"), ["", ""]);
+  });
+
+  it("指定中と拡大中は黒帯除去を外す目印と通知を出し、拡大をやめると外す", () => {
+    const env = load({ saved: { "@patra": HALF } });
+    const seen = [];
+    env.video.addEventListener("__cpa-game-crop-hold", () => seen.push(env.video.hasAttribute("data-cpa-game-crop")));
+    env.set(ON);
+    env.click(env.chip.children[2]); // 選び直し中も保つ
+    env.flush();
+    const during = env.video.hasAttribute("data-cpa-game-crop");
+    env.set({});
+    assert.deepEqual([during, env.video.hasAttribute("data-cpa-game-crop"), seen.at(-1)], [true, false, false]);
+  });
+
+  it("チャンネル欄の読み込み前に指定した範囲は、読み込み後にチャンネルへ移して拡大する", () => {
+    const env = load({ channel: null });
+    env.set(ON);
+    env.click(env.chip.children[2]);
+    drag(env, [200, 112.5], [600, 337.5]);
+    env.flush();
+    const owner = add(add(env.document.body, "ytd-watch-metadata"), "ytd-video-owner-renderer");
+    owner.append(Object.assign(new FakeElement("a"), { attrs: new Map([["href", "/@Patra"]]) }));
+    env.mutationObservers[0].callback([{ target: owner }]);
+    env.flush();
+    assert.deepEqual([env.saved(), env.prop("scale")], [{ "@patra": HALF }, ["2", "important"]]);
   });
 
   it("寸法が変わらない再描画では、映像の style を書き直さない", () => {
@@ -382,6 +407,37 @@ describe("範囲の指定と保存", () => {
     drag(env, [200, 112.5], [600, 337.5]);
     env.flush();
     assert.deepEqual([env.saved(), env.prop("scale")], [{}, ["2", "important"]]);
+  });
+
+  it("チャンネル欄が前の動画のままの間に指定しても、前のチャンネルを上書きせず、切り替わった後のチャンネルへ保存する", () => {
+    const env = load({ saved: { "@patra": HALF } });
+    const flexy = add(env.document.body, "ytd-watch-flexy");
+    flexy.setAttribute("video-id", "abc");
+    env.set(ON);
+    env.location.search = "?v=other";
+    env.click(env.chip.children[2]);
+    drag(env, [0, 0], [400, 225]);
+    env.flush();
+    const during = env.saved();
+    flexy.setAttribute("video-id", "other");
+    env.document.body.querySelector("ytd-video-owner-renderer").children[0].setAttribute("href", "/@Other");
+    env.mutationObservers[0].callback([{ target: flexy }]);
+    env.flush();
+    assert.deepEqual([during, env.saved()], [{ "@patra": HALF }, { "@patra": HALF, "@other": { x: 0, y: 0, w: 0.5, h: 0.5, on: true } }]);
+  });
+
+  it("チャンネル不明の動画の範囲は、別の動画へ移ると捨てる", () => {
+    const env = load({ channel: null });
+    env.set(ON);
+    env.click(env.chip.children[2]);
+    drag(env, [200, 112.5], [600, 337.5]);
+    env.flush();
+    for (const search of ["?v=other", "?v=abc"]) {
+      env.location.search = search;
+      env.mutationObservers[0].callback([{ target: env.player }]);
+      env.flush();
+    }
+    assert.deepEqual(env.prop("scale"), ["", ""]);
   });
 
   it("『拡大』のボタンで、範囲を消さずに ON と OFF を切り替える", () => {

@@ -2358,6 +2358,64 @@ body {
   border-color: var(--accent);
 }
 
+/* ---------- NG ワードの入力欄 (video_filter カテゴリ末尾) ---------- */
+.ng-words-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  resize: vertical;
+  padding: 8px;
+  font: 400 12px/18px var(--font-mono);
+  color: var(--ink);
+  background: var(--bg-card);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+}
+
+.ng-words-input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.ng-words-help,
+.ng-words-status {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: pre-line;
+}
+
+.ng-words-status:empty {
+  margin: 0;
+}
+
+.ng-words-status.is-error {
+  color: var(--accent);
+}
+
+.ng-words-save {
+  display: block;
+  margin: 8px 0 0 auto;
+  padding: 4px 16px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--bg-card);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.ng-words-save:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.ng-words-save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── お問い合わせ / 評価 ──────────────────────────────────────────
    Kagayoi.Support の共通部品 <kagayoi-support-footer> が描画する。
    ここは置き場所と配色の受け渡しだけを持つ。 */

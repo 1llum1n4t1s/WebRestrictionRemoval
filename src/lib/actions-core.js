@@ -96,7 +96,7 @@ const StorageKeys = Object.freeze({
   SETTINGS_SYNC_STATUS: "_settingsSyncStatus",
   SETTINGS_SYNC_RETRY: "_settingsSyncRetry",
   SETTINGS_SYNC_APPLIED: "_settingsSyncApplied",
-  /** YouTube 機能拡張マスタートグル（Shorts 削除・コメント欄非表示・ライブチャット非表示・登録チャンネル拡張を含む全 40 サブ機能の親） */
+  /** YouTube 機能拡張マスタートグル（Shorts 削除・コメント欄非表示・ライブチャット非表示・登録チャンネル拡張を含む全 41 サブ機能の親） */
   SEARCH_FIXER_ENABLED: "searchFixerEnabled",
   /** YouTube 機能拡張の個別機能オン/オフ（オブジェクト） */
   SEARCH_FIXER_FEATURES: "searchFixerFeatures",
@@ -107,6 +107,8 @@ const StorageKeys = Object.freeze({
    *  popup / content script → background（UPDATE_BLOCKED_CHANNELS）の保存キュー経由で更新する
    *  （SettingsSchema 非経由、content script は storage.onChanged で購読）。 */
   SEARCH_FIXER_BLOCKED_CHANNELS: "searchFixerBlockedChannels",
+  /** 一覧から隠す動画の NG ワード（文字列配列、1 要素 = 1 行。`SearchFixer.normalizeNgWords` で正規化する）。 */
+  SEARCH_FIXER_NG_WORDS: "searchFixerNgWords",
   /** NotebookLM 送信の送信先 Google アカウント（`authuser` インデックス、0 = 既定）。
    *  content script → background（SAVE_NOTEBOOK_ACCOUNT）の保存キュー経由で更新する（SettingsSchema 非経由）。マルチログイン環境で
    *  意図しないアカウントへ動画 URL が入るのを防ぐ（/rere D-5）。 */

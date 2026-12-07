@@ -311,7 +311,7 @@
     "message": "Améliorations YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gérez 40 sous-fonctions d’un coup : Shorts, bruit de recherche, commentaires, chat en direct, etc."
+    "message": "Gérez 41 sous-fonctions d’un coup : Shorts, bruit de recherche, commentaires, chat en direct, etc."
   },
   "instagramCleanerMaster": {
     "message": "Nettoyeur Instagram"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "Débloquer"
   },
+  "feat_sf_ngWords_label": { "message": "Mots bloqués" },
+  "feat_sf_ngWords_desc": { "message": "Masque des listes de vidéos YouTube celles dont le titre ou le nom de chaîne correspond à un mot bloqué. Si la vidéo suivante en lecture automatique correspond, elle est annulée ; dans le lecteur Shorts, les vidéos correspondantes sont passées. Les pages de lecture ouvertes directement, la vidéo suivante d’une playlist et la version mobile ne sont pas concernées." },
+  "sfNgWordsTitle": { "message": "Mots bloqués" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "Une entrée par ligne. Les lignes simples cherchent une correspondance partielle, sans tenir compte de la casse ni de la largeur pleine/demie. Les lignes /motif/ sont des expressions régulières (casse ignorée)." },
+  "sfNgWordsSave": { "message": "Enregistrer" },
+  "sfNgWordsSaved": { "message": "Enregistré" },
+  "sfNgWordsCount": { "message": "Entrées : $TOTAL$ (regex : $REGEX$)", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "Ligne $LINE$ : expression régulière non valide.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "Ligne $LINE$ : cette expression régulière risque de figer la page.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "Trop de lignes. Le maximum est $MAX$.", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "La ligne $LINE$ est trop longue.", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "La liste entière est trop longue." },
+  "settingsBackupNgWords": { "message": "Mots bloqués" },
   "feat_sf_reel_label": {
     "message": "Étagère horizontale Shorts"
   },

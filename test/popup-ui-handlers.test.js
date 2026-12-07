@@ -386,6 +386,13 @@ describe("the storage change listener", () => {
     assert.deepEqual([copy(s.context.blockedChannels), s.context.blockedChannelsRevision, s.calls], [[], 1, [["renderBlockedChannels"]]]);
   });
 
+  it("the NG word list", () => {
+    const applied = [];
+    const s = setup({ applyStoredNgWords: (value) => applied.push(value) });
+    s.change({ [K.SEARCH_FIXER_NG_WORDS]: { newValue: ["APEX"] } });
+    assert.deepEqual(applied, [["APEX"]]);
+  });
+
   it("two mirrored keys changed at once", () => {
     const s = setup();
     s.change({ [K.LOUPE_ENABLED]: { newValue: true }, [K.VOLUME_BOOSTER_MUTED_ENABLED]: { newValue: true } });

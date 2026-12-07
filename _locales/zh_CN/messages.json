@@ -311,7 +311,7 @@
     "message": "YouTube 增强"
   },
   "searchFixerMasterDesc": {
-    "message": "一次管理 40 项子功能：Shorts、搜索干扰、评论、直播聊天等。"
+    "message": "一次管理 41 项子功能：Shorts、搜索干扰、评论、直播聊天等。"
   },
   "instagramCleanerMaster": {
     "message": "Instagram 清理器"
@@ -921,6 +921,20 @@
   "sfBlockedChannelRemove": {
     "message": "取消屏蔽"
   },
+  "feat_sf_ngWords_label": { "message": "屏蔽词" },
+  "feat_sf_ngWords_desc": { "message": "从 YouTube 视频列表中隐藏标题或频道名称匹配屏蔽词的视频。如果自动播放的下一个视频匹配，将取消播放；在 Shorts 播放界面中会跳到下一个。直接打开的观看页、播放列表的下一个视频以及移动版不在范围内。" },
+  "sfNgWordsTitle": { "message": "屏蔽词" },
+  "sfNgWordsPlaceholder": { "message": "APEX\nVALORANT\nSplatoon" },
+  "sfNgWordsHelp": { "message": "每行一条。普通行按部分匹配，不区分大小写和全角半角。/模式/ 行为正则表达式（不区分大小写）。" },
+  "sfNgWordsSave": { "message": "保存" },
+  "sfNgWordsSaved": { "message": "已保存" },
+  "sfNgWordsCount": { "message": "共 $TOTAL$ 条（正则表达式 $REGEX$ 条）", "placeholders": {"total":{"content":"$1"},"regex":{"content":"$2"}} },
+  "sfNgWordsErrInvalid": { "message": "第 $LINE$ 行：正则表达式无效。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrUnsafe": { "message": "第 $LINE$ 行：该正则表达式可能导致页面卡死。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrTooMany": { "message": "行数过多，最多 $MAX$ 行。", "placeholders": {"max":{"content":"$1"}} },
+  "sfNgWordsErrTooLong": { "message": "第 $LINE$ 行过长。", "placeholders": {"line":{"content":"$1"}} },
+  "sfNgWordsErrBytes": { "message": "整体内容过长。" },
+  "settingsBackupNgWords": { "message": "屏蔽词" },
   "feat_sf_reel_label": {
     "message": "Shorts 横向栏"
   },

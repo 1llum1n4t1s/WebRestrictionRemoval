@@ -1,0 +1,4 @@
+/* YouTube の NG ワードに一致した動画を隠す（要素は残し、設定 OFF でクラスを外して戻す） */
+.__cpa-yt-ngw-hidden {
+  display: none !important;
+}

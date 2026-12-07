@@ -142,6 +142,41 @@ describe("SettingsSync", () => {
     });
   });
 
+  describe("NG words", () => {
+    const key = K.SEARCH_FIXER_NG_WORDS;
+
+    it("an edited list reaches the other device and is not written back again", async () => {
+      const [a, b] = await peers({ [key]: [] });
+      a.now(5000); await a.edit({ [key]: ["apex", "/foo/"] }); await a.tick();
+      await exchange(a, b);
+      assert.deepEqual(b.state.local[key], ["apex", "/foo/"]);
+      const saved = copy([records(a), records(b)]); const writes = [a.writes(), b.writes()];
+
+      await exchange(a, b);
+
+      assert.deepEqual([records(a), records(b)], saved);
+      assert.deepEqual([a.writes(), b.writes()], writes);
+    });
+
+    it("a device that updates later, with no list yet, does not overwrite the other device with an empty one", async () => {
+      const [a, b] = await peers();
+      a.now(5000); await a.edit({ [key]: ["apex"] }); await a.tick();
+      b.now(9000); await b.tick();
+
+      await exchange(a, b);
+
+      assert.deepEqual([a.state.local[key], b.state.local[key]], [["apex"], ["apex"]]);
+    });
+
+    it("a malformed remote value is ignored", async () => {
+      const h = host({ settingsSyncEnabled: true, [key]: ["keep"] }); await h.tick();
+
+      await h.receive(entry(key, ["a", "a"], [2000, 0, "B"])); await h.tick();
+
+      assert.deepEqual(h.state.local[key], ["keep"]);
+    });
+  });
+
   describe("joining", () => {
     const joining = () => host({ settingsSyncEnabled: true, searchFixerEnabled: false,
       notebookLmAccountIndex: 2, notebookLmAccountsCache: { secret: true }, colorPickerHistory: [1] },

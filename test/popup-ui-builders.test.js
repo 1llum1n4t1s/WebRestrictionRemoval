@@ -20,6 +20,84 @@ const getMessage = (key, subs) => (subs === undefined ? key : `${key}(${[].conca
 /** id で探す。getElementById は無い id を作ってしまうので、存在確認には使わない。 */
 const find = (document, selector) => document.documentElement.querySelector(selector);
 
+describe("the NG word editor", () => {
+  const setup = ({ save = async () => {} } = {}) => {
+    const document = createPopupDocument();
+    const saved = [];
+    const context = loadPopupFunctions(
+      ["_buildNgWordsEditor", "checkNgWords", "refreshNgWordsEditor", "applyStoredNgWords", "saveNgWords", "i18n"],
+      {
+        document, StorageKeys: K, SearchFixer: G.SearchFixer, chrome: { i18n: { getMessage } },
+        savedNgWords: [], ngWordsBaseText: "", ngWordsRevision: 0, ngWordsSaving: false,
+        savePopupStorage: async (data) => { saved.push(copy(data)); await save(); },
+        logStorageError: () => () => {},
+      },
+    );
+    const root = document.createElement("div");
+    context._buildNgWordsEditor(root);
+    // 偽の getElementById は自分で作った要素しか返さないので、組み立てた要素を引けるようにする
+    const byId = (id) => root.querySelector(`#${id}`);
+    document.getElementById = byId;
+    const input = byId("ngWordsInput");
+    input.value = "";
+    const type = (value) => { input.value = value; input.dispatch("input"); };
+    return {
+      document, context, saved, input, type,
+      button: byId("ngWordsSave"), status: byId("ngWordsStatus"), count: byId("ngWordsCount"),
+    };
+  };
+
+  it("counts unique trimmed lines and enables save only for a change", () => {
+    const s = setup();
+    s.context.applyStoredNgWords(["APEX"]);
+    const before = [s.input.value, s.button.disabled];
+    s.type(" APEX \n\n/valo(rant)?/\nAPEX");
+    assert.deepEqual([before, s.count.textContent, s.button.disabled], [["APEX", true], "sfNgWordsCount(2,1)", false]);
+  });
+
+  it("blocks save and names the reason", () => {
+    const s = setup();
+    const cases = [
+      ["ok\n/(/", "sfNgWordsErrInvalid(2)"],
+      ["/(a+)+/", "sfNgWordsErrUnsafe(1)"],
+      [`\n${"a".repeat(201)}`, "sfNgWordsErrTooLong(2)"],
+      [Array.from({ length: 301 }, (_, i) => `w${i}`).join("\n"), "sfNgWordsErrTooMany(300)"],
+      [Array.from({ length: 40 }, (_, i) => `${i}${"あ".repeat(60)}`).join("\n"), "sfNgWordsErrBytes"],
+    ];
+    for (const [text, message] of cases) {
+      s.type(text);
+      assert.deepEqual([s.status.textContent, s.button.disabled], [message, true]);
+    }
+  });
+
+  it("a stored change keeps unsaved input", () => {
+    const s = setup();
+    s.context.applyStoredNgWords(["APEX"]);
+    s.type("APEX\nAPEX");
+    s.context.applyStoredNgWords(["Splatoon"]);
+    assert.deepEqual([s.input.value, s.button.disabled], ["APEX\nAPEX", false]);
+  });
+
+  it("a double click saves once", async () => {
+    const gate = deferred();
+    const s = setup({ save: () => gate.promise });
+    s.type(" APEX \n\nVALORANT");
+    const first = s.context.saveNgWords();
+    const second = s.context.saveNgWords();
+    gate.resolve();
+    await Promise.all([first, second]);
+    assert.deepEqual([s.saved, s.status.textContent, s.button.disabled],
+      [[{ [K.SEARCH_FIXER_NG_WORDS]: ["APEX", "VALORANT"] }], "sfNgWordsSaved", true]);
+  });
+
+  it("a failed save keeps the input and allows a retry", async () => {
+    const s = setup({ save: async () => { throw new Error("down"); } });
+    s.type("APEX");
+    await s.context.saveNgWords();
+    assert.deepEqual([s.input.value, s.status.textContent, s.button.disabled], ["APEX", "applyError", false]);
+  });
+});
+
 describe("renderBlockedChannels", () => {
   const A = { key: "@a", name: "Channel A" };
   const B = { key: "@b", name: "Channel B" };

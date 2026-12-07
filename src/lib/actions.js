@@ -135,6 +135,8 @@ const SearchFixerFeatures = Object.freeze([
   // ことを実機確認済み。視聴ページの関連動画欄はプレーンテキストでリンクが無いため対象外）。
   // リストは popup で管理（一覧 + 個別解除）。
   Object.freeze({ key: "channelBlocklist", category: "video_filter" }),
+  // NG ワード: 利用者が登録した語（1 行 1 件、/…/ は正規表現）に一致する動画を一覧から除去する。
+  Object.freeze({ key: "ngWords", category: "video_filter" }),
   Object.freeze({ key: "hideSubscriptionsRelevant", category: "video_filter" }),
   // 海外チャンネル除外: 自分の国以外のチャンネルの動画をフィード / 検索結果から除去する。
   // YouTube 標準の検索フィルタには国の条件が無い（「場所」は動画のジオタグ絞り込みで別物）ため
@@ -402,6 +404,36 @@ const YouTubeGameCrop = (() => {
 
   return Object.freeze({ MIN_SIZE, MAX_ENTRIES, STORAGE_KEY, normalizeRegion, regionFromPoints, normalizeStore, channelKey, computeView });
 })();
+
+/**
+ * 照合が極端に遅くなりやすい正規表現の簡易検出。対象は次の形だけ。
+ *   - 繰り返すグループの中に繰り返しか選択がある
+ *   - 繰り返しを含むグループに `{n}`（n≥2）が付く
+ *   - `.*` / `.+` が 4 個以上ある
+ *   - 後方参照
+ * 正当なパターンを拒否しないよう、`?` と中側の `{n}` は繰り返しに数えない。
+ * source は RegExp として構文チェック済みであること。
+ */
+function isUnsafeNgPattern(source) {
+  // 順に: 後方参照 / `.*` `.+` の点 / エスケープ / 文字クラス / グループ開始 /
+  // グループ終了（直後の繰り返し、固定回数を先読み） / 選択 / 繰り返し
+  const token = /(\\[1-9]|\\k<)|(\.)(?=[*+])|\\.|\[(?:\\.|[^\\\]])*\]|(\()|(\))(?=([*+]|\{\d+,(?:[2-9]|\d{2,})?\})?(\{(?:[2-9]|\d{2,})\})?)|(\|)|([*+]|\{\d+,(?:[2-9]|\d{2,})?\})/g;
+  const stack = [{ repeat: false, choice: false }];
+  let wildcards = 0;
+  for (const [, backref, dot, open, close, repeated, counted, choice, repeat] of source.matchAll(token)) {
+    if (backref) return true;
+    if (dot && ++wildcards >= 4) return true;
+    if (open) stack.push({ repeat: false, choice: false });
+    else if (close) {
+      const inner = stack.pop();
+      if ((repeated && (inner.repeat || inner.choice)) || (counted && inner.repeat)) return true;
+      stack.at(-1).repeat ||= inner.repeat;
+      stack.at(-1).choice ||= inner.choice;
+    } else if (choice) stack.at(-1).choice = true;
+    else if (repeat) stack.at(-1).repeat = true;
+  }
+  return false;
+}
 
 const SearchFixer = Object.freeze({
   PLAYER_CONTROLS: YouTubePlayerControls,
@@ -716,6 +748,90 @@ const SearchFixer = Object.freeze({
       out.push({ key, name });
     }
     return out;
+  },
+
+  // ---------- NG ワード (ngWords) ----------
+
+  NG_WORDS_MAX_LINES: 300,
+  NG_WORDS_MAX_LINE_LENGTH: 200,
+  /** 保存値（JSON 化した配列）の UTF-8 バイト数上限。storage.sync の 1 項目上限から逆算した値。 */
+  NG_WORDS_MAX_BYTES: 6000,
+
+  /**
+   * NG ワードの保存値を正規化する（純粋関数・冪等）。
+   * 長すぎる行は切り詰めると正規表現の意味が変わるため除外する。
+   * 行数か総バイト数の上限に達したら、以降の行は捨てる。
+   *
+   * @param {unknown} v storage 生値または入力行の配列
+   * @returns {string[]}
+   */
+  normalizeNgWords(v) {
+    if (!Array.isArray(v)) return [];
+    const encoder = new TextEncoder();
+    const out = new Set();
+    let bytes = 2; // "[]"
+    for (const value of v) {
+      if (out.size >= SearchFixer.NG_WORDS_MAX_LINES) break;
+      if (typeof value !== "string") continue;
+      const line = value.trim();
+      if (!line || line.length > SearchFixer.NG_WORDS_MAX_LINE_LENGTH || out.has(line)) continue;
+      // Chrome の storage.sync は `<` と U+2028 / U+2029 を 6 バイトの \uXXXX にして数える
+      // \p{Zl} は U+2028、\p{Zp} は U+2029 だけを指す
+      const json = JSON.stringify(line).replace(/[<\p{Zl}\p{Zp}]/gu, "\\u003C");
+      bytes += encoder.encode(json).length + (out.size ? 1 : 0);
+      if (bytes > SearchFixer.NG_WORDS_MAX_BYTES) break;
+      out.add(line);
+    }
+    return [...out];
+  },
+
+  /**
+   * NG ワードの入力行を照合用に変換する（純粋関数）。
+   * `/本体/フラグ` の行は正規表現（フラグは imsu のみ。i は常に付ける）、それ以外は部分一致の語。
+   * `errors[].line` は渡した配列の 1 始まりの位置なので、空行を含む生の行配列を渡せる。
+   *
+   * @param {unknown} lines
+   * @returns {{plain: string[], regex: RegExp[], errors: Array<{line: number, reason: "invalid"|"unsafe"}>}}
+   */
+  compileNgWords(lines) {
+    const out = { plain: [], regex: [], errors: [] };
+    if (!Array.isArray(lines)) return out;
+    lines.forEach((value, index) => {
+      const line = typeof value === "string" ? value.trim() : "";
+      if (!line) return;
+      const m = line.match(/^\/(.+)\/([a-z]*)$/);
+      if (!m) {
+        out.plain.push(line.normalize("NFKC").toLowerCase());
+        return;
+      }
+      const [, source, flags] = m;
+      let regex = null;
+      if (/^[imsu]*$/.test(flags)) {
+        try {
+          regex = new RegExp(source, flags.includes("i") ? flags : `${flags}i`);
+        } catch {
+          // 構文エラーとフラグの重複は下で invalid にする
+        }
+      }
+      if (!regex) out.errors.push({ line: index + 1, reason: "invalid" });
+      else if (isUnsafeNgPattern(source)) out.errors.push({ line: index + 1, reason: "unsafe" });
+      else out.regex.push(regex);
+    });
+    return out;
+  },
+
+  /**
+   * テキストが NG ワードのいずれかに一致するかを返す。
+   *
+   * @param {{plain: string[], regex: RegExp[]}} compiled compileNgWords の戻り値
+   * @param {unknown} text 動画タイトル等
+   * @returns {boolean}
+   */
+  matchesNgWords(compiled, text) {
+    if (typeof text !== "string") return false;
+    const target = text.normalize("NFKC").slice(0, 500);
+    const lower = target.toLowerCase();
+    return compiled.plain.some((word) => lower.includes(word)) || compiled.regex.some((regex) => regex.test(target));
   },
 
   // ---------- 海外チャンネル除外 (hideForeignChannels) ----------

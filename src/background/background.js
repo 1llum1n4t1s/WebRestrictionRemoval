@@ -150,6 +150,8 @@ chrome.runtime.onInstalled.addListener(() => globalThis.enqueueSettingsWrite(asy
     [StorageKeys.SEARCH_FIXER_FEATURES]: SearchFixer.mergeFeatures({}),
     [StorageKeys.SEARCH_FIXER_GRID_ITEMS]: 0,
     [StorageKeys.SEARCH_FIXER_BLOCKED_CHANNELS]: [],
+    // SEARCH_FIXER_NG_WORDS は補完しない。同期ではリスト全体が 1 レコードなので、更新時に [] を書くと
+    // 新しい時刻の空リストが他端末の登録を消す。未設定は読み取り側が空として扱う。
     [StorageKeys.NOTEBOOK_LM_ACCOUNT_INDEX]: 0,
     [StorageKeys.AMAZON_DELIVERY_TOTAL_ENABLED]: false,
     [StorageKeys.AMAZON_RANKING_JUMP_ENABLED]: false,
@@ -253,6 +255,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       K.VOLUME_BOOSTER_BASS_CUT_ENABLED, K.VOLUME_BOOSTER_MUTED_ENABLED,
       K.VOLUME_BOOSTER_EQ_ENABLED, K.VOLUME_BOOSTER_EQ_GAINS, K.VOLUME_BOOSTER_EQ_PREAMP,
       K.VOLUME_BOOSTER_EQ_PRESET, K.COLOR_PICKER_DEFAULT_FORMAT, K.COLOR_PICKER_HEX_HASH, K.POPUP_LAST_TAB,
+      K.SEARCH_FIXER_NG_WORDS,
     ]);
     let record;
     try {

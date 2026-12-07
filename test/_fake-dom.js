@@ -159,6 +159,7 @@ class FakeElement {
   dispatch(type, event = {}) {
     for (const l of [...this.listeners]) if (l.type === type && !l.signal?.aborted) l.fn({ type, target: this, ...event });
   }
+  dispatchEvent(event) { this.dispatch(event.type); return true; }
   getBoundingClientRect() { return this.rect; }
   focus() { this.focused = true; }
   setPointerCapture() {}

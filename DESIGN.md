@@ -18,7 +18,7 @@ popup（設定 UI）、background（sender 検証・設定配布・権限処理�
 
 ### 任意のPC間同期
 
-明示的に ON にした端末だけが、設定キーを `storage.sync` と項目単位の LWW で照合します。削除は tombstone を残し、認証・履歴・表示位置は対象外です。詳細は [任意のPC間同期](docs/design/settings-sync.md)。
+明示的に ON にした端末だけが、設定キーを `storage.sync` と項目単位の LWW で照合します。NG ワードはリスト全体で 1 項目です。削除は tombstone を残し、認証・履歴・表示位置は対象外です。詳細は [任意のPC間同期](docs/design/settings-sync.md)。
 
 ### メモ帳
 
@@ -26,7 +26,7 @@ popup の常時利用できるタブで、メモは 1 つです。本文は端�
 
 ### 手動の設定バックアップ
 
-許可リスト方式のJSONを書き出し、読み込み時は popup と background が同じ検証を行い、`import:` 世代で保存します。詳細は [手動の設定バックアップ](docs/design/settings-backup.md)。
+許可リスト方式のJSON（NG ワードを含む）を書き出し、読み込み時は popup と background が同じ検証を行い、`import:` 世代で保存します。詳細は [手動の設定バックアップ](docs/design/settings-backup.md)。
 
 ### 音量ブースターと権限を伴う機能
 

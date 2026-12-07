@@ -96,7 +96,7 @@ popup のメモ帳タブは background と port `vuora-memo`（`SenderCheck.isFr
 ### YouTube 機能拡張 (`src/content/search-fixer.js`)
 
 `hideSubscriptionsRelevant` は「動画フィルタ」内の既定OFFオプション。`/feed/subscriptions` で `ytd-rich-shelf-renderer #rich-shelf-header h2` が「関連が強い」または「Most relevant」と一致する `ytd-rich-section-renderer` だけをクラスで非表示にする（日本語DOMは実機確認済み）。見出し・動画・展開ボタン・区切り線を含む欄全体が対象で、通常の新着動画とShorts欄は保持する。既存の設定購読・フィード監視から再判定し、個別OFF・マスターOFF・SPA遷移・終了時はクラスを除去する。
-`searchFixerEnabled` (master) と `searchFixerFeatures` (オブジェクト) と `searchFixerGridItems` (数値: 0/4/5/6) と `searchFixerBlockedChannels` (配列) の 4 キーで管理（変数名は履歴的に `searchFixer*` を使用）。40 機能の単一情報源は `actions.js` の `SearchFixer.FEATURES`。実装: top frame 限定で MutationObserver + `yt-navigate-finish` / `yt-navigate-start` イベントで onSettingsChanged を再実行（SPA navigation で CLASS_PROCESSED マーカーをリセットするため）。マスター OFF 時は observer / 注入 CSS / 装飾クラスをすべて停止。**Shorts 5 サブ機能の実装は search-fixer.js ではなく youtube-shorts.js が担当**（責務分離: SPA URL リダイレクト + サイト横断 DOM 削除は検索ページ限定の clean-up とは別レイヤ）。
+`searchFixerEnabled` (master) と `searchFixerFeatures` (オブジェクト) と `searchFixerGridItems` (数値: 0/4/5/6) と `searchFixerBlockedChannels` (配列) の 4 キーで管理（変数名は履歴的に `searchFixer*` を使用）。41 機能の単一情報源は `actions.js` の `SearchFixer.FEATURES`。実装: top frame 限定で MutationObserver + `yt-navigate-finish` / `yt-navigate-start` イベントで onSettingsChanged を再実行（SPA navigation で CLASS_PROCESSED マーカーをリセットするため）。マスター OFF 時は observer / 注入 CSS / 装飾クラスをすべて停止。**Shorts 5 サブ機能の実装は search-fixer.js ではなく youtube-shorts.js が担当**（責務分離: SPA URL リダイレクト + サイト横断 DOM 削除は検索ページ限定の clean-up とは別レイヤ）。
 
 **チャンネルブロックリスト (`channelBlocklist`、video_filter カテゴリ)**: YouTube ホームの公式「このチャンネルは表示しない」の拡張版。`searchFixerBlockedChannels` (storage key、`{key, name}` 配列) に登録されたチャンネルの動画を **検索結果 + ホーム / 登録チャンネル / 急上昇等のフィードページの両方**から除去する（2026-07-14 に検索結果限定からフィードページへ拡張、category も `search_only` → `video_filter` に変更）。登録 UI は従来どおり **検索結果限定**: 未登録チャンネルのカードに **hover 表示の 🚫 登録ボタン**（`.__cpa-sfx-block-btn`）をチャンネル名 (`ytd-channel-name`) の直後 sibling として注入する（`<a>` の**外**に置く — 中に置くとクリックがナビゲーションと競合する）。実装上の要点:
 - **検索結果の除去 + 登録ボタンは `applyChannelBlocklist()`**（`ytd-video-renderer` / `ytd-channel-renderer` が対象、`removeDistractions()` 内で `isResultsPage()` ゲート済み）
@@ -411,6 +411,17 @@ X の aria-label は UI 言語でローカライズされる（実機で「ト�
 - **生存確認**: isolated が `postMessage` で現在逆順の再生リスト ID を通知し、2 秒ごとに送り直す。MAIN は 7 秒途絶えると拡張機能の無効化・更新とみなし、横取りを止めてボタンとクラスを撤去する。OFF・context 失効時は isolated が UI を撤去して `stop` を送る。
 - 検証は `test/youtube-playlist-reverse.test.js`（MAIN の移動判定）と実ブラウザで行う。長い再生リスト（`getPlaylist()` が全件を返さない場合）の終端は未検証。
 
+### NG ワード (`src/content/youtube-ng-words.{js,css}`)
+
+動画タイトルかチャンネル名が利用者の語に一致する動画を出さない `video_filter` の既定OFFサブ機能（`ngWords`）。master AND `ngWords` が ON で、有効な語が 1 つ以上あるときだけ動く。
+
+- **照合と保存**: 1 行 1 件。通常の行は大文字小文字・全角半角を区別しない部分一致、`/…/` の行は正規表現（大文字小文字を区別しない）。`chrome.storage.local` の `searchFixerNgWords`（最大 300 行・1 行 200 文字・JSON 化した配列で 6000 バイト。バイト数は Chrome の `storage.sync` の数え方で、`<`・U+2028・U+2029 は各 6 バイト）に置き、正規化と照合は `SearchFixer`（`actions.js`）が持つ。設定バックアップと設定同期の対象で、同期はリスト全体を 1 レコードとする。`searchFixerNgWords` は意図して `background.js` の `initialDefaults` に入れない（理由は [任意のPC間同期](../docs/design/settings-sync.md)）。
+- **unsafe な正規表現**: 照合が極端に遅くなりやすい次の形は照合に使わない。繰り返しか選択を含むグループの繰り返し、繰り返しを含むグループへの `{n}`（n≥2）、`.*` / `.+` が 4 個以上、後方参照。`?` とグループ内側の `{n}` は繰り返しに数えない。
+- **一覧と終了画面**: ホーム・検索・登録チャンネル・チャンネル・関連動画・再生リスト・Shorts の棚・終了画面のカードと、検索結果の公式パネル（`ytd-universal-watch-card-renderer` は見出しのゲーム名・アーティスト名が一致したら丸ごと、中の `ytd-watch-card-hero-video-renderer` はタイトル、`ytd-watch-card-compact-video-renderer` はタイトルかチャンネル名で判定）をクラスで隠す（要素は削除しない。再生リスト欄の選択中の動画は残す）。Shorts の棚と終了画面の動画要素はタイトルだけ、チャンネル自身の動画タブのようにカードにチャンネル名が無い面もタイトルだけで判定する。
+- **自動再生と Shorts**: 自動再生の「次の動画」が一致したら YouTube のキャンセルボタンを押す。Shorts の再生画面は一致した動画を消音して次（上へ移動してきた場合は前）へ送る。連続で送る回数に上限がある。
+- **対象外**: URL を直接開いた視聴ページ、通知、検索候補、`m.youtube.com`、埋め込み。
+- 検証は `test/youtube-ng-words.test.js`。
+
 ### 表示言語の切り替え (`Localizer` in `src/shared/ui-localizer.js` + popup ヘッダーの `#uiLanguage`)
 
 拡張機能の標準 `chrome.i18n` はブラウザの UI 言語に固定のため、利用者が選んだ言語の文言（同梱の `_locales/<code>/messages.json` を `Localizer.compact` で `{ key: { m, p? } }` に圧縮）を `chrome.storage.local` の `uiMessages`（選択は `uiLanguage`、自動は未設定）に保存し、全コンテキストで `chrome.i18n.getMessage` / `getUILanguage` をその言語を優先する版へ差し替える（`Localizer` が `src/shared/ui-localizer.js` の読み込み時に実行。content script は manifest の js 配列先頭、background は先頭の importScripts、popup は <head> で読み込む。既存の呼び出し箇所は変更不要。キーが無いときは標準へ戻す）。placeholders と `$1`〜`$9`・`$$` は Chrome と同じ規則で展開する。`CleanerCore.subscribeStored` は初回適用の前に `Localizer.ready` を待ち、最初の描画から選んだ言語で出す。storage の変更は `onChanged` で後からも反映する（開いているページの既存の表示は再読み込みで反映）。初回の storage 取得を持つ経路（`subscribe` / `subscribeBoolean`、`search-fixer.js`、`image-downloader.js`、popup の `settings-sync.js`）も `Localizer.ready` を待つ。
@@ -429,8 +440,8 @@ X の aria-label は UI 言語でローカライズされる（実機で「ト�
 
 - **UI**: 共通オーバーレイ（`youtube-player-overlay.js` の分類 `crop`、順序はプレーヤー操作 → ゲーム画面 → 配信時刻）に「ゲーム画面」チップを置く。範囲なしは「範囲を指定」だけ、範囲ありは「拡大: ON/OFF」「範囲を変更」「削除」。ボタンを出すかの設定と、拡大の ON/OFF は別物で、後者はチップの「拡大: ON/OFF」で状態を文字で示す（設定 OFF でチップも拡大も解除、範囲は残る）。
 - **範囲の指定**: 「範囲を指定」で拡大を一時的に外し、プレーヤー全体を覆う透明レイヤー（`__cpa-gc-layer`）上のドラッグで囲む。離した時点で保存して ON にする（0.1 未満の小さな範囲・クリックだけは採用しない）。Esc で取消。レイヤーはプレーヤー内に置くので全画面でも使える。
-- **保存**: 範囲は動画フレームに対する割合 `{x,y,w,h,on}`（解像度・画質・プレーヤーの大きさが変わってもずれない）で、投稿チャンネルの識別子（`/@handle` / `/channel/UC…` を小文字化）をキーに `youtube.com` の `localStorage`（`__cpa_yt_game_crop_v1`、最大100件）へ置く。`chrome.storage`・設定同期・バックアップの対象外で、`storage` イベントでタブ間共有する。チャンネルを特定できないページでは動画 ID をキーにメモリだけで保持する。
-- **表示**: video 要素へ個別プロパティ `translate` / `scale` / `clip-path` と `transform-origin: 0 0` を `!important` で書く（`transform` は黒帯除去と衝突させないため使わない。併用は想定しない）。元の inline 値は退避して OFF・撤去・選択中・広告中に復元する。倍率は範囲の縦横比を保ってプレーヤーに収まる最大値、範囲の中心をプレーヤーの中心へ置き、範囲の外側は clip-path で隠す（レターボックスの映像は要素座標の px で clip）。位置は `offsetLeft/Top` の連鎖で求め、transform の影響を受けない。ResizeObserver（プレーヤー・video）、video の style 属性の監視、`loadedmetadata` / `resize` で追従する。
+- **保存**: 範囲は動画フレームに対する割合 `{x,y,w,h,on}`（解像度・画質・プレーヤーの大きさが変わってもずれない）で、投稿チャンネルの識別子（`/@handle` / `/channel/UC…` を小文字化）をキーに `youtube.com` の `localStorage`（`__cpa_yt_game_crop_v1`、最大100件）へ置く。`chrome.storage`・設定同期・バックアップの対象外で、`storage` イベントでタブ間共有する。チャンネルを特定できない間は動画 ID をキーにメモリだけで保持し（別の動画・ページへ移ると捨てる）、特定できた時点でチャンネルの保存へ移す。SPA 遷移直後はチャンネル欄が前の動画のまま約 1 秒残るため、`ytd-watch-flexy` の `video-id` が URL の動画 ID と違う間は特定できないと扱い、表示も切り替わるまで変えない（属性が無い・空のときはチャンネル欄を使う）。保存先は指定を終えた時点で決める。
+- **表示**: video 要素へ個別プロパティ `translate` / `scale` / `clip-path` と `transform-origin: 0 0` を `!important` で書く（`transform` は黒帯除去が使うため書かない）。黒帯除去の `transform` が重なると囲んだ範囲とずれるので、範囲の指定中と拡大中は video に `data-cpa-game-crop` を付けて `__cpa-game-crop-hold` イベントを送り、黒帯除去（`video-fill.js`）はその動画の補正を外す。元の inline 値は退避して OFF・撤去・選択中・広告中に復元する。倍率は範囲の縦横比を保ってプレーヤーに収まる最大値、範囲の中心をプレーヤーの中心へ置き、範囲の外側は clip-path で隠す（レターボックスの映像は要素座標の px で clip）。位置は `offsetLeft/Top` の連鎖で求め、transform の影響を受けない。ResizeObserver（プレーヤー・video）、video の style 属性の監視、`loadedmetadata` / `resize` で追従する。
 - 純粋な計算（正規化・倍率・clip・チャンネル識別子）は `SearchFixer.GAME_CROP`（新しい `globalThis` 名前空間は増やさない）に置き、`test/youtube-game-crop.test.js` で検証する。自動検出は行わない（配信ごとに枠の形が違い、誤検出で見たい映像を切るおそれがあるため、利用者の指定を正とする）。
 
 ### Wikipedia 閲覧調整

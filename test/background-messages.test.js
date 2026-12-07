@@ -52,6 +52,12 @@ describe("onMessage", () => {
       assert.deepStrictEqual(result, failed("stale-settings", true));
     });
 
+    it("NG words are saved as an array", async () => {
+      const h = await loadBackground();
+      await h.send(request({ [K.SEARCH_FIXER_NG_WORDS]: ["apex", "/foo/"] }), senders.popup());
+      assert.deepStrictEqual(h.data[K.SEARCH_FIXER_NG_WORDS], ["apex", "/foo/"]);
+    });
+
     it("a key outside the allow list", async () => {
       const h = await loadBackground();
       assert.deepStrictEqual(await h.send(request({ [K.SEARCH_FIXER_ENABLED]: true }), senders.popup()), failed("invalid-setting"));

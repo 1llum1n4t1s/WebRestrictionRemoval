@@ -71,6 +71,11 @@
   function applyToVideo(v) {
     // metadata 待ちの間に detach された動画には、DOM 外で補正を残さない。
     if (!v.isConnected) return;
+    // ゲーム画面拡大が範囲の指定中・拡大中の動画には重ねない（youtube-game-crop.js と PATTERN SYNC）。
+    if (v.hasAttribute("data-cpa-game-crop")) {
+      revertVideo(v);
+      return;
+    }
     const t = VideoFill.computeTransform(targetAspect, v.videoWidth, v.videoHeight, mode);
     if (!t) {
       // 補正不要（縦横比一致 or metadata 未確定）。既に当てていたら戻す。
@@ -121,13 +126,11 @@
   function ensureMetaListener(v) {
     if (metaAttached.has(v)) return;
     metaAttached.add(v);
-    v.addEventListener(
-      "loadedmetadata",
-      () => {
-        if (isActive()) applyToVideo(v);
-      },
-      { signal: metaListenerCtrl.signal }
-    );
+    const reapply = () => {
+      if (isActive()) applyToVideo(v);
+    };
+    v.addEventListener("loadedmetadata", reapply, { signal: metaListenerCtrl.signal });
+    v.addEventListener("__cpa-game-crop-hold", reapply, { signal: metaListenerCtrl.signal });
   }
 
   function scanAndApply() {

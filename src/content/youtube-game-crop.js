@@ -11,11 +11,15 @@
 // 保存: 範囲は動画フレームに対する割合（解像度・画質・プレーヤーの大きさが変わってもずれない）で、
 //   チャンネルごとに youtube.com の localStorage へ置く（端末内のみ。設定同期・バックアップ・
 //   開発者への送信の対象外）。同じチャンネルの別の動画でも自動で同じ範囲を使い、タブ間でも共有する。
-//   チャンネルを特定できないページでは、その動画の間だけメモリに保持する。
+//   チャンネルを特定できない間は、その動画の間だけメモリに保持し、特定できた時点でチャンネルの保存へ移す。
+//   別の動画へ移った直後はチャンネル欄が前の動画のまま残るため、ytd-watch-flexy の video-id が
+//   今の動画と違う間は「特定できない」と扱う（属性が無いときはチャンネル欄を使う）。
 //
 // 表示: video 要素の個別プロパティ translate / scale / clip-path と transform-origin だけを書き、
-//   元の inline 値は退避して OFF・撤去・広告中に復元する（transform は黒帯除去と衝突しないよう使わない。
-//   併用は想定しない）。レイアウト変化（リサイズ・全画面・画質切替）は ResizeObserver と style の監視で追従する。
+//   元の inline 値は退避して OFF・撤去・広告中に復元する。レイアウト変化（リサイズ・全画面・画質切替）は
+//   ResizeObserver と style の監視で追従する。
+//   黒帯除去（video-fill.js の transform）が重なると囲んだ範囲とずれるため、指定中と拡大中は
+//   video に HOLD_ATTR を付けて HOLD_EVENT を送り、黒帯除去を一時的に外す。
 //
 // 有効化: master `searchFixerEnabled` AND `searchFixerFeatures.gameCrop`（既定 OFF）。
 //   この設定は「チップを出すか」だけを決め、OFF にするとチップも拡大も解除される（範囲は残す）。
@@ -32,6 +36,9 @@
   const SECTION_CLASS = "__cpa-gc-section";
   const LAYER_CLASS = "__cpa-gc-layer";
   const PROPS = ["translate", "scale", "clip-path", "transform-origin"];
+  // video-fill.js と共有する目印と通知（PATTERN SYNC）。
+  const HOLD_ATTR = "data-cpa-game-crop";
+  const HOLD_EVENT = "__cpa-game-crop-hold";
 
   let active = false;
   let observer = null;
@@ -100,8 +107,15 @@
     return new URLSearchParams(location.search).get("v") || location.pathname.split("/")[2] || "";
   }
 
+  /** チャンネル欄がまだ前の動画のものか（SPA 遷移直後）。video-id が無ければ判定せず false。 */
+  function isOwnerStale() {
+    const shown = document.querySelector("ytd-watch-flexy")?.getAttribute("video-id");
+    return !!shown && shown !== videoId();
+  }
+
   /** 動画の投稿チャンネルの識別子。取得できないときは null。 */
   function currentChannelKey() {
+    if (isOwnerStale()) return null;
     const links = document.querySelectorAll(
       "ytd-watch-metadata ytd-video-owner-renderer a[href], #owner a[href], ytd-watch-metadata #channel-name a[href]"
     );
@@ -160,15 +174,26 @@
     return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
   }
 
+  /** 黒帯除去を外す（on）／戻す。通知は同期で届くので、直後の寸法・inline 値は切り替え後のもの。 */
+  function holdVideo(video, on) {
+    if (video.hasAttribute(HOLD_ATTR) === on) return;
+    if (on) video.setAttribute(HOLD_ATTR, "");
+    else video.removeAttribute(HOLD_ATTR);
+    video.dispatchEvent(new Event(HOLD_EVENT));
+  }
+
   function restoreVideo(video) {
     const saved = originals.get(video);
-    if (!saved) return;
-    for (const prop of PROPS) {
-      if (saved[prop].value) video.style.setProperty(prop, saved[prop].value, saved[prop].priority);
-      else video.style.removeProperty(prop);
+    if (saved) {
+      for (const prop of PROPS) {
+        if (saved[prop].value) video.style.setProperty(prop, saved[prop].value, saved[prop].priority);
+        else video.style.removeProperty(prop);
+      }
+      originals.delete(video);
+      lastApplied = "";
     }
-    originals.delete(video);
-    lastApplied = "";
+    // 自分の値を戻した後に外す（黒帯除去が書き直す transform-origin を上書きしない）。範囲の指定中は保つ。
+    holdVideo(video, !!selecting);
   }
 
   function applyToVideo(video, player, region) {
@@ -178,6 +203,8 @@
       restoreVideo(video);
       return;
     }
+    // 元の inline 値を退避する前に外し、黒帯除去の値を退避しない。
+    holdVideo(video, true);
     const signature = `${view.scale}|${view.translateX}|${view.translateY}|${view.clip}`;
     if (originals.has(video) && signature === lastApplied) return;
     if (!originals.has(video)) {
@@ -201,10 +228,11 @@
     selecting = null;
   }
 
-  function startSelecting(player, video, target) {
+  function startSelecting(player, video) {
     endSelecting();
-    // 全体を見ながら囲めるよう、拡大を一時的に外す。
+    // 全体を見ながら囲めるよう、拡大と黒帯除去を一時的に外す。
     restoreVideo(video);
+    holdVideo(video, true);
     const layer = document.createElement("div");
     layer.className = LAYER_CLASS;
     const hint = document.createElement("div");
@@ -271,7 +299,8 @@
       endSelecting();
       // 囲んでいる間に別の動画へ移った場合は、前の動画のチャンネルへ保存しない。
       if (region && videoId() === startedVideo) {
-        setRegion(target, { ...region, on: true });
+        // 保存先は保存する時点で決める（指定を始めた後にチャンネル欄が切り替わることがある）。
+        setRegion(currentTarget(), { ...region, on: true });
       }
       scheduleRender();
     });
@@ -318,7 +347,7 @@
       select: makeButton("__cpa-gc-select", () => {
         const player = findPlayer();
         const video = findVideo(player);
-        if (player && video) startSelecting(player, video, currentTarget());
+        if (player && video) startSelecting(player, video);
       }),
       remove: makeButton("__cpa-gc-remove", () => {
         setRegion(currentTarget(), null);
@@ -378,6 +407,11 @@
       deactivate();
       return;
     }
+    // 一時範囲はその動画の間だけ。別の動画や別のページへ移ったら捨てる。
+    const temporaryKey = `v:${videoId()}`;
+    for (const key of temporary.keys()) {
+      if (key !== temporaryKey) temporary.delete(key);
+    }
     const player = findPlayer();
     const video = findVideo(player);
     if (!player || !video) {
@@ -404,7 +438,15 @@
     }
     // 範囲の指定中に別の動画へ移ったら、指定を終える（前の動画のチャンネルへ保存しない）。
     if (selecting && selecting.videoId !== videoId()) endSelecting();
+    // チャンネル欄が切り替わるまで（約 1 秒）は表示を変えない。同じチャンネルの次の動画で拡大が一瞬外れないようにする。
+    if (section && isOwnerStale() && !isAd(player)) return;
     const target = currentTarget();
+    // チャンネル欄の読み込み前に指定した範囲は、チャンネルが分かった時点で移す（移さないと拡大されない）。
+    const pending = temporary.get(temporaryKey);
+    if (target.persistent && pending) {
+      temporary.delete(temporaryKey);
+      setRegion(target, pending);
+    }
     const region = getRegion(target);
     if (!section) buildSection();
     updateSection(region);
@@ -433,7 +475,7 @@
       // 自分のチップ・選択レイヤーの更新で再描画を繰り返さない。
       if (records.some((record) => !(section?.contains(record.target) || selecting?.layer.contains(record.target)))) scheduleRender();
     });
-    try { observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "href"] }); } catch { /* 文書破棄中 */ }
+    try { observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "href", "video-id"] }); } catch { /* 文書破棄中 */ }
     document.addEventListener("yt-navigate-finish", scheduleRender, true);
     window.addEventListener("storage", onStorage);
     render();
