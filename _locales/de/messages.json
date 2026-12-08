@@ -311,7 +311,7 @@
     "message": "YouTube-Erweiterungen"
   },
   "searchFixerMasterDesc": {
-    "message": "41 Unterfunktionen gesammelt verwalten: Shorts, Suchrauschen, Kommentare, Live-Chat und mehr."
+    "message": "42 Unterfunktionen gesammelt verwalten: Shorts, Suchrauschen, Kommentare, Live-Chat und mehr."
   },
   "instagramCleanerMaster": {
     "message": "Instagram-Aufräumer"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "YouTubes Suchfilter kennen keine Länderbedingung, daher eine eigene Umsetzung. Titel und Kanalnamen werden zuerst nach Schriftsystem eingeordnet; nur unklare Fälle lösen einen Blick auf die Infoseite des Kanals aus."
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "Nicht abonnierte Kanäle auf der Startseite ausblenden"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "Videos von nicht abonnierten Kanälen auf der Startseite ausblenden. Ist das nicht feststellbar, wird nichts ausgeblendet."
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "Gilt nur für die Startseite. Die Abo-Liste wird von YouTube selbst (derselben Website) abgerufen und auf dem Gerät abgeglichen. Ist keine Prüfung möglich (nicht angemeldet, Abruf fehlgeschlagen, Liste unvollständig), wird nichts ausgeblendet. Direkt nach dem Erscheinen können Videos kurz sichtbar sein. Mixe und das Shorts-Regal bleiben. Werden nachgeladene Videos wiederholt ausgeblendet, pausiert das automatische Laden und die Schaltfläche „Mehr laden“ erscheint."
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "An Gemini Notebook senden"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Beim letzten Video beginnen und bis zum ersten abspielen"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "Mehr laden"
   },
   "feat_sf_searchGrid_label": {
     "message": "Suchergebnisse als Raster anzeigen"

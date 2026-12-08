@@ -148,6 +148,10 @@ const SearchFixerFeatures = Object.freeze([
   //      結果はチャンネル単位で sessionStorage キャッシュ。国非公開チャンネルは判定不能 = 残す
   //      （fail-open。誤って自国チャンネルを消さないことを優先する）。
   Object.freeze({ key: "hideForeignChannels", category: "video_filter" }),
+  // ホームの未登録チャンネルを非表示: 同一オリジンの /feed/channels から登録一覧を読み、ホームの grid で
+  // 未登録チャンネルだけのカードを隠す。一覧を確定できないときは隠さない（fail-open）。
+  // 実装は youtube-unsubscribed-home.js、一覧の解析は SearchFixer.parseSubscribedChannelKeys。
+  Object.freeze({ key: "hideUnsubscribedHome", category: "video_filter" }),
   // === カテゴリ "search_only": 検索結果（検索結果ページ固有の DOM のみが対象）===
   // shelf / cardList / course / channel / reel / secondary / chapter は検索結果ページ固有の DOM
   // 構造（ytd-shelf-renderer / ytd-channel-renderer 等）に依存。verified / artist は現状検索のみで
@@ -832,6 +836,85 @@ const SearchFixer = Object.freeze({
     const target = text.normalize("NFKC").slice(0, 500);
     const lower = target.toLowerCase();
     return compiled.plain.some((word) => lower.includes(word)) || compiled.regex.some((regex) => regex.test(target));
+  },
+
+  // ---------- ホームの未登録チャンネルを非表示 (hideUnsubscribedHome) ----------
+
+  /** 登録チャンネルのキーを置く sessionStorage キー。値は `{account, ts, keys}`。 */
+  SUBS_KEYS_CACHE_KEY: "__cpa_subs_keys_v1",
+  /** 登録チャンネルのキャッシュの有効期間。 */
+  SUBS_KEYS_TTL_MS: 10 * 60 * 1000,
+  /** /feed/channels の応答本文の上限（文字数）。超えたら判定に使わない。 */
+  SUBS_KEYS_MAX_BODY_CHARS: 48 * 1024 * 1024,
+
+  /**
+   * /feed/channels の ytInitialData から、登録中チャンネルの照合キーを取り出す（純粋関数）。
+   * キーは channelId（"UC..."）と小文字化・デコードしたハンドルで、extractChannelKeyFromHref と同じ形式。
+   * 「購入済み」の棚は subscribed が true でないので含まれない。
+   *
+   * complete が false のときは一覧を確定できないので、呼び出し側は何も隠さないこと。
+   * /feed/channels のデータでない、続き（continuationItemRenderer）がある、ハンドルが 1 件も取れない場合が該当する
+   * （0 件は YouTube の構造変更と区別できず、ホームのカードは /@handle リンクなので全部隠れるため）。
+   *
+   * @param {any} initialData
+   * @returns {{keys: string[], complete: boolean}}
+   */
+  parseSubscribedChannelKeys(initialData) {
+    const tabs = initialData?.contents?.twoColumnBrowseResultsRenderer?.tabs;
+    const services = initialData?.responseContext?.serviceTrackingParams;
+    const isChannelsFeed = (Array.isArray(tabs) && tabs.some((t) => t?.tabRenderer?.tabIdentifier === "FEchannels"
+        || t?.tabRenderer?.endpoint?.browseEndpoint?.browseId === "FEchannels"))
+      || (Array.isArray(services) && services.some((s) => Array.isArray(s?.params)
+        && s.params.some((p) => p?.key === "browse_id" && p?.value === "FEchannels")));
+    if (!isChannelsFeed) return { keys: [], complete: false };
+
+    const keys = new Set();
+    let hasMore = false;
+    const stack = [initialData.contents];
+    while (stack.length) {
+      const node = stack.pop();
+      if (!node || typeof node !== "object") continue;
+      if (node.continuationItemRenderer) hasMore = true;
+      const channel = node.channelRenderer;
+      if (!channel) {
+        for (const child of Object.values(node)) stack.push(child);
+        continue;
+      }
+      if (channel.subscribeButton?.subscribeButtonRenderer?.subscribed !== true) continue;
+      const endpoint = channel.navigationEndpoint;
+      for (const id of [channel.channelId, endpoint?.browseEndpoint?.browseId]) {
+        if (typeof id === "string" && /^UC[\w-]{10,64}$/.test(id)) keys.add(id);
+      }
+      for (const url of [endpoint?.commandMetadata?.webCommandMetadata?.url, endpoint?.browseEndpoint?.canonicalBaseUrl]) {
+        const key = typeof url === "string" ? SearchFixer.extractChannelKeyFromHref(url) : null;
+        if (key) keys.add(key);
+      }
+    }
+    const list = [...keys];
+    return { keys: list, complete: !hasMore && list.some((key) => key.startsWith("@")) };
+  },
+
+  /**
+   * ytcfg を含むテキストから、ログイン中アカウントの識別子を取り出す（純粋関数）。
+   * 表示中ページの script 本文と、取得した HTML の両方に使って一致を確かめる。
+   *
+   * SESSION_INDEX はログインし直した別アカウントでも同じになるので、アカウントごとに異なる
+   * DATASYNC_ID を必ず含める。ID をそのまま保存しないようにハッシュ（FNV-1a 64bit）にする。
+   *
+   * @param {unknown} text
+   * @returns {string} 16 進のハッシュ。ログイン中でないか DATASYNC_ID が無ければ ""
+   */
+  extractYouTubeAccountKey(text) {
+    if (typeof text !== "string" || !/"LOGGED_IN":\s*true/.test(text)) return "";
+    const datasync = text.match(/"DATASYNC_ID":\s*"([^"]+)"/)?.[1];
+    if (!datasync) return "";
+    const index = text.match(/"SESSION_INDEX":\s*"?(\d+)/)?.[1] ?? "";
+    const delegated = text.match(/"DELEGATED_SESSION_ID":\s*"([^"]*)"/)?.[1] ?? "";
+    let hash = 0xcbf29ce484222325n;
+    for (const char of `${index}|${delegated}|${datasync}`) {
+      hash = BigInt.asUintN(64, (hash ^ BigInt(char.codePointAt(0))) * 0x100000001b3n);
+    }
+    return hash.toString(16);
   },
 
   // ---------- 海外チャンネル除外 (hideForeignChannels) ----------

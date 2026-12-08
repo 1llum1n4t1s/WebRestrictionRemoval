@@ -6,7 +6,7 @@
 |---|---|---|
 | 機能カテゴリ | 14 | `SettingsSchema` + `test/actions.test.js` |
 | マスタートグル | 12 | popup.html の独立 toggle-row 数（`toggle-row` クラスの要素数 − `toggle-row--sub` の要素数。`rg -c` で数え直す）。カラーピッカー・メモ帳を除く 12 機能が独立マスタートグル（独自 storage key + 独立 checkbox + SettingsSchema 独立エントリ）。Shorts のみ YouTube 機能拡張配下のサブ機能で独立トグルを持たない |
-| YouTube 機能拡張 サブ機能 | 41 | `SearchFixer.FEATURES`（検索ノイズ除去 + Shorts 5 + 動画ページ整形 + 登録チャンネル拡張 3 + 配信時刻オーバーレイ 1 + 海外チャンネル除外 1 + 再生リスト逆順再生 1 + ゲーム画面拡大 1 + NG ワード 1 等） |
+| YouTube 機能拡張 サブ機能 | 42 | `SearchFixer.FEATURES`（検索ノイズ除去 + Shorts 5 + 動画ページ整形 + 登録チャンネル拡張 3 + 配信時刻オーバーレイ 1 + 海外チャンネル除外 1 + ホームの未登録チャンネル非表示 1 + 再生リスト逆順再生 1 + ゲーム画面拡大 1 + NG ワード 1 等） |
 | Instagram クリーナー サブ機能 | 12 | `InstagramCleaner.FEATURES` |
 | TikTok クリーナー サブ機能 | 3 | `TikTokCleaner.FEATURES` |
 | X クリーナー サブ機能 | 10 | `XCleaner.FEATURES`（レイアウト 4 + ノイズ除去 4 + タイムライン 1 + 追加機能 1） |

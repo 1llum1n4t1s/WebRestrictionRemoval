@@ -311,7 +311,7 @@
     "message": "YouTube 加強功能"
   },
   "searchFixerMasterDesc": {
-    "message": "一次管理 41 項子功能：Shorts、搜尋雜訊、留言、直播聊天等。"
+    "message": "一次管理 42 項子功能：Shorts、搜尋雜訊、留言、直播聊天等。"
   },
   "instagramCleanerMaster": {
     "message": "Instagram 清理器"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "YouTube 的搜尋篩選沒有國家條件，因此為自訂實作。會先依文字系統分類標題與頻道名稱；只有無法判斷的才會查看頻道的「簡介」頁面。"
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "隱藏首頁中未訂閱的頻道"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "在首頁隱藏未訂閱頻道的影片。無法判斷時不隱藏。"
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "僅對首頁生效。訂閱清單從 YouTube（同一網站）取得，並在裝置內比對。無法判斷時（未登入、取得失敗、清單不完整等）不隱藏任何內容。剛顯示時影片可能會短暫出現。合輯和 Shorts 專區會保留。當新載入的影片接連被隱藏時，會暫停自動載入並顯示「載入更多」按鈕。"
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "傳送至 Gemini Notebook"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "從最後一部影片開始，往第一部播放"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "載入更多"
   },
   "feat_sf_searchGrid_label": {
     "message": "以格狀顯示搜尋結果"

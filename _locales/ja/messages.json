@@ -150,7 +150,7 @@
   "amazonMerchantInfoAriaUnknown": { "message": "販売元未確定" },
 
   "searchFixerMaster": { "message": "YouTube 機能拡張" },
-  "searchFixerMasterDesc": { "message": "Shorts 削除・検索ノイズ除去・コメント非表示など 41 個のサブ機能を一括管理" },
+  "searchFixerMasterDesc": { "message": "Shorts 削除・検索ノイズ除去・コメント非表示など 42 個のサブ機能を一括管理" },
 
   "instagramCleanerMaster": { "message": "Instagram クリーナー" },
   "instagramCleanerMasterDesc": { "message": "Reels / Explore / Stories などの冗長 UI を一括非表示" },
@@ -394,6 +394,9 @@
   "feat_sf_hideForeignChannels_label": { "message": "海外チャンネルを除外" },
   "feat_sf_hideForeignChannels_desc": { "message": "自分の国以外のチャンネルの動画を検索結果とフィードから除去。国を公開していないチャンネルは判定できないので残す" },
   "feat_sf_hideForeignChannels_more": { "message": "YouTube の検索フィルタには国の条件が無いため独自実装。まずタイトルとチャンネル名の文字種で判定し、決まらないものだけチャンネルの概要ページを読んで国を確認する" },
+  "feat_sf_hideUnsubscribedHome_label": { "message": "ホームの未登録チャンネルを非表示" },
+  "feat_sf_hideUnsubscribedHome_desc": { "message": "ホームから、チャンネル登録していないチャンネルの動画を非表示。判定できないときは隠さない" },
+  "feat_sf_hideUnsubscribedHome_more": { "message": "対象はホームだけ。登録一覧を YouTube（同じサイト）から取得し、端末内で照合する。未ログイン・取得失敗・一覧が全件そろわないなど判定できないときは隠さない。表示直後は一瞬見えることがある。ミックスや Shorts の棚は残る。追加で読み込んだ動画が続けて隠れたときは自動読み込みを止め、「さらに読み込む」ボタンを表示する" },
   "feat_sf_notebookLmSend_label": { "message": "Gemini Notebook 送信" },
   "feat_sf_notebookLmSend_desc": { "message": "動画を Gemini Notebook にソースとして追加。ボタンを押したときだけ送信" },
   "feat_sf_notebookLmSend_more": { "message": "視聴中の動画・検索結果・プレイリスト・チャンネルの動画を、自分の Google アカウントの Gemini Notebook にソースとして追加。ページ内に出るボタン（視聴ページは高評価・共有の並び、検索結果はフィルタの隣、プレイリストは「すべて再生」の下、チャンネルはタイトルの行）から送信先ノートブックを選ぶ（新規作成も可）。ボタンを押したときだけ動画 URL を送信し、視聴履歴の収集や自動送信は行わない。要 Gemini Notebook ログイン" },
@@ -465,6 +468,7 @@
   "gcRemoveTitle": { "message": "このチャンネルの保存したゲーム画面の範囲を削除" },
   "gcHint": { "message": "ゲーム画面の範囲をドラッグで囲んでください（Esc で取消）" },
   "ytPlaylistReversePlayTitle": { "message": "最後の動画から先頭へ向かって再生" },
+  "ytUnsubscribedHomeLoadMore": { "message": "さらに読み込む" },
   "feat_sf_searchGrid_label": { "message": "検索結果をグリッド表示" },
   "feat_sf_searchGrid_desc": { "message": "検索結果を 1 列リストから複数列グリッドに変更（列数はグリッド表示設定に従い、自動ならホームと同じ列数）" },
   "feat_sf_removeShortsChip_label": { "message": "Shorts フィルタチップ" },

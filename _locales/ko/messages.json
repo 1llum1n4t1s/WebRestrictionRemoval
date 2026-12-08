@@ -311,7 +311,7 @@
     "message": "YouTube 기능 확장"
   },
   "searchFixerMasterDesc": {
-    "message": "Shorts, 검색 잡음, 댓글, 라이브 채팅 등 하위 기능 41개를 한 번에 관리합니다."
+    "message": "Shorts, 검색 잡음, 댓글, 라이브 채팅 등 하위 기능 42개를 한 번에 관리합니다."
   },
   "instagramCleanerMaster": {
     "message": "Instagram 클리너"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "YouTube 검색 필터에는 국가 조건이 없어 자체 구현입니다. 제목과 채널 이름의 문자 체계로 먼저 분류하고, 판별되지 않은 경우에만 채널 정보 페이지를 확인합니다."
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "홈에서 구독하지 않은 채널 숨기기"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "홈에서 구독하지 않은 채널의 영상을 숨깁니다. 판단할 수 없을 때는 숨기지 않습니다."
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "홈 화면에만 적용됩니다. 구독 목록을 YouTube(같은 사이트)에서 가져와 기기 안에서 대조합니다. 로그아웃 상태, 가져오기 실패, 목록이 불완전한 경우처럼 판단할 수 없을 때는 숨기지 않습니다. 표시된 직후에는 잠깐 보일 수 있습니다. 믹스와 Shorts 선반은 그대로 남습니다. 새로 불러온 영상이 계속 숨겨지면 자동 불러오기를 멈추고 \"더 불러오기\" 버튼을 표시합니다."
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "Gemini Notebook로 보내기"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "마지막 영상부터 첫 영상 방향으로 재생합니다"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "더 불러오기"
   },
   "feat_sf_searchGrid_label": {
     "message": "검색 결과를 그리드로 표시"

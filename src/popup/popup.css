@@ -2278,10 +2278,13 @@ body {
   -webkit-box-orient: vertical;
 }
 
-/* ---------- チャンネルブロックリスト管理 (search_only カテゴリ末尾) ---------- */
+/* ---------- チャンネルブロックリスト管理（「チャンネルブロックリスト」のトグル行の直下） ---------- */
 /* 検索結果の 🚫 ボタンで登録したチャンネルの一覧 + 個別解除。行構造は feature-row に寄せた密度。 */
+/* .blocked-box は NG ワードの入力欄と共用。上は行に密着させ、下だけ空けて次のトグルと区切る。 */
 .blocked-box {
-  margin-top: 8px;
+  /* .cat-list の grid が長いチャンネル名の幅まで広がらないようにする（名前は省略表示）。 */
+  min-width: 0;
+  margin: 0 0 12px;
   padding: 8px 12px;
   background: var(--bg-elev);
   border: 1px solid var(--rule-soft);
@@ -2358,7 +2361,7 @@ body {
   border-color: var(--accent);
 }
 
-/* ---------- NG ワードの入力欄 (video_filter カテゴリ末尾) ---------- */
+/* ---------- NG ワードの入力欄（「NG ワード」のトグル行の直下） ---------- */
 .ng-words-input {
   display: block;
   box-sizing: border-box;

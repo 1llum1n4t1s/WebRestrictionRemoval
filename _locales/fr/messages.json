@@ -311,7 +311,7 @@
     "message": "Améliorations YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gérez 41 sous-fonctions d’un coup : Shorts, bruit de recherche, commentaires, chat en direct, etc."
+    "message": "Gérez 42 sous-fonctions d’un coup : Shorts, bruit de recherche, commentaires, chat en direct, etc."
   },
   "instagramCleanerMaster": {
     "message": "Nettoyeur Instagram"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "Les filtres de recherche de YouTube n’ont pas de critère de pays ; il s’agit donc d’une implémentation propre. Les titres et noms de chaînes sont d’abord classés selon leur système d’écriture ; seuls les cas indécis déclenchent la consultation de la page À propos de la chaîne."
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "Masquer les chaînes non suivies sur l’accueil"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "Masque sur l’accueil les vidéos des chaînes auxquelles vous n’êtes pas abonné. En cas de doute, rien n’est masqué."
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "Concerne uniquement la page d’accueil. La liste de vos abonnements est récupérée depuis YouTube même (le même site) et comparée sur votre appareil. Si la vérification est impossible (non connecté, échec de récupération, liste incomplète), rien n’est masqué. Les vidéos peuvent apparaître un instant avant d’être masquées. Les Mix et la rangée Shorts restent. Si les vidéos nouvellement chargées sont masquées à répétition, le chargement automatique s’interrompt et un bouton « Charger plus » s’affiche."
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "Envoyer vers Gemini Notebook"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Commencer par la dernière vidéo et lire jusqu’à la première"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "Charger plus"
   },
   "feat_sf_searchGrid_label": {
     "message": "Afficher les résultats de recherche en grille"

@@ -311,7 +311,7 @@
     "message": "Melhorias do YouTube"
   },
   "searchFixerMasterDesc": {
-    "message": "Gerencie 41 subfunções de uma vez: Shorts, ruído de busca, comentários, chat ao vivo e mais."
+    "message": "Gerencie 42 subfunções de uma vez: Shorts, ruído de busca, comentários, chat ao vivo e mais."
   },
   "instagramCleanerMaster": {
     "message": "Limpeza do Instagram"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "Os filtros de busca do YouTube não têm condição de país, então esta é uma implementação própria. Títulos e nomes de canais são classificados primeiro pelo sistema de escrita; só os indefinidos levam a uma consulta à página \"Sobre\" do canal."
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "Ocultar canais não inscritos no Início"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "Oculta no Início os vídeos de canais em que você não está inscrito. Se não for possível verificar, nada é ocultado."
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "Vale só para a página Início. A lista de inscrições é obtida do próprio YouTube (o mesmo site) e comparada no seu dispositivo. Se não for possível verificar (sem login, falha ao obter, lista incompleta), nada é ocultado. Os vídeos podem aparecer por um instante logo que surgem. Os Mixes e a prateleira de Shorts permanecem. Se os vídeos recém-carregados continuarem sendo ocultados, o carregamento automático é pausado e aparece o botão \"Carregar mais\"."
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "Enviar ao Gemini Notebook"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Começar pelo último vídeo e reproduzir até o primeiro"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "Carregar mais"
   },
   "feat_sf_searchGrid_label": {
     "message": "Mostrar resultados da busca em grade"

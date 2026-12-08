@@ -726,6 +726,92 @@ describe("SearchFixer NG words", () => {
   });
 });
 
+describe("SearchFixer.parseSubscribedChannelKeys", () => {
+  const { parseSubscribedChannelKeys } = G.SearchFixer;
+  const channel = (channelId, url, subscribed = true) => ({
+    channelRenderer: {
+      channelId,
+      navigationEndpoint: { commandMetadata: { webCommandMetadata: { url } } },
+      subscribeButton: { subscribeButtonRenderer: { subscribed } },
+    },
+  });
+  const feed = (items, extra = [], tabIdentifier = "FEchannels") => ({
+    contents: {
+      twoColumnBrowseResultsRenderer: {
+        tabs: [{
+          tabRenderer: {
+            tabIdentifier,
+            content: {
+              sectionListRenderer: {
+                contents: [
+                  { itemSectionRenderer: { contents: [{ shelfRenderer: { content: { expandedShelfContentsRenderer: { items } } } }] } },
+                  ...extra,
+                ],
+              },
+            },
+          },
+        }],
+      },
+    },
+  });
+
+  it("keeps only subscribed channels with decoded lower-case handles", () => {
+    const result = parseSubscribedChannelKeys(feed([
+      channel("UCaaaaaaaaaaaa", "/@FooBar"),
+      channel("UCbbbbbbbbbbbb", "/@%E3%81%82%E3%81%84ABC"),
+      channel("UCpurchased000", "/@purchased", false),
+    ]));
+    assert.deepStrictEqual(result.keys.sort(), ["@foobar", "@あいabc", "UCaaaaaaaaaaaa", "UCbbbbbbbbbbbb"].sort());
+    assert.equal(result.complete, true);
+  });
+
+  it("is incomplete when the list has a continuation", () => {
+    const result = parseSubscribedChannelKeys(feed([channel("UCaaaaaaaaaaaa", "/@a")], [{ continuationItemRenderer: {} }]));
+    assert.equal(result.complete, false);
+  });
+
+  it("is incomplete when no handle can be read", () => {
+    // ホームのカードは /@handle リンクなので、channelId だけでは全部が未登録に見える
+    const result = parseSubscribedChannelKeys(feed([channel("UCaaaaaaaaaaaa", "/channel/UCaaaaaaaaaaaa")]));
+    assert.equal(result.complete, false);
+  });
+
+  it("is incomplete for broken, foreign or empty data", () => {
+    const broken = [
+      null, undefined, "x", {}, { contents: null },
+      feed([channel("UCaaaaaaaaaaaa", "/@a")], [], "FEwhat_to_watch"),
+      feed([]),
+      feed([null, { channelRenderer: {} }, channel(1, 2)]),
+    ];
+    for (const data of broken) {
+      assert.deepStrictEqual(parseSubscribedChannelKeys(data), { keys: [], complete: false });
+    }
+  });
+});
+
+describe("SearchFixer.extractYouTubeAccountKey", () => {
+  const { extractYouTubeAccountKey } = G.SearchFixer;
+
+  const config = (fields) => `ytcfg.set(${JSON.stringify({ LOGGED_IN: true, SESSION_INDEX: "0", DATASYNC_ID: "111111111||", ...fields })});`;
+
+  it("distinguishes accounts without keeping the raw ids", () => {
+    const base = extractYouTubeAccountKey(config());
+    assert.equal(extractYouTubeAccountKey(config()), base);
+    // 同じセッション番号でも、ログインし直した別アカウントは別の値にする
+    for (const other of [{ DATASYNC_ID: "222222222||" }, { SESSION_INDEX: "1" }, { DELEGATED_SESSION_ID: "abc" }]) {
+      assert.notEqual(extractYouTubeAccountKey(config(other)), base);
+    }
+    assert.ok(base && !base.includes("111111111"));
+  });
+
+  it("is empty when signed out or the account cannot be told apart", () => {
+    assert.equal(extractYouTubeAccountKey(config({ LOGGED_IN: false })), "");
+    assert.equal(extractYouTubeAccountKey('{"SESSION_INDEX":"0","DATASYNC_ID":"111||"}'), "");
+    assert.equal(extractYouTubeAccountKey('{"LOGGED_IN":true,"SESSION_INDEX":"0"}'), "");
+    assert.equal(extractYouTubeAccountKey(null), "");
+  });
+});
+
 describe("YouTubeShorts selectors", () => {
   const Y = G.YouTubeShorts;
 
@@ -1027,7 +1113,7 @@ describe("SearchFixer.DEFAULT_FEATURES imageDownload", () => {
 
 // 件数を増減した場合はこことドキュメントを同時更新する。
 describe("FEATURES counts (drift against the documents)", () => {
-  for (const [name, count] of [["SearchFixer", 41], ["InstagramCleaner", 12], ["TikTokCleaner", 3], ["XCleaner", 10]]) {
+  for (const [name, count] of [["SearchFixer", 42],["InstagramCleaner", 12], ["TikTokCleaner", 3], ["XCleaner", 10]]) {
     it(`${name} has ${count}`, () => {
       assert.equal(G[name].FEATURES.length, count);
     });

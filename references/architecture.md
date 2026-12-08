@@ -103,7 +103,7 @@ popup のメモ帳タブは background と port `vuora-memo`（`SenderCheck.isFr
 - **フィードページの除去は `purgeFeedDistractions()` に統合**（`yt-lockup-view-model` が対象、`isFeedPage()` ゲート済み）。`resolveLockupChannelKey()` がメタデータ内のチャンネル名リンク `a.ytAttributedStringLink[href^="/channel/"|"/@"]` からキーを取り出す（実機確認済み。視聴ページの関連動画欄はコンパクト variant でチャンネル名がプレーンテキスト化されておりリンクが無いため対象外 = 技術的に不可能）。ブロックリストが空なら Set 構築ごとスキップ（無駄走査防止）
 - **照合キーは両経路とも `SearchFixer.extractChannelKeyFromHref`**（純粋関数・境界値テスト済み）: `@handle` は **小文字化**して正規化（YouTube ハンドルは case-insensitive）、`/channel/UC...` は ID をそのまま（case-sensitive）。storage 読込は必ず `SearchFixer.normalizeBlockedChannels` を通す（壊れた値→[] / dedupe 先勝ち / `BLOCKED_CHANNELS_MAX` = 500 件上限 / name 100 文字切り詰め）
 - **popup → storage 直書きパターン**（ルーペ倍率と同型、`SettingsSchema` / `APPLY_SETTINGS` 非経由）: cs は初期 `storage.get` + `storage.onChanged` の 2 経路のみで同期（`APPLY_SEARCH_FIXER_CS` メッセージには乗らない）。`storage.onChanged` は `onSettingsChanged()` を経由して `purgeFeedDistractions()` も再実行するため、新規登録は開いているフィードページにも即時反映される。登録ボタン click / popup の解除ボタンとも **storage 現在値を再取得してから書き戻す**（経路 B stale race 防御）
-- **管理 UI は popup の video_filter カテゴリ末尾**に `_buildBlockedChannelsManager` で動的挿入（gridItemsSelect の menu_ui 末尾挿入と同型）。一覧 + 個別解除ボタン、popup を開いたまま検索ページで登録された場合も `storage.onChanged` で即時反映
+- **管理 UI は popup の「チャンネルブロックリスト」トグル行の直下**（`_buildCatList` が `_buildBlockedChannelsManager` で挿入）。一覧 + 個別解除ボタン、popup を開いたまま検索ページで登録された場合も `storage.onChanged` で即時反映
 - **cleanup 3 経路**: master OFF / 検索ページ離脱 / orphan 化（`cleanupAllSearchFixerStateForOrphan`）のすべてで `removeAllBlockButtons()`（chrome API 非依存、登録ボタンのみ対象。フィードページの除去は DOM 除去のみで復元機構は無い＝他の video_filter 系除去機能と同じ一方向動作）。機能 OFF 時は `applyChannelBlocklist` 冒頭でもボタン全撤去
 
 **海外チャンネル除外 (`hideForeignChannels`、video_filter カテゴリ)**: 自分の国以外のチャンネルの動画を **検索結果 + フィードページ両方**から除去する。YouTube 標準の検索フィルタには国の条件が存在せず（実測で確認した全項目は タイプ / 時間 / アップロード日 / 特徴 / 優先設定 のみ。「場所」は**動画のジオタグ**絞り込みでチャンネルの所属国とは別物）、ホーム等のフィードにはフィルタ UI 自体が無いため独自実装する。判定は 2 段ハイブリッド:
@@ -417,10 +417,27 @@ X の aria-label は UI 言語でローカライズされる（実機で「ト�
 
 - **照合と保存**: 1 行 1 件。通常の行は大文字小文字・全角半角を区別しない部分一致、`/…/` の行は正規表現（大文字小文字を区別しない）。`chrome.storage.local` の `searchFixerNgWords`（最大 300 行・1 行 200 文字・JSON 化した配列で 6000 バイト。バイト数は Chrome の `storage.sync` の数え方で、`<`・U+2028・U+2029 は各 6 バイト）に置き、正規化と照合は `SearchFixer`（`actions.js`）が持つ。設定バックアップと設定同期の対象で、同期はリスト全体を 1 レコードとする。`searchFixerNgWords` は意図して `background.js` の `initialDefaults` に入れない（理由は [任意のPC間同期](../docs/design/settings-sync.md)）。
 - **unsafe な正規表現**: 照合が極端に遅くなりやすい次の形は照合に使わない。繰り返しか選択を含むグループの繰り返し、繰り返しを含むグループへの `{n}`（n≥2）、`.*` / `.+` が 4 個以上、後方参照。`?` とグループ内側の `{n}` は繰り返しに数えない。
+- **入力欄の位置**: popup の「NG ワード」トグル行の直下（`_buildCatList` が `_buildNgWordsEditor` で挿入）。
 - **一覧と終了画面**: ホーム・検索・登録チャンネル・チャンネル・関連動画・再生リスト・Shorts の棚・終了画面のカードと、検索結果の公式パネル（`ytd-universal-watch-card-renderer` は見出しのゲーム名・アーティスト名が一致したら丸ごと、中の `ytd-watch-card-hero-video-renderer` はタイトル、`ytd-watch-card-compact-video-renderer` はタイトルかチャンネル名で判定）をクラスで隠す（要素は削除しない。再生リスト欄の選択中の動画は残す）。Shorts の棚と終了画面の動画要素はタイトルだけ、チャンネル自身の動画タブのようにカードにチャンネル名が無い面もタイトルだけで判定する。
 - **自動再生と Shorts**: 自動再生の「次の動画」が一致したら YouTube のキャンセルボタンを押す。Shorts の再生画面は一致した動画を消音して次（上へ移動してきた場合は前）へ送る。連続で送る回数に上限がある。
 - **対象外**: URL を直接開いた視聴ページ、通知、検索候補、`m.youtube.com`、埋め込み。
 - 検証は `test/youtube-ng-words.test.js`。
+
+### ホームの未登録チャンネルを非表示 (`src/content/youtube-unsubscribed-home.{js,css}`)
+
+ホームで登録していないチャンネルの動画を隠す `video_filter` の既定OFFサブ機能（`hideUnsubscribedHome`）。master AND `hideUnsubscribedHome` が ON のときだけ動き、OFF では一覧の取得もしない。設定変更は再読み込みなしで反映する。
+
+判定の流れ:
+
+1. **登録一覧の入手**: `sessionStorage` の `__cpa_subs_keys_v1`（`{account, ts, keys}`、10 分）を使う。使えなければ `/feed/channels` を同一オリジンの GET（`credentials:"same-origin"` + `redirect:"manual"`、15 秒タイムアウト、約48MB を超える本文は使わない）で取得し、HTML から `ytInitialData` を取り出す（`DOMParser` は使わない）。左ナビ用の `fetchSubsList` / `parseSubsListFromYtInitialData` は流用しない。
+2. **解析**: `SearchFixer.parseSubscribedChannelKeys`（`actions.js`）が、`channelRenderer` のうち `subscribed === true` のものだけから channelId と小文字化・デコードしたハンドルを集める（「購入済み」の棚を除く）。登録一覧に `continuationItemRenderer` があるか、ハンドルのキーが 1 件も無ければ `complete=false`。
+3. **アカウント照合**: `LOGGED_IN` が true のときだけ、`SESSION_INDEX`・`DELEGATED_SESSION_ID`・`DATASYNC_ID` のハッシュ（`SearchFixer.extractYouTubeAccountKey`）を作り、現在のページと取得した HTML（キャッシュは保存値）で一致したときだけ使う。
+4. **取り直し**: 10 分の期限切れと、同じタブの登録・解除ボタンで、次の判定のときに取り直す。取り直しが進行中の間だけ同じアカウントの直前の一覧で判定を続け（登録直後のチャンネルは完了まで隠れたまま）、失敗したら一覧を捨てて元に戻す。`/feed/channels` 表示中はその document から更新する（SPA 遷移前の古いデータでないことを確認し、解析は 1 document につき 1 回）。
+5. **カードの判定**: 対象はホーム（`/`、`ytd-browse[page-subtype="home"]`）の grid 直下の `ytd-rich-item-renderer` だけ。metadata 内の `/@`・`/channel/` リンクを `SearchFixer.extractChannelKeyFromHref` と同じ形式のキーにし、どれか 1 つが登録済みなら表示、全部未登録なら隠す。キーが 0 件のカード（ミックスなど）は残す。Shorts の棚・広告・`ytd-rich-section-renderer` は触らない。
+
+- **fail-open**: 取得失敗、未ログイン、非 ok・リダイレクト、`complete=false`、アカウント不一致、初回の読み込み中は何も隠さない。失敗後 10 分は取り直さない（登録・解除ボタンを押した場合を除く）。
+- **隠し方**: 要素は削除せずクラスで隠す。OFF・一覧更新で元に戻る。
+- **読み込み連発の防止**: 追加分が続けて 2 回すべて隠れたら、`<html>` のクラスで grid の `ytd-continuation-item-renderer` を非表示にし、grid 末尾の「さらに読み込む」ボタンで 1 回分だけ解除する。OFF・遷移・一覧取得失敗で解除してボタンも消す。
 
 ### 表示言語の切り替え (`Localizer` in `src/shared/ui-localizer.js` + popup ヘッダーの `#uiLanguage`)
 

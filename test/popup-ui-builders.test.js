@@ -20,6 +20,22 @@ const getMessage = (key, subs) => (subs === undefined ? key : `${key}(${[].conca
 /** id で探す。getElementById は無い id を作ってしまうので、存在確認には使わない。 */
 const find = (document, selector) => document.documentElement.querySelector(selector);
 
+describe("the boxes owned by a video filter toggle", () => {
+  for (const [key, boxChild] of [["ngWords", "#ngWordsInput"], ["channelBlocklist", "#blockedChannelsList"]]) {
+    it(`sits right below the ${key} toggle`, () => {
+      const document = createPopupDocument();
+      const context = loadPopupFunctions(
+        ["_buildCatList", "_buildFeatureRow", "_buildNgWordsEditor", "_buildBlockedChannelsManager", "i18n"],
+        { document, chrome: { i18n: { getMessage } }, _buildFeatureMore: () => null },
+      );
+      const items = G.SearchFixer.FEATURES.filter((f) => f.category === "video_filter");
+      const list = context._buildCatList({ id: "video_filter" }, items, new Map(), "p-", "feat_sf_");
+      const at = list.children.findIndex((el) => el.querySelector(boxChild));
+      assert.ok(list.children[at - 1]?.querySelector(`#p-${key}`));
+    });
+  }
+});
+
 describe("the NG word editor", () => {
   const setup = ({ save = async () => {} } = {}) => {
     const document = createPopupDocument();

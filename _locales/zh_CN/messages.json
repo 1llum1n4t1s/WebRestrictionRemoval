@@ -311,7 +311,7 @@
     "message": "YouTube 增强"
   },
   "searchFixerMasterDesc": {
-    "message": "一次管理 41 项子功能：Shorts、搜索干扰、评论、直播聊天等。"
+    "message": "一次管理 42 项子功能：Shorts、搜索干扰、评论、直播聊天等。"
   },
   "instagramCleanerMaster": {
     "message": "Instagram 清理器"
@@ -890,6 +890,15 @@
   "feat_sf_hideForeignChannels_more": {
     "message": "YouTube 的搜索筛选没有国家条件，因此为自定义实现。先按文字系统对标题和频道名称分类；只有无法判定的才会查看频道的“简介”页。"
   },
+  "feat_sf_hideUnsubscribedHome_label": {
+    "message": "隐藏首页中未订阅的频道"
+  },
+  "feat_sf_hideUnsubscribedHome_desc": {
+    "message": "在首页隐藏未订阅频道的视频。无法判断时不隐藏。"
+  },
+  "feat_sf_hideUnsubscribedHome_more": {
+    "message": "仅对首页生效。订阅列表从 YouTube（同一网站）获取，并在本机比对。无法判断时（未登录、获取失败、列表不完整等）不隐藏任何内容。刚显示时视频可能会短暂可见。合辑和 Shorts 栏目会保留。当新加载的视频接连被隐藏时，会暂停自动加载并显示“加载更多”按钮。"
+  },
   "feat_sf_notebookLmSend_label": {
     "message": "发送到 Gemini Notebook"
   },
@@ -1068,6 +1077,9 @@
   },
   "ytPlaylistReversePlayTitle": {
     "message": "从最后一个视频开始，向第一个视频播放"
+  },
+  "ytUnsubscribedHomeLoadMore": {
+    "message": "加载更多"
   },
   "feat_sf_searchGrid_label": {
     "message": "以网格显示搜索结果"
