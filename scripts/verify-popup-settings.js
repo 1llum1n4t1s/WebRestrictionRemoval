@@ -282,7 +282,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  assert.equal(await check(()=>document.querySelector('#statusMsg').classList.contains('error')),true);
  console.log('PASS loupe waits concurrent restoration/new requests; both failure response orders keep errors; original OFF never closes');
  // エラーは操作位置によらず実際に見え、従来の1.5秒を過ぎても読める。
- await page.setViewport({width:460,height:600});
+ await page.setViewport({width:496,height:600});
  await check(()=>window.scrollTo(0,0));
  await check(()=>new Promise(resolve=>setTimeout(resolve,1700)));
  const visibleError=()=>check(()=>{

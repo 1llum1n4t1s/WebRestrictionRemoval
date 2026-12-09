@@ -731,6 +731,47 @@ document.addEventListener("DOMContentLoaded", async () => {
     $key.textContent = key;
     entry.tab.insertBefore($key, entry.tab.querySelector(".category-check"));
   });
+  // 左端のアイコンレール: ドロップダウンを開かずに 1 クリックでカテゴリを切り替える縦のバー。
+  // 並び・アイコン・名前は TAB_REGISTRY（ドロップダウンの項目）をそのまま写し、各 tab に railButton として紐づける。
+  // 状態の更新は setActiveTab / refreshCategoryStatus が railButton を介して行う（ドロップダウンと同じ入口）。
+  const $categoryRail = document.createElement("nav");
+  $categoryRail.className = "category-rail";
+  $categoryRail.setAttribute("aria-label", i18n("tabbarAriaLabel"));
+  let railPrevGroup = null;
+  TAB_REGISTRY.forEach((entry, index) => {
+    const $button = document.createElement("button");
+    $button.type = "button";
+    $button.className = "category-rail-btn";
+    $button.setAttribute("aria-keyshortcuts", String((index + 1) % 10));
+    // グループ（サイト別 / ツール / 設定）の境目に区切りの余白を入れる。
+    const group = entry.tab.parentElement;
+    if (railPrevGroup && group !== railPrevGroup) $button.classList.add("is-group-start");
+    railPrevGroup = group;
+    const iconHref = entry.tab.querySelector("use")?.getAttribute("href") ?? "";
+    $button.appendChild(createIcon(iconHref.replace(/^#ic-/, ""), "ic"));
+    $button.addEventListener("click", () => {
+      setActiveTab(entry.id);
+      refreshCategoryStatus();
+    });
+    entry.tab.railButton = $button;
+    $categoryRail.appendChild($button);
+  });
+  // 矢印キー・Home・End でレール内を移動して切り替える（フォーカスが乗るのは選択中の 1 つだけ）。
+  $categoryRail.addEventListener("keydown", (ev) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) return;
+    const current = TAB_REGISTRY.findIndex((entry) => entry.tab.railButton === document.activeElement);
+    if (current < 0) return;
+    ev.preventDefault();
+    const next = ev.key === "Home" ? 0 : ev.key === "End" ? TAB_REGISTRY.length - 1
+      : (current + (ev.key === "ArrowDown" ? 1 : -1) + TAB_REGISTRY.length) % TAB_REGISTRY.length;
+    setActiveTab(TAB_REGISTRY[next].id);
+    refreshCategoryStatus();
+    TAB_REGISTRY[next].tab.railButton.focus();
+  });
+  $categoryTrigger.parentElement.insertBefore($categoryRail, $categoryTrigger);
+  setActiveTab(selectedCategory()?.id ?? lastTab, { persist: false, focus: false });
+  refreshCategoryStatus();
+
   // 数字キーでカテゴリを切り替える。文字や値を入力・調整する部品にフォーカスがあるとき（メモ・色コード欄・
   // スライダーなど）と、修飾キー付きのときは反応しない。判定は PopupTabs の純粋関数で行う。
   document.addEventListener("keydown", (ev) => {
@@ -758,6 +799,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       entry.tab.tabIndex = -1;
       entry.panel.classList.toggle("is-active", isActive);
       entry.panel.hidden = !isActive;
+      const rail = entry.tab.railButton;
+      if (rail) {
+        rail.classList.toggle("is-active", isActive);
+        if (isActive) rail.setAttribute("aria-current", "true"); else rail.removeAttribute("aria-current");
+        rail.tabIndex = isActive ? 0 : -1;
+      }
       if (isActive) activeEntry = entry;
     }
     if (activeEntry) {
@@ -815,6 +862,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const entry of TAB_REGISTRY) {
       const text = categoryStatusText(entry.id);
       entry.tab.querySelector(".category-option-status").textContent = text;
+      const rail = entry.tab.railButton;
+      if (rail) {
+        // 名前はレールのボタンの読み上げ名とツールチップに使い、稼働中なら右上に点を出す。
+        const name = entry.tab.querySelector(".category-option-name").textContent;
+        rail.setAttribute("aria-label", text ? `${name} (${text})` : name);
+        rail.title = text ? `${name} · ${text}` : name;
+        rail.classList.toggle("has-status", text !== "");
+      }
       if (entry.tab.getAttribute("aria-selected") === "true") $categoryStatus.textContent = text;
     }
   }

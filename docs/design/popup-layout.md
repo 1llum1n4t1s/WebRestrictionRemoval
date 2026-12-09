@@ -2,8 +2,9 @@
 
 [主要コンポーネントと責務](components.md) から分割した詳細です。
 
-460px 幅（拡大表示などで表示幅が 459px 以下なら表示幅まで縮める）・最大 600px 高の popup は、実装（`src/popup/popup.html` / `popup.css` / `popup.js`、純粋関数は `PopupTabs`）で次を満たします。件数は `PopupTabs.ALL`（10 項目）を正とします。
+496px 幅（左にカテゴリのアイコンレール 36px を含み、本文は従来の 428px。拡大表示などで表示幅が 495px 以下なら表示幅まで縮める）・最大 600px 高の popup は、実装（`src/popup/popup.html` / `popup.css` / `popup.js`、純粋関数は `PopupTabs`）で次を満たします。件数は `PopupTabs.ALL`（10 項目）を正とします。
 
+- **アイコンレール**: 左端の縦バー（`.category-rail`、36px）に 10 カテゴリのアイコンを並べ、1 クリックで切り替えます。並び・アイコン・名前は `TAB_REGISTRY`（メニュー項目）を写し、選択中は左に印、稼働中は右上に点を出します。Tab で入るのは選択中の 1 つで、↑ ↓ / Home / End で移動・切り替えします。ドロップダウン（名前と稼働状況の表示を兼ねる）と数字キーはそのまま使えます。
 - **カテゴリメニュー**: ドロップダウン型の一覧（`#categoryMenu`、`popover`）に 10 項目を 3 グループ（サイト別 6 項目・ツール 3 項目・設定 1 項目）の見出し付きで並べます。各行は高さ 30px、行間 0 で、600px 高の popup でもスクロール無しで全項目が収まります。足りない高さでは `positionCategoryMenu` が最大高さを決め、一覧内をスクロールさせます。
 - **数字キー**: 1〜9 で 1〜9 番目、0 で 10 番目のカテゴリへ切り替えます（`PopupTabs.shortcutIndex`）。修飾キー付き・変換中・押しっぱなし、およびテキスト・range・select 等の入力部品にフォーカスがあるとき（`PopupTabs.isTypingTarget`）は反応しません。メニューの各行に番号を小さく出し、`aria-keyshortcuts` を付けます。
 - **開いているサイトへの追従**: 起動時のアクティブタブの URL が YouTube・X・Instagram・TikTok・Wikipedia・Amazon のどれかなら、そのカテゴリを開き、先頭に 1 行の案内（`.site-context`）を出します（`PopupTabs.forUrl`）。この表示は最後に開いたカテゴリの記録を上書きしません。設定の読み込み直後は設定カテゴリを開きます。
