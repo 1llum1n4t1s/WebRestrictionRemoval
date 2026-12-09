@@ -41,8 +41,9 @@
     "undici@>=7.0.0 <7.29.0": "^7.29.0",
     "brace-expansion@>=1.0.0 <1.1.18": "^1.1.18",
     "brace-expansion@>=5.0.0 <5.0.9": "^5.0.9",
-    "node-forge@<1.4.3": "1.4.3",
-    "minimatch": "^11.0.4",
+    "node-forge@<1.4.4": "1.4.4",
+    "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2",
+    "minimatch": "^11.0.8",
     "multimatch": "^8.0.0"
   },
   "packageManager": "bun@1.4.5",
@@ -54,7 +55,6 @@
   "patchedDependencies": {
     "@eslint/eslintrc@3.3.7": "patches/@eslint%2Feslintrc@3.3.7.patch",
     "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
-    "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch",
-    "web-ext@10.8.0": "patches/web-ext@10.8.0.patch"
+    "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch"
   }
 }

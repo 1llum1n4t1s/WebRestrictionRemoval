@@ -9,8 +9,7 @@
 
 ## 暫定セキュリティ修正
 
-- minimatch は 11.0.4 以降、multimatch は named import 対応の 8 系へ override。
-- node-forge は bun.lock の adbkit 依存記録が 1.4.2 のままで `bun audit fix` でも上がらないため、1.4.3 を下限として override（override なしで lock が 1.4.3 以上に解決されたら撤去）。
+- minimatch は 11.0.8 以降、multimatch は named import 対応の 8 系へ override。cross-spawn は 7.1.1 未満（Windows の引数注入）を 7.1.2 以降へ override（eslint が ^7 を要求するので 8 系へは上げない）。
+- node-forge は bun.lock の adbkit 依存記録が古いままで `bun audit fix` でも上がらないため、1.4.4 を下限として override（override なしで lock が 1.4.4 以上に解決されたら撤去）。
 - ESLint 設定の ESM 経路は @eslint/eslintrc@3.3.7 と @eslint/config-array@0.21.2 の最小 import patch で互換性を保つ。
-- web-ext@10.8.0 の FileFilter は Windows で windowsPathsNoEscape を明示し、開発用ファイルやアーカイブの除外を維持する。
-- CVE-2026-93753（GHSA-gcqx-w48m-w2h4）の deepmerge 4.3.1 は公式修正版が未公開のため、`patches/deepmerge@4.3.1.patch`（patchedDependencies）で戻り値への書込みを own データ属性にし `__proto__` 経由の prototype 汚染を防ぐ。`bun run test:dependencies` で検証し、公式修正版の採用時に要否を再確認する。
+- web-ext は 10.9.0 で FileFilter の windowsPathsNoEscape が本体に入ったため、旧パッチ（10.8.0 用）は撤去した。- CVE-2026-93753（GHSA-gcqx-w48m-w2h4）の deepmerge 4.3.1 は公式修正版が未公開のため、`patches/deepmerge@4.3.1.patch`（patchedDependencies）で戻り値への書込みを own データ属性にし `__proto__` 経由の prototype 汚染を防ぐ。`bun run test:dependencies` で検証し、公式修正版の採用時に要否を再確認する。
