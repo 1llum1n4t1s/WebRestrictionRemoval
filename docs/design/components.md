@@ -19,4 +19,4 @@
 
 ## popup
 
-カテゴリメニュー、数字キー、サイトへの追従、通知と Undo などの画面仕様は [popup の画面構成](popup-layout.md) を、動き・角丸・フォーカス枠などの共通値は [popup のデザイントークン](popup-design-tokens.md) を参照してください。
+アイコンレール、数字キー、サイトへの追従、通知と Undo などの画面仕様は [popup の画面構成](popup-layout.md) を、動き・角丸・フォーカス枠などの共通値は [popup のデザイントークン](popup-design-tokens.md) を参照してください。
