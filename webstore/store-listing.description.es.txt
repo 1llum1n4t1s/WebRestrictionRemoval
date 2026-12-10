@@ -55,6 +55,15 @@ Vuora es una extensión que reúne en una sola ventana emergente 14 funciones pa
 ・🖥️ Quitar barras negras del video (desactivada de forma predeterminada)
   Elimina las barras negras que aparecen arriba y abajo o a los lados del video en monitores ultrapanorámicos y similares, mediante zoom (ampliación manteniendo la relación de aspecto) o estiramiento, para llenar la pantalla. Al elegir la relación de aspecto o la resolución de su monitor, la forma de cada video se detecta automáticamente.
 
+・🔄 Girar video
+  Gira el video en reproducción de 90 grados en 90 grados, a la izquierda o a la derecha. Funciona también en sitios que no son YouTube. Al recargar la página, vuelve a su estado original.
+
+・🎮 Zoom de pantalla de juego en videos (excepto YouTube) (desactivada de forma predeterminada)
+  Al pasar el puntero sobre un video de un sitio que no sea YouTube, aparece arriba a la derecha el botón «Pantalla de juego». Rodee la zona del juego y solo esa área se amplía hasta ocupar todo el reproductor. Antes de confirmar, puede ajustarla con los controles de las esquinas y los bordes o arrastrando dentro de ella. La zona se conserva solo en memoria hasta que se recarga la página y no se guarda. El zoom de pantalla de juego del propio YouTube (guardado en el dispositivo por canal) sigue siendo un ajuste aparte.
+
+・⏩ Velocidad de reproducción y PiP de video (desactivada de forma predeterminada)
+  Al pasar el puntero sobre un video de un sitio que no sea YouTube, aparecen arriba a la izquierda los botones de velocidad de reproducción (de 0,25 a 4 veces) y de imagen en imagen. No se guarda nada ni se envía nada al exterior.
+
 ・🔍 Lupa (desactivada de forma predeterminada)
   Una lupa circular que sigue al cursor del ratón. Captura la vista actual como imagen fija y la amplía, por lo que también permite examinar los detalles de un video en pausa. Puede ajustar el aumento a 1,5 / 2,5 / 4 veces y el diámetro de la lente de 150 a 1000 px. Al hacer clic izquierdo en la pantalla se desactiva.
 
@@ -70,7 +79,7 @@ Vuora es una extensión que reúne en una sola ventana emergente 14 funciones pa
 2. Elija la pantalla que necesite en el selector de categorías de la parte superior
 3. Configure cada función con sus interruptores, controles deslizantes y campos de selección (los cambios se guardan automáticamente y se aplican de inmediato)
 
-El Amplificador de volumen, el Gamma de video, la eliminación de barras negras y la Lupa están en «Ajustar», y las 3 funciones de Amazon, en «Amazon». En un sitio compatible, la ventana emergente muestra la categoría de ese sitio; en los demás, la última pantalla que abrió.
+El Amplificador de volumen, el Gamma de video, la eliminación de barras negras, el giro de video, el zoom de pantalla de juego, la velocidad y PiP de video y la Lupa están en «Ajustar», y las 3 funciones de Amazon, en «Amazon». En un sitio compatible, la ventana emergente muestra la categoría de ese sitio; en los demás, la última pantalla que abrió.
 
 ■ Guardar y cargar ajustes
 En «Ajustes» puede sincronizar la configuración entre varios equipos mediante la función de sincronización del navegador, y exportarla o importarla como archivo JSON. Se guardan los ajustes de todas las funciones, el ecualizador, los canales bloqueados, las palabras bloqueadas, el historial de colores y la pantalla que se está mostrando, y se pueden trasladar a otro equipo o entre Chrome y Firefox. La activación de la sincronización, la cuenta de destino de Gemini Notebook, los datos de autenticación, la caché y la posición de los elementos en la página se conservan por dispositivo. La interfaz está disponible en 9 idiomas (japonés, inglés, chino〈simplificado y tradicional〉, coreano, español, francés, alemán y portugués〈Brasil〉); cambia según el idioma del navegador y también puede elegirlo junto al título de la ventana emergente. Es compatible con los temas claro y oscuro.

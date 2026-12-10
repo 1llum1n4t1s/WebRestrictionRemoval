@@ -69,6 +69,15 @@ Vuora brings 14 everyday browsing aids together in one popup. Twelve of them can
 · 🖥️ Remove video black bars (OFF by default)
   Removes letterbox and pillarbox bars on ultrawide and other monitors by zooming (keeping the aspect ratio) or stretching the video to fill the screen. Pick your monitor's aspect ratio or resolution, and each video's shape is detected automatically.
 
+· 🔄 Rotate video
+  Rotates the playing video 90° to the left or right at a time. Works on sites other than YouTube too. Reloading the page restores it.
+
+· 🎮 Game-screen zoom on videos (non-YouTube) (OFF by default)
+  When you hover a video on a site other than YouTube, a "Game screen" button appears at the top right. Select the game area to zoom just that part to fill the whole player. Adjust the selection before confirming with the corner and edge handles, or by dragging inside it. The area is kept in memory only until the page is reloaded and is never saved. YouTube's own game-screen zoom (saved on your device per channel) remains a separate setting.
+
+· ⏩ Video speed & PiP (OFF by default)
+  When you hover a video on a site other than YouTube, speed (0.25–4x) and picture-in-picture buttons appear at the top left. Nothing is saved or sent externally.
+
 · 🔍 Loupe (OFF by default)
   A circular magnifier that follows your cursor. It magnifies a snapshot of the current view, so you can inspect the details of a paused video too. Choose 1.5x, 2.5x or 4x zoom and a lens diameter of 150–1000 px. Left-click the page to turn it off.
 
@@ -84,7 +93,7 @@ Vuora brings 14 everyday browsing aids together in one popup. Twelve of them can
 2. Choose the section you want from the menu at the top.
 3. Use the switches, sliders and selectors in each section. Changes are saved automatically and take effect right away.
 
-Volume Booster, Video Gamma, black-bar removal and Loupe are under Tune, and the three Amazon features are under Amazon. On a supported site, the popup opens that site's section; elsewhere, it shows the last section you opened.
+Volume Booster, Video Gamma, black-bar removal, video rotation, game-screen zoom, video speed & PiP and Loupe are under Tune, and the three Amazon features are under Amazon. On a supported site, the popup opens that site's section; elsewhere, it shows the last section you opened.
 
 ■ Save and load settings
 Under Settings you can sync settings across PCs through your browser's sync service and export or import them as a JSON file. Backups include all feature settings, the equalizer, blocked channels, blocked words, color history and the selected section, and can be moved to another PC or between Chrome and Firefox. Sync on/off, the Gemini Notebook account, sign-in details, caches and on-page positions stay on each device. The interface is available in 9 languages (English, Japanese, Simplified and Traditional Chinese, Korean, Spanish, French, German and Brazilian Portuguese). It follows your browser's language, and you can also choose one next to the popup title. Light and dark themes are supported.
@@ -169,7 +178,7 @@ To tune the readability, audio, and ease of work of the page you are viewing, ac
 
 ■ Host permission justifications
 
-  Content scripts are injected into all http(s) pages for the features that work on videos on every site (video gamma correction, black-bar removal, and the Loupe). Only while it is on, the Loupe captures the visible area of the current tab as a still image and shows it magnified (nothing is saved or sent externally). In addition, display adjustments for each site are made on YouTube, Amazon.co.jp, Instagram, TikTok, X, and Wikipedia. Only when the user has enabled it, the URL of the chosen YouTube video is sent to Gemini Notebook (notebooklm.google.com), and inquiries the user submits are sent to support.kagayoi.com. Browsing data is never sent to the developer's servers.
+  Content scripts are injected into all http(s) pages for the features that work on videos on every site (video gamma correction, black-bar removal, rotation, game-screen zoom, speed/PiP buttons, and the Loupe). Only while it is on, the Loupe captures the visible area of the current tab as a still image and shows it magnified (nothing is saved or sent externally). In addition, display adjustments for each site are made on YouTube, Amazon.co.jp, Instagram, TikTok, X, and Wikipedia. Only when the user has enabled it, the URL of the chosen YouTube video is sent to Gemini Notebook (notebooklm.google.com), and inquiries the user submits are sent to support.kagayoi.com. Browsing data is never sent to the developer's servers.
 
 ■ Do you use remote code?
 No

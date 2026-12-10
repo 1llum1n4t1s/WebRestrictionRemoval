@@ -55,6 +55,15 @@ Vuora ist eine Erweiterung, die 14 Funktionen für ein angenehmeres tägliches S
 ・🖥️ Schwarze Videoränder entfernen (im Ausgangszustand aus)
   Entfernt die schwarzen Ränder oben und unten bzw. an den Seiten von Videos, etwa auf Ultrawide-Monitoren, durch Zoomen (Vergrößern unter Beibehaltung des Seitenverhältnisses) oder Strecken, sodass das Video den Bildschirm ausfüllt. Wählen Sie das Seitenverhältnis oder die Auflösung Ihres Monitors, erkennt die Erweiterung die Form jedes Videos automatisch.
 
+・🔄 Video drehen
+  Dreht das laufende Video jeweils um 90 Grad nach links oder rechts. Funktioniert auch auf Websites außer YouTube. Nach dem Neuladen der Seite ist wieder der Originalzustand hergestellt.
+
+・🎮 Spielbild-Zoom für Videos (außer YouTube) (im Ausgangszustand aus)
+  Fahren Sie bei einem Video auf einer anderen Website als YouTube mit dem Mauszeiger darüber, erscheint oben rechts die Schaltfläche „Spielbild“. Umranden Sie den Spielbereich, und nur dieser Ausschnitt wird auf den gesamten Player vergrößert. Mit den Griffen an Ecken und Kanten sowie durch Ziehen im Inneren lässt sich der Bereich vor dem Bestätigen anpassen. Der Bereich wird nur bis zum Neuladen der Seite im Arbeitsspeicher gehalten und nicht gespeichert. Der Spielbild-Zoom für YouTube selbst (pro Kanal auf dem Gerät gespeichert) bleibt wie bisher eine eigene Einstellung.
+
+・⏩ Videogeschwindigkeit & PiP (im Ausgangszustand aus)
+  Fahren Sie bei einem Video auf einer anderen Website als YouTube mit dem Mauszeiger darüber, erscheinen oben links Schaltflächen für die Wiedergabegeschwindigkeit (0,25- bis 4-fach) und für Bild-in-Bild. Es wird nichts gespeichert und nichts nach außen gesendet.
+
 ・🔍 Lupe (im Ausgangszustand aus)
   Eine runde Lupe, die dem Mauszeiger folgt. Sie vergrößert den aktuellen Bildschirminhalt als Standbild, sodass Sie auch Details eines pausierten Videos prüfen können. Die Vergrößerung lässt sich auf 1,5- / 2,5- / 4-fach und der Linsendurchmesser auf 150 bis 1000 px einstellen. Ein Linksklick auf die Seite schaltet sie aus.
 
@@ -70,7 +79,7 @@ Vuora ist eine Erweiterung, die 14 Funktionen für ein angenehmeres tägliches S
 2. Wählen Sie oben in der Kategorieauswahl die gewünschte Ansicht aus
 3. Stellen Sie jede Funktion über ihre Schalter, Schieberegler und Auswahlfelder ein (Änderungen werden automatisch gespeichert und sofort übernommen)
 
-Lautstärkeverstärker, Videogamma, das Entfernen schwarzer Videoränder und Lupe finden Sie unter „Anpassen“, die 3 Amazon-Funktionen unter „Amazon“. Auf einer unterstützten Website zeigt das Popup die Kategorie dieser Website, sonst die zuletzt geöffnete Ansicht.
+Lautstärkeverstärker, Videogamma, das Entfernen schwarzer Videoränder, Videodrehung, Spielbild-Zoom, Videogeschwindigkeit & PiP und Lupe finden Sie unter „Anpassen“, die 3 Amazon-Funktionen unter „Amazon“. Auf einer unterstützten Website zeigt das Popup die Kategorie dieser Website, sonst die zuletzt geöffnete Ansicht.
 
 ■ Einstellungen speichern und laden
 Unter „Einstellungen“ können Sie die Einstellungen über die Synchronisierung des Browsers zwischen mehreren PCs abgleichen sowie als JSON-Datei exportieren und importieren. Gespeichert werden die Einstellungen aller Funktionen, der Equalizer, gesperrte Kanäle, Sperrwörter, der Farbverlauf und die angezeigte Ansicht; sie lassen sich auf einen anderen PC oder zwischen Chrome und Firefox übertragen. Ob die Synchronisierung an ist, das Zielkonto für Gemini Notebook, Anmeldedaten, der Cache und die Positionen der Elemente auf der Seite bleiben je Gerät erhalten. Die Oberfläche ist in 9 Sprachen verfügbar (Japanisch, Englisch, Chinesisch〈vereinfacht und traditionell〉, Koreanisch, Spanisch, Französisch, Deutsch und Portugiesisch〈Brasilien〉); sie richtet sich nach der Browsersprache und lässt sich auch neben dem Popup-Titel auswählen. Helle und dunkle Designs werden unterstützt.

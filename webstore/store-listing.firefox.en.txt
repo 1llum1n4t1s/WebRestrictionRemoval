@@ -50,6 +50,15 @@ Global slider applies gamma correction to `<video>` elements (custom SVG `<feCom
 🔹 Remove video black bars
 Removes the letterbox/pillarbox black bars on ultrawide screens by Zoom (aspect-preserving crop) or Stretch (expand only the deficient axis) to fill the screen. The video's aspect ratio is auto-detected; setting is shared across all tabs.
 
+🔹 Rotate video
+Rotates the playing video 90° left or right at a time. Works on sites other than YouTube too; reloading the page restores it.
+
+🔹 Game-screen zoom on videos (non-YouTube, default OFF)
+Hovering a video on a site other than YouTube shows a "Game screen" button at the top right; the area you select is zoomed to fill the whole player. Adjust it before confirming with the corner/edge handles or by dragging inside. The area is kept in memory only until the page is reloaded and is never saved. YouTube's own game-screen zoom (saved on-device per channel) remains a separate setting.
+
+🔹 Video speed & PiP (non-YouTube, default OFF)
+Hovering a video on a site other than YouTube shows speed (0.25–4x) and picture-in-picture buttons (PiP only where supported) at the top left. Nothing is saved or sent externally.
+
 🔹 Loupe
 Mouse-following circular magnifier. 3-step zoom / variable lens size. Uses `tabs.captureVisibleTab` so videos / iframes / canvases can also be magnified.
 

@@ -55,6 +55,15 @@ Vuora est une extension qui réunit dans une seule fenêtre contextuelle 14 fonc
 ・🖥️ Supprimer les bandes noires (désactivée par défaut)
   Supprime les bandes noires qui apparaissent en haut et en bas ou sur les côtés de la vidéo sur les écrans ultralarges, par zoom (agrandissement en conservant le rapport d’aspect) ou par étirement, pour remplir l’écran. Il suffit de choisir le format ou la résolution de votre écran ; la forme de chaque vidéo est détectée automatiquement.
 
+・🔄 Rotation de la vidéo
+  Fait pivoter la vidéo en cours de lecture de 90 degrés à gauche ou à droite. Fonctionne aussi sur les sites autres que YouTube. Le rechargement de la page rétablit l’état d’origine.
+
+・🎮 Zoom sur l’écran de jeu des vidéos (hors YouTube) (désactivée par défaut)
+  Lorsque vous survolez une vidéo d’un site autre que YouTube, un bouton « Écran de jeu » apparaît en haut à droite. Entourez la zone de jeu pour n’agrandir que cette partie jusqu’à remplir tout le lecteur. Avant de valider, vous pouvez l’ajuster avec les poignées des coins et des bords ou en faisant glisser l’intérieur. La zone n’est conservée qu’en mémoire jusqu’au rechargement de la page et n’est pas enregistrée. Le zoom sur l’écran de jeu propre à YouTube (enregistré sur l’appareil, par chaîne) reste un réglage distinct.
+
+・⏩ Vitesse de lecture et PiP des vidéos (désactivée par défaut)
+  Lorsque vous survolez une vidéo d’un site autre que YouTube, des boutons de vitesse de lecture (de 0,25 à 4 fois) et d’image dans l’image apparaissent en haut à gauche. Rien n’est enregistré ni envoyé à l’extérieur.
+
 ・🔍 Loupe (désactivée par défaut)
   Une loupe circulaire qui suit le curseur de la souris. Elle agrandit une image figée de l’affichage actuel, ce qui permet aussi d’examiner les détails d’une vidéo en pause. Le grossissement peut être de 1,5 / 2,5 / 4 fois et le diamètre de la lentille de 150 à 1000 px. Un clic gauche sur l’écran la désactive.
 
@@ -70,7 +79,7 @@ Vuora est une extension qui réunit dans une seule fenêtre contextuelle 14 fonc
 2. Choisissez l’écran souhaité dans la sélection de catégories en haut
 3. Réglez chaque fonction avec ses interrupteurs, curseurs et champs de sélection (les modifications sont enregistrées automatiquement et appliquées immédiatement)
 
-L’Amplificateur de volume, le Gamma vidéo, la suppression des bandes noires et la Loupe se trouvent dans « Réglages », et les 3 fonctions Amazon dans la catégorie Amazon. Sur un site pris en charge, la fenêtre contextuelle affiche la catégorie de ce site ; ailleurs, le dernier écran ouvert.
+L’Amplificateur de volume, le Gamma vidéo, la suppression des bandes noires, la rotation de la vidéo, le zoom sur l’écran de jeu, la vitesse de lecture et PiP et la Loupe se trouvent dans « Réglages », et les 3 fonctions Amazon dans la catégorie Amazon. Sur un site pris en charge, la fenêtre contextuelle affiche la catégorie de ce site ; ailleurs, le dernier écran ouvert.
 
 ■ Enregistrer et charger les réglages
 Dans « Paramètres », vous pouvez synchroniser les réglages entre plusieurs PC grâce à la synchronisation du navigateur, et les exporter ou les importer sous forme de fichier JSON. Sont enregistrés les réglages de toutes les fonctions, l’égaliseur, les chaînes bloquées, les mots bloqués, l’historique des couleurs et l’écran affiché ; ils peuvent être transférés vers un autre PC ou entre Chrome et Firefox. L’activation de la synchronisation, le compte de destination de Gemini Notebook, les informations d’authentification, le cache et la position des éléments dans la page restent propres à chaque appareil. L’affichage est disponible en 9 langues (japonais, anglais, chinois〈simplifié et traditionnel〉, coréen, espagnol, français, allemand et portugais〈Brésil〉) ; il s’adapte à la langue du navigateur et vous pouvez aussi la choisir à côté du titre de la fenêtre contextuelle. Les thèmes clair et sombre sont pris en charge.
