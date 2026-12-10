@@ -289,17 +289,6 @@ body {
   border-radius: 50%;
   background: var(--accent);
 }
-/* 開いているサイトに合わせてカテゴリを出したときの 1 行（そのカテゴリの先頭に置く）。 */
-.site-context {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--ink-soft);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
 /* 音量ブースターが OFF のときに、畳んだ詳細設定の代わりに出す 1 行。 */
 .volume-off-note { margin: 8px 0 0; }
 .volume-off-note[hidden] { display: none; }

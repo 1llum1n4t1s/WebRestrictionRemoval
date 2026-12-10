@@ -2331,35 +2331,6 @@ const PopupTabs = Object.freeze({
   ALL: Object.freeze(["youtube", "x", "instagram", "tiktok", "wikipedia", "amazon", "tune", "picker", "memo", "settings"]),
 
   /**
-   * http(s) の URL から開いているサイトに対応するカテゴリ id を返す（対応なしは null）。
-   * ホスト名は www. などのサブドメインを許容し、末尾一致の偽装（notamazon.com・amazon.co.jp.evil.com）は弾く。
-   * URL コンストラクターに依存しない純粋関数にして、テスト環境でも同じ結果になるようにしている。
-   */
-  forUrl(url) {
-    const host = PopupTabs.hostOf(url);
-    if (!host) return null;
-    const under = (domain) => host === domain || host.endsWith("." + domain);
-    if (under("youtube.com")) return PopupTabs.YOUTUBE;
-    if (under("x.com") || under("twitter.com")) return PopupTabs.X;
-    if (under("instagram.com")) return PopupTabs.INSTAGRAM;
-    if (under("tiktok.com")) return PopupTabs.TIKTOK;
-    if (under("wikipedia.org")) return PopupTabs.WIKIPEDIA;
-    if (/(^|\.)amazon\.(com|[a-z]{2}|com?\.[a-z]{2})$/.test(host)) return PopupTabs.AMAZON;
-    return null;
-  },
-
-  /**
-   * http(s) の URL のホスト名。ユーザー情報（user@）とポートを除き、末尾のドットと大小文字をそろえる。
-   * http(s) 以外・IPv6 リテラルは空文字。
-   */
-  hostOf(url) {
-    const match = /^https?:\/\/([^/?#]*)/i.exec(typeof url === "string" ? url : "");
-    if (!match) return "";
-    const host = match[1].replace(/^.*@/, "").replace(/:\d*$/, "").replace(/\.$/, "").toLowerCase();
-    return host.includes("[") ? "" : host;
-  },
-
-  /**
    * 数字キーが指すカテゴリの位置（0 始まり）。1〜9 は 0〜8 番目、0 は 10 番目。
    * 修飾キー（Ctrl / Alt / Meta / Shift）付き・変換中・押しっぱなしの連続入力・メニューに無い番号は -1。
    */

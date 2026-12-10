@@ -868,7 +868,6 @@
   "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Video $COUNT$ on", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Turn on to set volume, anti-distortion, night mode, bass cut and equalizer." },
-  "siteContextNote": { "message": "On this site: $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "Undo" },
   "settingsImportCancel": { "message": "Cancel" },
   "settingsImportConfirm": { "message": "Overwrite $COUNT$ settings with this file? Included: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

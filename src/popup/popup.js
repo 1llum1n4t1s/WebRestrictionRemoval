@@ -302,7 +302,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // popup 起動時の直列 RTT (旧: 2 回 await) を 1 回に削減する。
   // P0-#3: INSTALL_SENTINEL も同じ get に乗せて storage 破損 / リセットを検知する。
   // 開いているタブの問い合わせは storage 取得と並行して 1 回だけ行い、
-  // 最初に出すカテゴリ（開いているサイトに合わせる）と、音量の自動 push の両方で使い回す。
+  // 音量の自動 push に使う。
   const activeTabPromise = getActiveHttpTab();
   const stored = await chrome.storage.local.get([
     StorageKeys.SETTINGS_SYNC_APPLIED,
@@ -638,20 +638,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ---------- タブ初期化 ----------
   // 旧 "assist" 値が残っていても PopupTabs.migrate で "tune" に正規化する。
-  // 最初のカテゴリは「設定インポート直後 → 開いているサイトに対応するカテゴリ → 最後に開いたカテゴリ」の順で決める。
-  // サイトに合わせた表示は保存しない（persist: false）ので、最後に開いたカテゴリの記録は上書きしない。
+  // 最初のカテゴリは「設定インポート直後 → 最後に開いたカテゴリ」の順で決める。
+  // 開いているサイトには合わせない（調整などを開いて閉じたら、次も同じカテゴリで開く）。
+  // 設定インポート直後の表示は保存しない（persist: false）ので、最後に開いたカテゴリの記録は上書きしない。
   const justImported = Boolean(sessionStorage.getItem("settingsImportSuccess"));
   sessionStorage.removeItem("settingsImportSuccess");
-  const openedTab = await activeTabPromise;
-  const siteCategory = justImported ? null : PopupTabs.forUrl(openedTab?.url);
   const lastTab = justImported ? PopupTabs.SETTINGS
-    : siteCategory ?? PopupTabs.migrate(pickerStored[StorageKeys.POPUP_LAST_TAB]);
-  if (siteCategory) {
-    const $siteContext = document.createElement("p");
-    $siteContext.className = "site-context";
-    $siteContext.textContent = i18n("siteContextNote", PopupTabs.hostOf(openedTab.url));
-    TAB_REGISTRY.find((entry) => entry.id === siteCategory).panel.prepend($siteContext);
-  }
+    : PopupTabs.migrate(pickerStored[StorageKeys.POPUP_LAST_TAB]);
   setActiveTab(lastTab, { persist: false, focus: false });
   categoryStatusReady = true;
   refreshCategoryStatus();

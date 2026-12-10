@@ -79,7 +79,7 @@ Vuora brings 14 everyday browsing aids together in one popup. Twelve of them can
 2. Choose the section you want from the menu at the top.
 3. Use the switches, sliders and selectors in each section. Changes are saved automatically and take effect right away.
 
-Volume Booster, Video Gamma, black-bar removal, video rotation, game-screen zoom, video speed & PiP and Loupe are under Tune, and the three Amazon features are under Amazon. On a supported site, the popup opens that site's section; elsewhere, it shows the last section you opened.
+Volume Booster, Video Gamma, black-bar removal, video rotation, game-screen zoom, video speed & PiP and Loupe are under Tune, and the three Amazon features are under Amazon. The popup reopens on the section you used last.
 
 ■ Save and load settings
 Under Settings you can sync settings across PCs through your browser's sync service and export or import them as a JSON file. Backups include all feature settings, the equalizer, blocked channels, blocked words, color history and the selected section, and can be moved to another PC or between Chrome and Firefox. Sync on/off, the Gemini Notebook account, sign-in details, caches and on-page positions stay on each device. The interface is available in 9 languages (English, Japanese, Simplified and Traditional Chinese, Korean, Spanish, French, German and Brazilian Portuguese). It follows your browser's language, and you can also choose one next to the popup title. Light and dark themes are supported.

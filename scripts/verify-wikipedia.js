@@ -110,13 +110,13 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
 
   await t.test("カテゴリのアイコンレールの選択・キーボード操作と保存", async () => {
     await popup.waitForSelector("#categoryRail");
-    // 前面タブが en.wikipedia.org なので、開いているサイトに対応する Wikipedia が初期表示になる。
+    // 開いているサイトには合わせず、初期値（調整）から始まる。
     const activeId = () => popup.evaluate(() => document.querySelector(".category-rail-btn.is-active")?.id);
-    assert.equal(await activeId(), "tabWikipedia");
+    assert.equal(await activeId(), "tabTune");
     assert.equal(await popup.$$eval("#categoryRail .category-rail-btn", els => els.length), 10);
     // Tab で入るのは選択中の 1 つだけ。
-    assert.deepEqual(await popup.$$eval("#categoryRail .category-rail-btn", els => els.filter(el => el.tabIndex === 0).map(el => el.id)), ["tabWikipedia"]);
-    await popup.focus("#tabWikipedia");
+    assert.deepEqual(await popup.$$eval("#categoryRail .category-rail-btn", els => els.filter(el => el.tabIndex === 0).map(el => el.id)), ["tabTune"]);
+    await popup.focus("#tabTune");
     await popup.keyboard.press("End");
     assert.equal(await activeId(), "tabSettings");
     await popup.keyboard.press("Home");

@@ -910,44 +910,6 @@ describe("PopupTabs", () => {
     assert.deepStrictEqual([...G.PopupTabs.ALL], ["youtube", "x", "instagram", "tiktok", "wikipedia", "amazon", "tune", "picker", "memo", "settings"]);
   });
 
-  describe("forUrl", () => {
-    for (const [url, expected] of [
-      ["https://www.youtube.com/watch?v=1", "youtube"],
-      ["https://youtube.com/", "youtube"],
-      ["https://m.youtube.com/feed", "youtube"],
-      ["https://x.com/home", "x"],
-      ["https://mobile.twitter.com/a", "x"],
-      ["https://twitter.com", "x"],
-      ["https://www.instagram.com/p/1/", "instagram"],
-      ["https://www.tiktok.com/@a", "tiktok"],
-      ["https://ja.wikipedia.org/wiki/A", "wikipedia"],
-      ["https://www.amazon.co.jp/dp/B0", "amazon"],
-      ["https://www.amazon.com/dp/B0", "amazon"],
-      ["https://www.amazon.de/", "amazon"],
-      ["https://www.amazon.com.au/", "amazon"],
-      ["http://WWW.YouTube.COM./", "youtube"],
-      ["https://www.youtube.com:8443/", "youtube"],
-    ]) {
-      it(`${url} is ${expected}`, () => assert.equal(G.PopupTabs.forUrl(url), expected));
-    }
-
-    for (const url of [
-      "https://notamazon.com/", "https://amazon.co.jp.evil.com/", "https://www.amazonaws.com/", "https://amazon.example/",
-      "https://notyoutube.com/", "https://youtube.com.evil.example/", "https://fakex.com/", "https://wikipedia.org.evil.example/",
-      "https://youtube.com@evil.example/", "https://evil.example/?u=https://www.youtube.com/", "https://evil.example/#x.com",
-      "https://[::1]/", "chrome://extensions", "file:///a.html", "about:blank", "", undefined, null, 5,
-    ]) {
-      it(`${show(url)} has no category`, () => assert.equal(G.PopupTabs.forUrl(url), null));
-    }
-  });
-
-  it("hostOf drops the port, the user info and the trailing dot", () => {
-    assert.deepStrictEqual(
-      ["https://User:pw@WWW.Amazon.co.jp.:8080/a?b#c", "ftp://a.example/", "https://[::1]/"].map((url) => G.PopupTabs.hostOf(url)),
-      ["www.amazon.co.jp", "", ""],
-    );
-  });
-
   it("every listed tab is valid", () => {
     assert.deepStrictEqual(G.PopupTabs.ALL.filter((id) => !G.PopupTabs.isValid(id)), []);
   });

@@ -867,7 +867,6 @@
   "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "映像 $COUNT$ 件オン", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "オンにすると、音量・音割れ防止・ナイトモード・低音カット・イコライザーを設定できます" },
-  "siteContextNote": { "message": "表示中のサイト: $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "元に戻す" },
   "settingsImportCancel": { "message": "キャンセル" },
   "settingsImportConfirm": { "message": "このファイルで $COUNT$ 項目を上書きします。含まれる内容: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

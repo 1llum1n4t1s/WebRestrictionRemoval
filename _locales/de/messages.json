@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "Lautstärke $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Video: $COUNT$ an", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Aktivieren, um Lautstärke, Verzerrungsschutz, Nachtmodus, Bassfilter und Equalizer einzustellen." },
-  "siteContextNote": { "message": "Auf dieser Seite: $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "Rückgängig" },
   "settingsImportCancel": { "message": "Abbrechen" },
   "settingsImportConfirm": { "message": "$COUNT$ Einstellungen mit dieser Datei überschreiben? Enthalten: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

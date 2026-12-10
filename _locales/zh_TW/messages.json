@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "影片 $COUNT$ 項已開啟", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "開啟後可設定音量、防失真、夜間模式、低音削減和等化器。" },
-  "siteContextNote": { "message": "目前網站：$HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "復原" },
   "settingsImportCancel": { "message": "取消" },
   "settingsImportConfirm": { "message": "要用此檔案覆寫 $COUNT$ 項設定嗎？包含：$ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

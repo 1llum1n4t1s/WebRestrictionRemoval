@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Vidéo : $COUNT$ activé(s)", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Activez-le pour régler le volume, l'anti-saturation, le mode nuit, la coupure des basses et l'égaliseur." },
-  "siteContextNote": { "message": "Sur ce site : $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "Annuler" },
   "settingsImportCancel": { "message": "Annuler l’import" },
   "settingsImportConfirm": { "message": "Écraser $COUNT$ réglages avec ce fichier ? Contenu : $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

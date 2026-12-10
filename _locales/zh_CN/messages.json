@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "视频 $COUNT$ 项已开启", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "开启后可设置音量、防失真、夜间模式、低音削减和均衡器。" },
-  "siteContextNote": { "message": "当前网站：$HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "撤销" },
   "settingsImportCancel": { "message": "取消" },
   "settingsImportConfirm": { "message": "用此文件覆盖 $COUNT$ 项设置？包含：$ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

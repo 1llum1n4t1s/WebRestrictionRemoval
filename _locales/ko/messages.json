@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "볼륨 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "영상 $COUNT$개 켜짐", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "켜면 볼륨, 왜곡 방지, 야간 모드, 저음 차단, 이퀄라이저를 설정할 수 있습니다." },
-  "siteContextNote": { "message": "현재 사이트: $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "실행 취소" },
   "settingsImportCancel": { "message": "취소" },
   "settingsImportConfirm": { "message": "이 파일로 설정 $COUNT$개를 덮어쓸까요? 포함된 내용: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },

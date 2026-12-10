@@ -92,7 +92,7 @@ describe("the push when the popup opens", () => {
     assert.deepEqual(gainMessages(popup).map((m) => [m.data.tabId, m.data.antiClip]), [[5, true]]);
   });
 
-  // 開いているタブの問い合わせは、最初のカテゴリ（開いているサイトに合わせる）のために常に 1 回行う。
+  // 開いているタブの問い合わせは、最初のカテゴリではなく、音量の自動 push のために常に 1 回行う。
   // 音量の送信はそれとは別で、ブースターが OFF・設定が中立のときは何も送らない。
   it("the booster off", async () => {
     const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ANTI_CLIP_ENABLED]: true }, tabs: [audibleTab] });
@@ -191,40 +191,10 @@ describe("the tab shown on open", () => {
     assert.deepEqual(popup.log.messages.filter((m) => m.action === "SAVE_POPUP_STORAGE"), []);
   });
 
-  describe("the tab that matches the open site", () => {
-    const withSite = (url, extra = {}) => runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.PICKER }, tabs: [{ id: 3, url }], ...extra });
-    const panels = (popup) => ["panelYoutube", "panelAmazon", "panelPicker", "panelSettings"].filter((id) => !byId(popup, id).hidden);
-
-    it("a site with its own category", async () => {
-      const popup = await withSite("https://www.youtube.com/watch?v=1");
-      assert.deepEqual([panels(popup), byId(popup, "tabYoutube").classList.contains("is-active")], [["panelYoutube"], true]);
-    });
-
-    it("the site line names the host above the content", async () => {
-      const popup = await withSite("https://www.amazon.co.jp/dp/B0");
-      const line = byId(popup, "panelAmazon").children[0];
-      assert.deepEqual([line.className, line.textContent, panels(popup)], ["site-context", "siteContextNote", ["panelAmazon"]]);
-    });
-
-    it("the site is not saved as the last tab", async () => {
-      const popup = await withSite("https://www.youtube.com/");
-      assert.deepEqual(popup.log.messages.filter((m) => m.action === "SAVE_POPUP_STORAGE"), []);
-    });
-
-    it("a site without a category keeps the last tab", async () => {
-      const popup = await withSite("https://example.com/");
-      assert.deepEqual([panels(popup), byId(popup, "panelPicker").children.some((c) => c.className === "site-context")], [["panelPicker"], false]);
-    });
-
-    it("no active tab keeps the last tab", async () => {
-      const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.PICKER }, tabs: [] });
-      assert.deepEqual(panels(popup), ["panelPicker"]);
-    });
-
-    it("right after a settings import the settings tab wins", async () => {
-      const popup = await withSite("https://www.youtube.com/", { session: { settingsImportSuccess: "1" } });
-      assert.deepEqual(panels(popup), ["panelSettings"]);
-    });
+  it("the open site does not change the tab", async () => {
+    const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.TUNE }, tabs: [{ id: 3, url: "https://www.youtube.com/watch?v=1" }] });
+    const shown = ["panelYoutube", "panelTune", "panelSettings"].filter((id) => !byId(popup, id).hidden);
+    assert.deepEqual([shown, popup.log.messages.filter((m) => m.action === "SAVE_POPUP_STORAGE")], [["panelTune"], []]);
   });
 });
 

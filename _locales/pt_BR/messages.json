@@ -1819,7 +1819,6 @@
   "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Vídeo: $COUNT$ ativo(s)", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Ative para ajustar volume, proteção contra distorção, modo noturno, corte de graves e equalizador." },
-  "siteContextNote": { "message": "Neste site: $HOST$", "placeholders": { "host": { "content": "$1" } } },
   "undoBtn": { "message": "Desfazer" },
   "settingsImportCancel": { "message": "Cancelar" },
   "settingsImportConfirm": { "message": "Substituir $COUNT$ configurações por este arquivo? Inclui: $ITEMS$", "placeholders": { "count": { "content": "$1" }, "items": { "content": "$2" } } },
