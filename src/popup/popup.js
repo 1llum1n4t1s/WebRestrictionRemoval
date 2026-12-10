@@ -210,10 +210,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const $videoGammaSlider = document.getElementById("videoGammaSlider");
   const $videoGammaValueLabel = document.getElementById("videoGammaValueLabel");
   const $videoGammaResetBtn = document.getElementById("videoGammaResetBtn");
+  const $videoRotateRow = document.getElementById("videoRotateRow");
   const $videoFillToggle = document.getElementById("videoFillToggle");
   const $videoFillRow = document.getElementById("videoFillRow");
   const $videoFillModeSegment = document.getElementById("videoFillModeSegment");
   const $videoFillTargetSelect = document.getElementById("videoFillTargetSelect");
+  const $videoCropToggle = document.getElementById("videoCropToggle");
+  const $videoToolsToggle = document.getElementById("videoToolsToggle");
   const $loupeToggle = document.getElementById("loupeToggle");
   const $loupeRow = document.getElementById("loupeRow");
   const $loupeZoomSegment = document.getElementById("loupeZoomSegment");
@@ -336,6 +339,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     StorageKeys.VIDEO_FILL_ENABLED,
     StorageKeys.VIDEO_FILL_MODE,
     StorageKeys.VIDEO_FILL_TARGET,
+    StorageKeys.VIDEO_CROP_ENABLED,
+    StorageKeys.VIDEO_TOOLS_ENABLED,
     StorageKeys.LOUPE_ENABLED,
     StorageKeys.LOUPE_ZOOM,
     StorageKeys.LOUPE_SIZE,
@@ -406,6 +411,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateVideoFillModeSegment(videoFillMode);
   $videoFillTargetSelect.value = VideoFill.normalizeTarget(stored[StorageKeys.VIDEO_FILL_TARGET]);
   updateVideoFillRowVisibility();
+
+  $videoCropToggle.checked = stored[StorageKeys.VIDEO_CROP_ENABLED] === true;
+  $videoToolsToggle.checked = stored[StorageKeys.VIDEO_TOOLS_ENABLED] === true;
 
   // ルーペの初期値設定
   $loupeToggle.checked = stored[StorageKeys.LOUPE_ENABLED] === true;
@@ -526,11 +534,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     { id: PopupTabs.MEMO, tab: document.getElementById("tabMemo"), panel: document.getElementById("panelMemo") },
     { id: PopupTabs.SETTINGS, tab: document.getElementById("tabSettings"), panel: document.getElementById("panelSettings") },
   ];
-  const $categoryTrigger = document.getElementById("categoryTrigger");
-  const $categoryMenu = document.getElementById("categoryMenu");
-  const $categoryName = document.getElementById("categoryName");
-  const $categoryIcon = document.getElementById("categoryIcon");
-  const $categoryStatus = document.getElementById("categoryStatus");
+  const $categoryRail = document.getElementById("categoryRail");
   const $specimenCard = document.getElementById("specimenCard");
   const $specimenNo = document.getElementById("specimenNo");
   const $specimenTime = document.getElementById("specimenTime");
@@ -660,117 +664,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (subId) select(subId);
   }
 
-  const categoryIsOpen = () => $categoryMenu.matches(":popover-open");
-  const selectedCategory = () => TAB_REGISTRY.find((entry) => entry.tab.getAttribute("aria-selected") === "true");
-  function positionCategoryMenu() {
-    const rect = $categoryTrigger.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom - 16;
-    const above = rect.top - 16;
-    const opensAbove = below < 220 && above > below;
-    const height = Math.max(80, Math.min(480, opensAbove ? above : below));
-    $categoryMenu.style.width = rect.width + "px";
-    $categoryMenu.style.left = rect.left + "px";
-    $categoryMenu.style.maxHeight = height + "px";
-    $categoryMenu.style.top = opensAbove ? "auto" : rect.bottom + 8 + "px";
-    $categoryMenu.style.bottom = opensAbove ? window.innerHeight - rect.top + 8 + "px" : "auto";
-  }
-  $categoryMenu.addEventListener("beforetoggle", (ev) => {
-    const opening = ev.newState === "open";
-    $categoryTrigger.setAttribute("aria-expanded", String(opening));
-    if (opening) { categorySearch = ""; positionCategoryMenu(); }
-  });
-  $categoryTrigger.addEventListener("keydown", (ev) => {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) return;
-    ev.preventDefault();
-    if (!categoryIsOpen()) $categoryTrigger.click();
-    const entry = ev.key === "Home" ? TAB_REGISTRY[0] : ev.key === "End" ? TAB_REGISTRY.at(-1) : selectedCategory();
-    entry?.tab.focus();
-  });
-  let categorySearch = "";
-  let categorySearchTime = 0;
-  $categoryMenu.addEventListener("keydown", (ev) => {
-    const index = TAB_REGISTRY.findIndex((entry) => entry.tab === document.activeElement);
-    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) {
-      ev.preventDefault();
-      const next = ev.key === "Home" ? 0 : ev.key === "End" ? TAB_REGISTRY.length - 1
-        : (index + (ev.key === "ArrowDown" ? 1 : -1) + TAB_REGISTRY.length) % TAB_REGISTRY.length;
-      TAB_REGISTRY[next].tab.focus();
-      return;
-    }
-    if (ev.key === "Escape" || ev.key === "Tab") {
-      if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); }
-      $categoryMenu.hidePopover();
-      if (ev.key === "Escape") $categoryTrigger.focus();
-      return;
-    }
-    // 数字キーはカテゴリの切り替え（下の document の keydown が処理する）。頭文字検索には使わない。
-    if (PopupTabs.shortcutIndex(ev, TAB_REGISTRY.length) >= 0) return;
-    if (ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-      ev.preventDefault();
-      const now = Date.now();
-      categorySearch = (now - categorySearchTime < 700 ? categorySearch : "") + ev.key.toLocaleLowerCase();
-      categorySearchTime = now;
-      const ordered = [...TAB_REGISTRY.slice(index + 1), ...TAB_REGISTRY.slice(0, index + 1)];
-      ordered.find((entry) => entry.tab.querySelector(".category-option-name").textContent.toLocaleLowerCase().startsWith(categorySearch))?.tab.focus();
-    }
-  });
+  const selectedCategory = () => TAB_REGISTRY.find((entry) => entry.tab.classList.contains("is-active"));
   function selectCategory(entry) {
     setActiveTab(entry.id);
     refreshCategoryStatus();
-    if (categoryIsOpen()) $categoryMenu.hidePopover();
-    $categoryTrigger.focus();
   }
-  TAB_REGISTRY.forEach((entry, index) => {
-    entry.tab.addEventListener("click", () => selectCategory(entry));
-    // 数字キーの位置を、読み上げ用の属性と小さなキー表示で示す（1〜9、10 番目は 0）。
-    const key = String((index + 1) % 10);
-    entry.tab.setAttribute("aria-keyshortcuts", key);
-    const $key = document.createElement("span");
-    $key.className = "category-option-key";
-    $key.setAttribute("aria-hidden", "true");
-    $key.textContent = key;
-    entry.tab.insertBefore($key, entry.tab.querySelector(".category-check"));
-  });
-  // 左端のアイコンレール: ドロップダウンを開かずに 1 クリックでカテゴリを切り替える縦のバー。
-  // 並び・アイコン・名前は TAB_REGISTRY（ドロップダウンの項目）をそのまま写し、各 tab に railButton として紐づける。
-  // 状態の更新は setActiveTab / refreshCategoryStatus が railButton を介して行う（ドロップダウンと同じ入口）。
-  const $categoryRail = document.createElement("nav");
-  $categoryRail.className = "category-rail";
-  $categoryRail.setAttribute("aria-label", i18n("tabbarAriaLabel"));
-  let railPrevGroup = null;
-  TAB_REGISTRY.forEach((entry, index) => {
-    const $button = document.createElement("button");
-    $button.type = "button";
-    $button.className = "category-rail-btn";
-    $button.setAttribute("aria-keyshortcuts", String((index + 1) % 10));
-    // グループ（サイト別 / ツール / 設定）の境目に区切りの余白を入れる。
-    const group = entry.tab.parentElement;
-    if (railPrevGroup && group !== railPrevGroup) $button.classList.add("is-group-start");
-    railPrevGroup = group;
-    const iconHref = entry.tab.querySelector("use")?.getAttribute("href") ?? "";
-    $button.appendChild(createIcon(iconHref.replace(/^#ic-/, ""), "ic"));
-    $button.addEventListener("click", () => {
-      setActiveTab(entry.id);
-      refreshCategoryStatus();
-    });
-    entry.tab.railButton = $button;
-    $categoryRail.appendChild($button);
-  });
+  for (const entry of TAB_REGISTRY) entry.tab.addEventListener("click", () => selectCategory(entry));
   // 矢印キー・Home・End でレール内を移動して切り替える（フォーカスが乗るのは選択中の 1 つだけ）。
   $categoryRail.addEventListener("keydown", (ev) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) return;
-    const current = TAB_REGISTRY.findIndex((entry) => entry.tab.railButton === document.activeElement);
+    const current = TAB_REGISTRY.findIndex((entry) => entry.tab === document.activeElement);
     if (current < 0) return;
     ev.preventDefault();
     const next = ev.key === "Home" ? 0 : ev.key === "End" ? TAB_REGISTRY.length - 1
       : (current + (ev.key === "ArrowDown" ? 1 : -1) + TAB_REGISTRY.length) % TAB_REGISTRY.length;
-    setActiveTab(TAB_REGISTRY[next].id);
-    refreshCategoryStatus();
-    TAB_REGISTRY[next].tab.railButton.focus();
+    selectCategory(TAB_REGISTRY[next]);
+    TAB_REGISTRY[next].tab.focus();
   });
-  $categoryTrigger.parentElement.insertBefore($categoryRail, $categoryTrigger);
-  setActiveTab(selectedCategory()?.id ?? lastTab, { persist: false, focus: false });
-  refreshCategoryStatus();
 
   // 数字キーでカテゴリを切り替える。文字や値を入力・調整する部品にフォーカスがあるとき（メモ・色コード欄・
   // スライダーなど）と、修飾キー付きのときは反応しない。判定は PopupTabs の純粋関数で行う。
@@ -782,9 +692,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     ev.preventDefault();
     selectCategory(TAB_REGISTRY[index]);
   });
-  window.addEventListener("resize", () => { if (categoryIsOpen()) positionCategoryMenu(); });
-  window.addEventListener("scroll", () => { if (categoryIsOpen()) positionCategoryMenu(); }, { passive: true });
-  $categoryTrigger.disabled = false;
 
   function setActiveTab(tabId, { persist = true, focus = false } = {}) {
     const target = PopupTabs.normalize(tabId);
@@ -794,24 +701,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     for (const entry of TAB_REGISTRY) {
       const isActive = entry.id === target;
       entry.tab.classList.toggle("is-active", isActive);
-      entry.tab.setAttribute("aria-selected", String(isActive));
+      if (isActive) entry.tab.setAttribute("aria-current", "true"); else entry.tab.removeAttribute("aria-current");
       entry.tab.toggleAttribute("autofocus", isActive);
-      entry.tab.tabIndex = -1;
+      // フォーカスが乗るのは選択中の 1 つだけ（矢印キーで他へ移る）。
+      entry.tab.tabIndex = isActive ? 0 : -1;
       entry.panel.classList.toggle("is-active", isActive);
       entry.panel.hidden = !isActive;
-      const rail = entry.tab.railButton;
-      if (rail) {
-        rail.classList.toggle("is-active", isActive);
-        if (isActive) rail.setAttribute("aria-current", "true"); else rail.removeAttribute("aria-current");
-        rail.tabIndex = isActive ? 0 : -1;
-      }
       if (isActive) activeEntry = entry;
     }
-    if (activeEntry) {
-      $categoryName.textContent = activeEntry.tab.querySelector(".category-option-name").textContent;
-      $categoryIcon.setAttribute("href", activeEntry.tab.querySelector("use").getAttribute("href"));
-    }
-    if (focus) $categoryTrigger.focus();
+    if (focus) activeEntry?.tab.focus();
     if (persist) {
       savePopupStorage({ [StorageKeys.POPUP_LAST_TAB]: target })
         .catch(logStorageError("popup-last-tab"));
@@ -819,7 +717,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /**
-   * カテゴリごとの稼働状況（メニュー項目の右側と、開いているカテゴリのトリガーに出す短い文字列）。
+   * カテゴリごとの稼働状況（レールのボタンの読み上げとツールチップに出す短い文字列）。
    * マスターが OFF、または ON の機能が 0 件のときは空文字にして、「0」のような数字は出さない。
    * カラーピッカー・メモ・設定は状態を持たないので常に空文字。数は各セクションの pill と同じ入力から数える。
    */
@@ -845,7 +743,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       case PopupTabs.TUNE: {
         const parts = [];
         if ($volumeBoosterToggle.checked) parts.push(i18n("categoryStatusVolume", $volumeValue.textContent));
-        const video = countOn([$videoGammaToggle, $videoFillToggle, $loupeToggle]);
+        const video = countOn([$videoGammaToggle, $videoFillToggle, $videoCropToggle, $videoToolsToggle, $loupeToggle]);
         if (video > 0) parts.push(i18n("categoryStatusVideo", String(video)));
         return parts.join(" · ");
       }
@@ -861,16 +759,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if ($amazonPill) $amazonPill.textContent = i18n("pillTemplate", String(amazonToggles.filter((input) => input.checked).length), String(amazonToggles.length));
     for (const entry of TAB_REGISTRY) {
       const text = categoryStatusText(entry.id);
-      entry.tab.querySelector(".category-option-status").textContent = text;
-      const rail = entry.tab.railButton;
-      if (rail) {
-        // 名前はレールのボタンの読み上げ名とツールチップに使い、稼働中なら右上に点を出す。
-        const name = entry.tab.querySelector(".category-option-name").textContent;
-        rail.setAttribute("aria-label", text ? `${name} (${text})` : name);
-        rail.title = text ? `${name} · ${text}` : name;
-        rail.classList.toggle("has-status", text !== "");
-      }
-      if (entry.tab.getAttribute("aria-selected") === "true") $categoryStatus.textContent = text;
+      entry.tab.querySelector(".category-rail-status").textContent = text;
+      // 名前はレールのボタンの読み上げ名とツールチップに使い、稼働中なら右上に点を出す。
+      const name = entry.tab.querySelector(".category-rail-name").textContent;
+      entry.tab.setAttribute("aria-label", text ? `${name} (${text})` : name);
+      entry.tab.title = text ? `${name} · ${text}` : name;
+      entry.tab.classList.toggle("has-status", text !== "");
     }
   }
   // トグル・スライダー・入力欄の変更はここで一括して拾う（個別のハンドラーより後に走る）。
@@ -1006,6 +900,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (changes[StorageKeys.SEARCH_FIXER_NG_WORDS]) {
       applyStoredNgWords(changes[StorageKeys.SEARCH_FIXER_NG_WORDS].newValue);
     }
+    if (changes[StorageKeys.VIDEO_CROP_ENABLED]) {
+      $videoCropToggle.checked = changes[StorageKeys.VIDEO_CROP_ENABLED].newValue === true;
+    }
+    if (changes[StorageKeys.VIDEO_TOOLS_ENABLED]) {
+      $videoToolsToggle.checked = changes[StorageKeys.VIDEO_TOOLS_ENABLED].newValue === true;
+    }
     if (changes[StorageKeys.LOUPE_ENABLED]) {
       $loupeToggle.checked = changes[StorageKeys.LOUPE_ENABLED].newValue === true;
       // ルーペサブ UI (zoom/size) の表示切替も追従
@@ -1063,6 +963,28 @@ document.addEventListener("DOMContentLoaded", async () => {
     apply({ videoGammaValue: currentVideoGammaValue() });
   });
 
+  // 動画の回転: 保存しない一過性の操作。アクティブタブの再生中の動画を 90 度ずつ回す（background が全フレームへ中継）。
+  $videoRotateRow.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".rotate-btn");
+    if (!btn || !$videoRotateRow.contains(btn)) return;
+    const op = VideoRotate.normalizeOp(btn.dataset.op);
+    if (!op) return;
+    const tab = await getActiveHttpTab();
+    if (!document.body?.isConnected) return;
+    if (!tab) {
+      showStatus(i18n("volumeErrorUnsupportedPage"), "error");
+      return;
+    }
+    try {
+      const res = await chrome.runtime.sendMessage({ action: Actions.VIDEO_ROTATE, data: { tabId: tab.id, op } });
+      if (!document.body?.isConnected) return;
+      if (!res?.ok) showStatus(i18n("volumeErrorCommunication"), "error");
+    } catch {
+      if (!document.body?.isConnected) return;
+      showStatus(i18n("volumeErrorCommunication"), "error");
+    }
+  });
+
   // 動画黒帯除去: master toggle / モードセグメント / 拡大率スライダー
   $videoFillToggle.addEventListener("change", () => {
     updateVideoFillRowVisibility();
@@ -1076,6 +998,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     apply({ videoFillMode });
   });
   $videoFillTargetSelect.addEventListener("change", () => apply({ videoFillTarget: VideoFill.normalizeTarget($videoFillTargetSelect.value) }));
+
+  // YouTube 以外の動画のゲーム画面拡大: マスタートグル（範囲は保存しないので、ほかの設定は無い）
+  $videoCropToggle.addEventListener("change", () => apply({ videoCropEnabled: $videoCropToggle.checked }));
+
+  // YouTube 以外の動画の再生速度・PiP チップ: マスタートグル（速度は保存しないので、ほかの設定は無い）
+  $videoToolsToggle.addEventListener("change", () => apply({ videoToolsEnabled: $videoToolsToggle.checked }));
 
   // ルーペ: マスタートグル
   $loupeToggle.addEventListener("change", async () => {
@@ -2315,7 +2243,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       amazonRankingJumpEnabled: $amazonRankingJumpToggle, amazonMerchantInfoEnabled: $amazonMerchantInfoToggle,
       instagramCleanerEnabled: $instagramCleanerToggle, tiktokCleanerEnabled: $tiktokCleanerToggle,
       xCleanerEnabled: $xCleanerToggle, videoGammaEnabled: $videoGammaToggle,
-      videoFillEnabled: $videoFillToggle, loupeEnabled: $loupeToggle,
+      videoFillEnabled: $videoFillToggle, videoCropEnabled: $videoCropToggle, videoToolsEnabled: $videoToolsToggle, loupeEnabled: $loupeToggle,
       wikipediaEnabled: document.getElementById("wikipediaToggle"),
     };
     const features = {
@@ -2362,6 +2290,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       [document.getElementById("wikipediaToggle"), "tabWikipedia"],
       [$videoGammaToggle, "applyOkVideoGamma"],
       [$videoFillToggle, "applyOkVideoFill"],
+      [$videoCropToggle, "applyOkVideoCrop"],
+      [$videoToolsToggle, "applyOkVideoTools"],
       [$loupeToggle, "applyOkLoupe"],
     ]) {
       if (checkbox.checked) parts.push(i18n(messageKey));

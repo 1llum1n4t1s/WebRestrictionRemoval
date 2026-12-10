@@ -47,9 +47,6 @@
     "message": "增強、整理、持久——一個面板全搞定",
     "description": "Tagline shown beneath the popup header"
   },
-  "categorySelectorLabel": {
-    "message": "類別"
-  },
   "tabbarAriaLabel": {
     "message": "要顯示的類別"
   },
@@ -203,11 +200,38 @@
   "videoGammaResetAria": {
     "message": "將 Gamma 重設為 1.0"
   },
+  "videoRotateName": {
+    "message": "旋轉影片"
+  },
+  "videoRotateDesc": {
+    "message": "每次將正在播放的影片旋轉 90°。在 YouTube 以外的網站上也能使用。重新載入頁面後會恢復原狀。"
+  },
+  "videoRotateLeft": {
+    "message": "向左 90°"
+  },
+  "videoRotateRight": {
+    "message": "向右 90°"
+  },
+  "videoRotateReset": {
+    "message": "還原"
+  },
   "videoFillMaster": {
     "message": "移除影片黑邊"
   },
   "videoFillMasterDesc": {
     "message": "在超寬螢幕上，以縮放或拉伸方式讓影片填滿畫面，移除上下或左右的黑邊。"
+  },
+  "videoCropMaster": {
+    "message": "影片遊戲畫面放大"
+  },
+  "videoCropMasterDesc": {
+    "message": "在 YouTube 以外網站的影片上停留時顯示「遊戲畫面」按鈕。框選遊戲區域即可只放大該部分（區域只保留到重新載入頁面為止）。YouTube 請使用 YouTube 增強功能中的設定。"
+  },
+  "videoToolsMaster": {
+    "message": "影片倍速與子母畫面"
+  },
+  "videoToolsMasterDesc": {
+    "message": "在 YouTube 以外網站的影片上停留時，於左上角顯示倍速（0.25–4 倍）和子母畫面按鈕。"
   },
   "videoFillModeLabel": {
     "message": "顯示模式"
@@ -737,6 +761,12 @@
   "applyOkVideoFill": {
     "message": "移除黑邊"
   },
+  "applyOkVideoCrop": {
+    "message": "遊戲畫面放大"
+  },
+  "applyOkVideoTools": {
+    "message": "倍速與子母畫面"
+  },
   "applyOkLoupe": {
     "message": "放大鏡"
   },
@@ -1074,6 +1104,36 @@
   },
   "gcHint": {
     "message": "拖曳以選取遊戲畫面（按 Esc 取消）"
+  },
+  "gcHintAdjust": {
+    "message": "拖曳控制點調整後確認（按 Esc 取消）"
+  },
+  "gcConfirm": {
+    "message": "確認"
+  },
+  "gcCancel": {
+    "message": "取消"
+  },
+  "gcRemoveTitleVideo": {
+    "message": "刪除為此影片選定的遊戲畫面區域"
+  },
+  "vtSlower": {
+    "message": "減慢"
+  },
+  "vtFaster": {
+    "message": "加快"
+  },
+  "vtResetTitle": {
+    "message": "播放速度。點擊恢復 1 倍"
+  },
+  "vtPip": {
+    "message": "子母畫面"
+  },
+  "vtPipTitle": {
+    "message": "在浮動小視窗中顯示此影片（子母畫面）"
+  },
+  "vtPipExitTitle": {
+    "message": "結束子母畫面"
   },
   "ytPlaylistReversePlayTitle": {
     "message": "從最後一部影片開始，往第一部播放"
@@ -1756,9 +1816,6 @@
   "memoConflictLocal": { "message": "由於另一台電腦傳來了較新的版本，本機先前版本的備忘錄已另行保留。" },
   "memoConflictSeparatorLocal": { "message": "----- 本機先前的版本 -----" },
   "memoEncryptedNote": { "message": "備忘錄在此裝置上以加密方式儲存。" },
-  "categoryGroupSites": { "message": "網站" },
-  "categoryGroupTools": { "message": "工具" },
-  "categoryGroupSettings": { "message": "設定" },
   "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "影片 $COUNT$ 項已開啟", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "開啟後可設定音量、防失真、夜間模式、低音削減和等化器。" },
@@ -1769,6 +1826,5 @@
   "settingsImportErrorSize": { "message": "檔案超過 5 MB。請選擇 Vuora 設定檔。" },
   "settingsImportErrorJson": { "message": "此檔案不是有效的 JSON。請選擇從 Vuora 匯出的設定檔。" },
   "settingsImportErrorVersion": { "message": "此設定檔的版本不受支援。請用目前的 Vuora 重新匯出。" },
-  "pillNoneActive": { "message": "0 項已啟用——請在下方選擇功能" },
-  "categoryShortcutTitle": { "message": "用數字鍵 1–9 和 0 切換類別（輸入時無效）" }
+  "pillNoneActive": { "message": "0 項已啟用——請在下方選擇功能" }
 }

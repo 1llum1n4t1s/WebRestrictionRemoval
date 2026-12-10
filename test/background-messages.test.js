@@ -504,3 +504,31 @@ describe("onMessage", () => {
     });
   });
 });
+
+describe("VIDEO_ROTATE", () => {
+  const request = (data) => ({ action: A.VIDEO_ROTATE, data });
+
+  it("a sender that is not the popup", async () => {
+    const h = await loadBackground();
+    assert.deepStrictEqual(await h.send(request({ tabId: 7, op: "right" }), senders.content()), REJECTED);
+    assert.deepStrictEqual(h.calls.tabsSend, []);
+  });
+
+  it("relays a valid operation to every frame of the tab", async () => {
+    const h = await loadBackground();
+    assert.deepStrictEqual(await h.send(request({ tabId: 7, op: "right" }), senders.popup()), succeeded());
+    assert.deepStrictEqual(h.calls.tabsSend, [{ tabId: 7, message: { action: A.APPLY_VIDEO_ROTATE_CS, data: { op: "right" } } }]);
+  });
+
+  it("an unknown operation or a tab id that is not an integer", async () => {
+    const h = await loadBackground();
+    assert.deepStrictEqual(await h.send(request({ tabId: 7, op: "up" }), senders.popup()), failed("invalid-request", true));
+    assert.deepStrictEqual(await h.send(request({ tabId: "7", op: "left" }), senders.popup()), failed("invalid-request", true));
+    assert.deepStrictEqual(h.calls.tabsSend, []);
+  });
+
+  it("a tab without the content script", async () => {
+    const h = await loadBackground({ tabs: { sendMessage: async () => { throw new Error("Receiving end does not exist."); } } });
+    assert.deepStrictEqual(await h.send(request({ tabId: 7, op: "reset" }), senders.popup()), failed("Receiving end does not exist.", true));
+  });
+});

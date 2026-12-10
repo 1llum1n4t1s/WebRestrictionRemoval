@@ -69,3 +69,34 @@ describe("VideoFill.computeTransform", () => {
     it("不正な寸法は stretch でも空文字", () => { assert.equal(transform(2560 / 1080, 0, 0, "stretch"), ""); });
   });
 });
+
+describe("VideoRotate.nextAngle", () => {
+  const next = (current, op) => G.VideoRotate.nextAngle(current, op);
+
+  it("右へ 90 度", () => { assert.equal(next(0, "right"), 90); });
+  it("右へ回して 360 度は 0 度へ戻る", () => { assert.equal(next(270, "right"), 0); });
+  it("左へ 90 度は 270 度", () => { assert.equal(next(0, "left"), 270); });
+  it("左へ回して 90 度から 0 度へ", () => { assert.equal(next(90, "left"), 0); });
+  it("reset はどの角度からも 0 度", () => { assert.equal(next(180, "reset"), 0); });
+  it("未知の操作は 0 度", () => { assert.equal(next(90, "bogus"), 0); });
+  it("90 の倍数でない角度は最も近い向きへ丸める", () => { assert.equal(next(100, "right"), 180); });
+  it("数値でない角度は 0 度として扱う", () => { assert.equal(next("abc", "right"), 90); });
+});
+
+describe("VideoRotate.fitScale", () => {
+  const fit = (boxW, boxH, videoW, videoH, angle) => G.VideoRotate.fitScale(boxW, boxH, videoW, videoH, angle);
+
+  it("0 度と 180 度は縮尺なし", () => { assert.equal(fit(1280, 720, 1920, 1080, 180), 1); });
+  it("枠いっぱいの 16:9 動画を 90 度回すと縦幅に合わせて縮む", () => { assert.equal(fit(1280, 720, 1920, 1080, 90), 0.5625); });
+  it("270 度も 90 度と同じ縮尺", () => { assert.equal(fit(1280, 720, 1920, 1080, 270), 0.5625); });
+  it("枠より横長に余白のある縦長動画は、回すと枠いっぱいに広がる", () => { assert.equal(fit(1280, 720, 1080, 1920, 90), 1.7778); });
+  it("動画の実寸が未確定（0）なら枠の縦横比を使う", () => { assert.equal(fit(1280, 720, 0, 0, 90), 0.5625); });
+  it("枠の寸法が 0 なら縮尺なし", () => { assert.equal(fit(0, 720, 1920, 1080, 90), 1); });
+  it("枠の寸法が数値でなければ縮尺なし", () => { assert.equal(fit("abc", 720, 1920, 1080, 90), 1); });
+});
+
+describe("VideoRotate.normalizeOp", () => {
+  it("3 つの操作だけを受け付ける", () => {
+    assert.deepStrictEqual(["left", "right", "reset", "up", undefined].map((op) => G.VideoRotate.normalizeOp(op)), ["left", "right", "reset", "", ""]);
+  });
+});

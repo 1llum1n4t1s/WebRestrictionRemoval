@@ -47,9 +47,6 @@
     "message": "Amplie, organize e mantenha — em um só painel",
     "description": "Tagline shown beneath the popup header"
   },
-  "categorySelectorLabel": {
-    "message": "Categoria"
-  },
   "tabbarAriaLabel": {
     "message": "Categoria a exibir"
   },
@@ -203,11 +200,38 @@
   "videoGammaResetAria": {
     "message": "Voltar a gama para 1.0"
   },
+  "videoRotateName": {
+    "message": "Girar vídeo"
+  },
+  "videoRotateDesc": {
+    "message": "Gira o vídeo em reprodução de 90° em 90°. Também funciona fora do YouTube. Ao recarregar a página, volta ao normal."
+  },
+  "videoRotateLeft": {
+    "message": "Esquerda 90°"
+  },
+  "videoRotateRight": {
+    "message": "Direita 90°"
+  },
+  "videoRotateReset": {
+    "message": "Restaurar"
+  },
   "videoFillMaster": {
     "message": "Remover faixas pretas do vídeo"
   },
   "videoFillMasterDesc": {
     "message": "Remove as faixas pretas (letterbox/pillarbox) em telas ultrawide ampliando ou esticando o vídeo até preencher a tela."
+  },
+  "videoCropMaster": {
+    "message": "Zoom da tela do jogo em vídeos"
+  },
+  "videoCropMasterDesc": {
+    "message": "Mostra um botão “Tela do jogo” ao passar o cursor sobre vídeos de sites que não são o YouTube. Escolha a área do jogo para ampliar só essa parte (a área é mantida apenas até recarregar a página). Para o YouTube, use a configuração dos recursos do YouTube."
+  },
+  "videoToolsMaster": {
+    "message": "Velocidade do vídeo e PiP"
+  },
+  "videoToolsMasterDesc": {
+    "message": "Mostra no canto superior esquerdo botões de velocidade (0,25–4x) e imagem em imagem ao passar o cursor sobre vídeos de sites que não são o YouTube."
   },
   "videoFillModeLabel": {
     "message": "Modo de exibição"
@@ -737,6 +761,12 @@
   "applyOkVideoFill": {
     "message": "Remoção de faixas pretas"
   },
+  "applyOkVideoCrop": {
+    "message": "Zoom da tela do jogo"
+  },
+  "applyOkVideoTools": {
+    "message": "Velocidade e PiP"
+  },
   "applyOkLoupe": {
     "message": "Lupa"
   },
@@ -1074,6 +1104,36 @@
   },
   "gcHint": {
     "message": "Arraste para selecionar a tela do jogo (Esc cancela)"
+  },
+  "gcHintAdjust": {
+    "message": "Arraste as alças para ajustar e depois confirme (Esc cancela)"
+  },
+  "gcConfirm": {
+    "message": "Confirmar"
+  },
+  "gcCancel": {
+    "message": "Cancelar"
+  },
+  "gcRemoveTitleVideo": {
+    "message": "Excluir a área da tela do jogo escolhida para este vídeo"
+  },
+  "vtSlower": {
+    "message": "Mais lento"
+  },
+  "vtFaster": {
+    "message": "Mais rápido"
+  },
+  "vtResetTitle": {
+    "message": "Velocidade de reprodução. Clique para voltar a 1x"
+  },
+  "vtPip": {
+    "message": "PiP"
+  },
+  "vtPipTitle": {
+    "message": "Mostrar este vídeo em uma janela flutuante (imagem em imagem)"
+  },
+  "vtPipExitTitle": {
+    "message": "Sair da imagem em imagem"
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Começar pelo último vídeo e reproduzir até o primeiro"
@@ -1756,9 +1816,6 @@
   "memoConflictLocal": { "message": "A versão anterior da nota neste PC foi guardada à parte porque chegou uma mais recente de outro PC." },
   "memoConflictSeparatorLocal": { "message": "----- Versão anterior deste PC -----" },
   "memoEncryptedNote": { "message": "A nota é salva criptografada neste dispositivo." },
-  "categoryGroupSites": { "message": "Sites" },
-  "categoryGroupTools": { "message": "Ferramentas" },
-  "categoryGroupSettings": { "message": "Configurações" },
   "categoryStatusVolume": { "message": "Volume $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Vídeo: $COUNT$ ativo(s)", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Ative para ajustar volume, proteção contra distorção, modo noturno, corte de graves e equalizador." },
@@ -1769,6 +1826,5 @@
   "settingsImportErrorSize": { "message": "O arquivo tem mais de 5 MB. Escolha um arquivo de configurações do Vuora." },
   "settingsImportErrorJson": { "message": "Este arquivo não é um JSON válido. Escolha um arquivo de configurações exportado do Vuora." },
   "settingsImportErrorVersion": { "message": "Este arquivo de configurações é de uma versão sem suporte. Exporte-o novamente com o Vuora atual." },
-  "pillNoneActive": { "message": "0 ativos: escolha recursos abaixo" },
-  "categoryShortcutTitle": { "message": "Troque de categoria com as teclas 1–9 e 0 (não durante a digitação)" }
+  "pillNoneActive": { "message": "0 ativos: escolha recursos abaixo" }
 }

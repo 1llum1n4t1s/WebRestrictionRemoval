@@ -12,6 +12,8 @@ const { SearchFixer, StorageKeys, Actions } = require("./_load-actions");
 const { FakeElement, createDocument, createObserverClass } = require("./_fake-dom");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/content/youtube-game-crop.js"), "utf8");
+// 範囲の計算と範囲エディタ（manifest ではこのスクリプトより先に読み込む共有部品）。
+const coreSource = fs.readFileSync(path.join(__dirname, "../src/content/crop-core.js"), "utf8");
 const STORE_KEY = SearchFixer.GAME_CROP.STORAGE_KEY;
 const ON = { [StorageKeys.SEARCH_FIXER_ENABLED]: true, [StorageKeys.SEARCH_FIXER_FEATURES]: { gameCrop: true } };
 const HALF = { x: 0.25, y: 0.25, w: 0.5, h: 0.5, on: true };
@@ -48,6 +50,7 @@ const load = ({ saved, channel = "/@Patra", search = "?v=abc", top = true, runni
     ResizeObserver: createObserverClass(resizeObservers),
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
   });
+  vm.runInContext(coreSource, context);
   vm.runInContext(source, context);
 
   const player = add(document.body, "div", "html5-video-player");
@@ -72,12 +75,22 @@ const load = ({ saved, channel = "/@Patra", search = "?v=abc", top = true, runni
   return env;
 };
 
+/** レイヤー上のドラッグ（離しても確定しない）。 */
 const drag = (env, from, to) => {
   const layer = env.player.querySelector(".__cpa-gc-layer");
   const event = (point, extra = {}) => ({ clientX: point[0], clientY: point[1], button: 0, pointerId: 1, preventDefault() {}, stopPropagation() {}, ...extra });
   layer.dispatch("pointerdown", event(from));
   layer.dispatch("pointermove", event(to));
   layer.dispatch("pointerup", event(to));
+};
+
+const pressKey = (env, key, target) => env.document.dispatch("keydown", { key, target, preventDefault() {}, stopPropagation() {} });
+/** 範囲エディタのボタン（確定 / キャンセル）を押す。 */
+const press = (env, className) => env.click(env.player.querySelector(className));
+/** ドラッグで囲んで「確定」する。 */
+const select = (env, from, to) => {
+  drag(env, from, to);
+  press(env, ".__cpa-gc-confirm");
 };
 
 describe("起動条件", () => {
@@ -215,7 +228,7 @@ describe("render / applyToVideo（チップと映像への適用）", () => {
     const env = load({ channel: null });
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [200, 112.5], [600, 337.5]);
+    select(env, [200, 112.5], [600, 337.5]);
     env.flush();
     const owner = add(add(env.document.body, "ytd-watch-metadata"), "ytd-video-owner-renderer");
     owner.append(Object.assign(new FakeElement("a"), { attrs: new Map([["href", "/@Patra"]]) }));
@@ -350,7 +363,7 @@ describe("範囲の指定と保存", () => {
     const env = load();
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [200, 112.5], [600, 337.5]);
+    select(env, [200, 112.5], [600, 337.5]);
     env.flush();
     assert.deepEqual([env.saved(), env.prop("scale"), env.player.querySelector(".__cpa-gc-layer")], [{ "@patra": HALF }, ["2", "important"], null]);
   });
@@ -367,7 +380,7 @@ describe("範囲の指定と保存", () => {
     const env = load({ saved: { "@patra": HALF } });
     env.set(ON);
     env.click(env.chip.children[2]);
-    env.document.dispatch("keydown", { key: "Escape", preventDefault() {}, stopPropagation() {} });
+    pressKey(env, "Escape");
     env.flush();
     assert.deepEqual([env.prop("scale"), env.player.querySelector(".__cpa-gc-layer")], [["2", "important"], null]);
   });
@@ -376,7 +389,7 @@ describe("範囲の指定と保存", () => {
     const env = load();
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [200, 112.5], [200, 112.5]);
+    select(env, [200, 112.5], [200, 112.5]);
     env.flush();
     assert.deepEqual(env.saved(), {});
   });
@@ -385,7 +398,7 @@ describe("範囲の指定と保存", () => {
     const env = load();
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [-100, -100], [400, 225]);
+    select(env, [-100, -100], [400, 225]);
     env.flush();
     assert.deepEqual(env.saved(), { "@patra": { x: 0, y: 0, w: 0.5, h: 0.5, on: true } });
   });
@@ -395,7 +408,7 @@ describe("範囲の指定と保存", () => {
     env.set(ON);
     env.click(env.chip.children[2]);
     env.location.search = "?v=other";
-    drag(env, [200, 112.5], [600, 337.5]);
+    select(env, [200, 112.5], [600, 337.5]);
     env.flush();
     assert.deepEqual(env.saved(), {});
   });
@@ -404,7 +417,7 @@ describe("範囲の指定と保存", () => {
     const env = load({ channel: null });
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [200, 112.5], [600, 337.5]);
+    select(env, [200, 112.5], [600, 337.5]);
     env.flush();
     assert.deepEqual([env.saved(), env.prop("scale")], [{}, ["2", "important"]]);
   });
@@ -416,7 +429,7 @@ describe("範囲の指定と保存", () => {
     env.set(ON);
     env.location.search = "?v=other";
     env.click(env.chip.children[2]);
-    drag(env, [0, 0], [400, 225]);
+    select(env, [0, 0], [400, 225]);
     env.flush();
     const during = env.saved();
     flexy.setAttribute("video-id", "other");
@@ -430,7 +443,7 @@ describe("範囲の指定と保存", () => {
     const env = load({ channel: null });
     env.set(ON);
     env.click(env.chip.children[2]);
-    drag(env, [200, 112.5], [600, 337.5]);
+    select(env, [200, 112.5], [600, 337.5]);
     env.flush();
     for (const search of ["?v=other", "?v=abc"]) {
       env.location.search = search;
@@ -472,5 +485,123 @@ describe("範囲の指定と保存", () => {
     env.click(env.chip.children[3]);
     env.flush();
     assert.deepEqual([env.saved(), env.prop("scale")], [{}, ["", ""]]);
+  });
+});
+
+describe("範囲の調整（確定する前に引っ張る）", () => {
+  const open = (saved) => {
+    const env = load(saved ? { saved: { "@patra": saved } } : {});
+    env.set(ON);
+    env.click(env.chip.children[2]);
+    return env;
+  };
+  const rectStyle = (env, name) => env.player.querySelector(".__cpa-gc-rect").style.getPropertyValue(name);
+
+  it("囲んだだけでは保存せず、確定するまでレイヤーを残す", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    env.flush();
+    assert.deepEqual([env.saved(), env.prop("scale"), !!env.player.querySelector(".__cpa-gc-layer")], [{}, ["", ""], true]);
+  });
+
+  it("囲んだ範囲の角のハンドルを引っ張ると、反対側の角を保って大きさを変える", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    drag(env, [600, 337.5], [700, 400]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.25, y: 0.25, w: 0.625, h: 0.6389, on: true } });
+  });
+
+  it("辺のハンドルを引っ張ると、その辺だけが動く", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    drag(env, [400, 337.5], [400, 450]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.25, y: 0.25, w: 0.5, h: 0.75, on: true } });
+  });
+
+  it("範囲の内側をドラッグすると、大きさを保って動かす", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    drag(env, [400, 225], [440, 247.5]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.3, y: 0.3, w: 0.5, h: 0.5, on: true } });
+  });
+
+  it("映像の端に近い位置で離すと、端へ吸着する", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    drag(env, [600, 337.5], [795, 445]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.25, y: 0.25, w: 0.75, h: 0.75, on: true } });
+  });
+
+  it("保存済みの範囲から調整を始め、確定すると上書きする", () => {
+    const env = open(HALF);
+    drag(env, [600, 337.5], [680, 360]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.25, y: 0.25, w: 0.6, h: 0.55, on: true } });
+  });
+
+  it("保存済みの範囲の外側から囲み直すと、新しい範囲に置き換わる", () => {
+    const env = open(HALF);
+    drag(env, [40, 45], [200, 135]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.05, y: 0.1, w: 0.2, h: 0.2, on: true } });
+  });
+
+  it("小さすぎる囲み直し（クリックだけ）では、元の範囲を残す", () => {
+    const env = open(HALF);
+    drag(env, [40, 45], [41, 46]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": HALF });
+  });
+
+  it("最小の大きさより小さくはならない", () => {
+    const env = open(HALF);
+    drag(env, [600, 337.5], [0, 0]);
+    press(env, ".__cpa-gc-confirm");
+    assert.deepEqual(env.saved(), { "@patra": { x: 0.25, y: 0.25, w: 0.1, h: 0.1, on: true } });
+  });
+
+  it("キャンセルでは保存せず、元の範囲で拡大し直す", () => {
+    const env = open(HALF);
+    drag(env, [600, 337.5], [680, 360]);
+    press(env, ".__cpa-gc-cancel");
+    env.flush();
+    assert.deepEqual([env.saved(), env.prop("scale"), env.player.querySelector(".__cpa-gc-layer")], [{ "@patra": HALF }, ["2", "important"], null]);
+  });
+
+  it("Enter で確定する（ボタンにフォーカスがあるときはボタンの操作に任せる）", () => {
+    const env = open();
+    drag(env, [200, 112.5], [600, 337.5]);
+    pressKey(env, "Enter", { tagName: "BUTTON" });
+    assert.deepEqual(env.saved(), {});
+    pressKey(env, "Enter", { tagName: "BODY" });
+    assert.deepEqual(env.saved(), { "@patra": HALF });
+  });
+
+  it("範囲が無い間は確定のボタンを出さず、囲むと出す", () => {
+    const env = open();
+    const confirm = env.player.querySelector(".__cpa-gc-confirm");
+    const before = confirm.hidden;
+    drag(env, [200, 112.5], [600, 337.5]);
+    assert.deepEqual([before, confirm.hidden], [true, false]);
+  });
+
+  it("囲んでいる範囲を、映像の割合の位置と大きさで表示する", () => {
+    const env = open(HALF);
+    assert.deepEqual(["left", "top", "width", "height"].map((name) => rectStyle(env, name)), ["200px", "112.5px", "400px", "225px"]);
+  });
+
+  it("確定ボタンは範囲の下に置き、下に入らなければ上に置く", () => {
+    const env = open(HALF);
+    const bar = env.player.querySelector(".__cpa-gc-bar");
+    env.player.querySelector(".__cpa-gc-layer").rect = { left: 0, top: 0, width: 800, height: 450, right: 800, bottom: 450 };
+    drag(env, [400, 337.5], [400, 337.5]);
+    const below = Number.parseFloat(bar.style.getPropertyValue("top"));
+    drag(env, [400, 337.5], [400, 450]);
+    const above = Number.parseFloat(bar.style.getPropertyValue("top"));
+    assert.deepEqual([below > 337.5, above < 337.5], [true, true]);
   });
 });

@@ -318,54 +318,15 @@ const YouTubePlayerControls = (() => {
 })();
 
 /**
- * ゲーム画面拡大の純粋な計算。配信者が動画の外側に枠・コメント欄・立ち絵を置き、ゲーム映像だけを
- * 一部にクロップしている配信で、その範囲だけをプレーヤー全体に拡大して見せる。
+ * ゲーム画面拡大のうち、YouTube 固有の定数とチャンネル識別子。配信者が動画の外側に枠・コメント欄・立ち絵を
+ * 置き、ゲーム映像だけを一部にクロップしている配信で、その範囲だけをプレーヤー全体に拡大して見せる。
  *
- * 範囲は動画フレームに対する割合（0〜1）で持つ。解像度・画質の切り替え・プレーヤーのサイズ変更で
- * 範囲がずれないようにするため。DOM には触れず、content script（youtube-game-crop.js）が使う。
+ * 範囲の計算（正規化・拡大の変換・ハンドルでの調整）と範囲エディタは YouTube 以外のサイトでも使うため、
+ * 全サイトへ載せられない本ファイルではなく `src/content/crop-core.js`（`globalThis.__cpaCrop`）にある。
+ * DOM には触れず、content script（youtube-game-crop.js）が使う。
  */
 const YouTubeGameCrop = (() => {
-  // 小さすぎる範囲は誤操作（クリックだけ）とみなして採用しない。
-  const MIN_SIZE = 0.1;
-  const MAX_ENTRIES = 100;
   const STORAGE_KEY = "__cpa_yt_game_crop_v1";
-  const clamp01 = (v) => Math.min(1, Math.max(0, v));
-  const round = (v) => Math.round(v * 10000) / 10000;
-
-  /** 保存・入力値を {x,y,w,h,on} に正規化する（不正は null）。範囲は 0〜1 に収め、最小サイズを満たすものだけ採用する。 */
-  function normalizeRegion(raw) {
-    if (!raw || typeof raw !== "object") return null;
-    const { x, y, w, h } = raw;
-    if (![x, y, w, h].every((v) => typeof v === "number" && Number.isFinite(v))) return null;
-    const left = clamp01(x);
-    const top = clamp01(y);
-    const width = Math.min(clamp01(w), 1 - left);
-    const height = Math.min(clamp01(h), 1 - top);
-    if (width < MIN_SIZE || height < MIN_SIZE) return null;
-    return { x: round(left), y: round(top), w: round(width), h: round(height), on: raw.on !== false };
-  }
-
-  /** 2 点（動画フレーム内の割合）から範囲を作る。ドラッグの向きは問わない。 */
-  function regionFromPoints(a, b) {
-    return normalizeRegion({
-      x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
-      w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y),
-    });
-  }
-
-  /** 保存データ全体（チャンネルキー → 範囲）を正規化する。件数は MAX_ENTRIES まで（新しいものを残す）。 */
-  function normalizeStore(raw) {
-    const out = {};
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-    for (const [key, value] of Object.entries(raw)) {
-      if (typeof key !== "string" || key.length === 0 || key.length > 120) continue;
-      const region = normalizeRegion(value);
-      if (region) out[key] = region;
-    }
-    const keys = Object.keys(out);
-    for (const key of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) delete out[key];
-    return out;
-  }
 
   /** チャンネルの識別子（/@handle または /channel/UC…）。それ以外は null で、保存しない。 */
   function channelKey(href) {
@@ -376,37 +337,7 @@ const YouTubeGameCrop = (() => {
     return match ? decodeURIComponent(match[1]).toLowerCase() : null;
   }
 
-  /**
-   * 範囲をプレーヤー全体へ拡大する変換を計算する（video 要素へ当てる translate / scale / clip-path）。
-   *   - content: 動画の映像部分の矩形（プレーヤー内の left/top と幅・高さ。変換前、CSS px）
-   *   - player: プレーヤーの幅・高さ
-   *   - box: video 要素自身の矩形（同じ座標系）。映像が要素より小さい（レターボックス）場合の clip 用。省略時は content と同じ
-   * 範囲の縦横比を保ったままプレーヤーに収まる最大の倍率を使い、範囲の中心をプレーヤーの中心に置く。
-   * 範囲の外側は clip-path で隠す（倍率が小さい軸では、枠の外の映像が見えないようにするため）。
-   * 呼び出し側は transform-origin を左上（0 0）にする前提。clip-path は変換前の要素座標（CSS px）。
-   */
-  function computeView(region, content, player, box = content) {
-    const r = normalizeRegion(region);
-    if (!r || !(content?.width > 0) || !(content?.height > 0) || !(player?.width > 0) || !(player?.height > 0)) return null;
-    const rw = r.w * content.width;
-    const rh = r.h * content.height;
-    const scale = Math.min(player.width / rw, player.height / rh);
-    // 範囲の中心（プレーヤー座標）
-    const cx = content.left + r.x * content.width + rw / 2;
-    const cy = content.top + r.y * content.height + rh / 2;
-    // 要素座標での範囲の端（clip-path inset 用）
-    const top = content.top - box.top + r.y * content.height;
-    const left = content.left - box.left + r.x * content.width;
-    return {
-      scale: round(scale),
-      // transform-origin が要素の左上なので、要素の左上が (box.left, box.top) にあるものとして平行移動量を出す
-      translateX: round(player.width / 2 - box.left - scale * (cx - box.left)),
-      translateY: round(player.height / 2 - box.top - scale * (cy - box.top)),
-      clip: `inset(${round(top)}px ${round(box.width - left - rw)}px ${round(box.height - top - rh)}px ${round(left)}px)`,
-    };
-  }
-
-  return Object.freeze({ MIN_SIZE, MAX_ENTRIES, STORAGE_KEY, normalizeRegion, regionFromPoints, normalizeStore, channelKey, computeView });
+  return Object.freeze({ STORAGE_KEY, channelKey });
 })();
 
 /**
@@ -2530,6 +2461,8 @@ const PopupTabs = Object.freeze({
     Object.freeze({ field: "videoFillEnabled", storageKey: StorageKeys.VIDEO_FILL_ENABLED, applyAction: Actions.APPLY_VIDEO_FILL_CS }),
     Object.freeze({ field: "videoFillMode", storageKey: StorageKeys.VIDEO_FILL_MODE, applyAction: Actions.APPLY_VIDEO_FILL_CS }),
     Object.freeze({ field: "videoFillTarget", storageKey: StorageKeys.VIDEO_FILL_TARGET, applyAction: Actions.APPLY_VIDEO_FILL_CS }),
+    Object.freeze({ field: "videoCropEnabled", storageKey: StorageKeys.VIDEO_CROP_ENABLED, applyAction: Actions.APPLY_VIDEO_CROP_CS }),
+    Object.freeze({ field: "videoToolsEnabled", storageKey: StorageKeys.VIDEO_TOOLS_ENABLED, applyAction: Actions.APPLY_VIDEO_TOOLS_CS }),
     Object.freeze({ field: "loupeEnabled", storageKey: StorageKeys.LOUPE_ENABLED, applyAction: Actions.APPLY_LOUPE_CS }),
   ]);
 

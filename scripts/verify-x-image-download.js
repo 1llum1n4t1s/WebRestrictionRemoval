@@ -69,8 +69,8 @@ test("X: popup設定・画像別ボタン・orig取得・OFF復元", { timeout: 
   const popupTarget = browser.waitForTarget(target => target.url() === origin + "/src/popup/popup.html");
   await worker.evaluate(() => chrome.action.openPopup());
   const popup = await (await popupTarget).asPage();
-  await popup.waitForSelector("#categoryTrigger:not([disabled])");
-  await popup.click("#categoryTrigger"); await popup.click("#tabX");
+  await popup.waitForSelector("#categoryRail");
+  await popup.click("#tabX");
   await popup.waitForSelector("#x-feature-imageDownload");
   const button = ".__cpa-img-dl-button";
   const update = async patch => worker.evaluate(patch => chrome.storage.local.set(patch), patch);
@@ -93,7 +93,7 @@ test("X: popup設定・画像別ボタン・orig取得・OFF復元", { timeout: 
     await update({ xCleanerFeatures: { imageDownload: true } }); await settle();
     assert.equal(await page.$(button), null);
     await update({ xCleanerFeatures: { imageDownload: false } });
-    await popup.reload(); await popup.waitForSelector("#categoryTrigger:not([disabled])");
+    await popup.reload(); await popup.waitForSelector("#categoryRail");
     await popup.click("#xCleanerToggle"); await settle(); assert.equal(await page.$(button), null);
     await popup.click("#x-feature-imageDownload");
     await page.waitForFunction(() => document.querySelectorAll(".__cpa-img-dl-button").length === 3);

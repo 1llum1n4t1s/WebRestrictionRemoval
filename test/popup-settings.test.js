@@ -332,7 +332,7 @@ describe("restoreSettingUi", () => {
     ["amazonRankingJumpEnabled", "$amazonRankingJumpToggle"], ["amazonMerchantInfoEnabled", "$amazonMerchantInfoToggle"],
     ["instagramCleanerEnabled", "$instagramCleanerToggle"], ["tiktokCleanerEnabled", "$tiktokCleanerToggle"],
     ["xCleanerEnabled", "$xCleanerToggle"], ["videoGammaEnabled", "$videoGammaToggle"],
-    ["videoFillEnabled", "$videoFillToggle"], ["loupeEnabled", "$loupeToggle"],
+    ["videoFillEnabled", "$videoFillToggle"], ["videoCropEnabled", "$videoCropToggle"], ["videoToolsEnabled", "$videoToolsToggle"], ["loupeEnabled", "$loupeToggle"],
   ];
   const FEATURE_KEYS = [
     ["searchFixerFeatures", "featureInputs", G.SearchFixer], ["instagramCleanerFeatures", "igFeatureInputs", G.InstagramCleaner],

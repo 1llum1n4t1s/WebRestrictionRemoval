@@ -61,18 +61,18 @@ class PopupElement extends FakeElement {
   click() { this.dispatch("click"); }
 }
 
-/** タブ（メニュー項目）: 名前とアイコンの子を持つ。setActiveTab・先頭文字検索が読む。 */
+/** タブ（レールのボタン）: 名前とアイコンの子を持つ。setActiveTab・refreshCategoryStatus が読む。 */
 const createTab = (name) => {
   const tab = new PopupElement("button");
   const label = new PopupElement("span");
-  label.className = "category-option-name";
+  label.className = "category-rail-name";
   label.textContent = name;
   const icon = new PopupElement("svg");
   const use = new PopupElement("use");
   use.setAttribute("href", `#ic-${name}`);
   icon.append(use);
   const status = new PopupElement("span");
-  status.className = "category-option-status";
+  status.className = "category-rail-status";
   tab.append(icon, label, status);
   return tab;
 };

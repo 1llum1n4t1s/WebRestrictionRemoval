@@ -993,12 +993,12 @@ describe("globalThis public names", () => {
   const required = [
     "SettingsSchema", "Actions", "ExtensionPaths", "SenderCheck", "Offscreen", "StorageKeys", "Localizer", "YouTubeShorts",
     "SearchFixer", "AmazonDeliveryTotal", "AmazonRankingJump", "AmazonMerchantInfo", "InstagramCleaner", "TikTokCleaner", "XCleaner",
-    "WikipediaReader", "ImageDownloader", "VolumeBooster", "VideoGamma", "VideoFill", "Loupe", "BroadcastClock", "NotebookLm",
+    "WikipediaReader", "ImageDownloader", "VolumeBooster", "VideoGamma", "VideoFill", "VideoRotate", "Loupe", "BroadcastClock", "NotebookLm",
     "ColorPicker", "PopupTabs",
   ];
 
-  it("lists 25 names (the single source for the documents)", () => {
-    assert.equal(required.length, 25);
+  it("lists 26 names (the single source for the documents)", () => {
+    assert.equal(required.length, 26);
   });
 
   it("exposes every name as an object", () => {
@@ -1315,7 +1315,7 @@ describe("SettingsSchema", () => {
 
   for (const field of [
     "searchFixerEnabled", "amazonDeliveryTotalEnabled", "amazonRankingJumpEnabled", "amazonMerchantInfoEnabled",
-    "instagramCleanerEnabled", "tiktokCleanerEnabled", "videoGammaEnabled", "videoFillEnabled", "loupeEnabled",
+    "instagramCleanerEnabled", "tiktokCleanerEnabled", "videoGammaEnabled", "videoFillEnabled", "videoCropEnabled", "videoToolsEnabled", "loupeEnabled",
   ]) {
     it(`has ${field}`, () => {
       assert.equal(fields.has(field), true);

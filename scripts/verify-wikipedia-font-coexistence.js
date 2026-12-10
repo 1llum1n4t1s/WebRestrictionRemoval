@@ -94,8 +94,7 @@ test("Wikipedia のフォントを Vuora が優先し、OFF で ReplaceFontSelec
   await page.bringToFront();
   await vuora.worker.evaluate(() => chrome.action.openPopup());
   const popup = await (await popupTarget).asPage();
-  await popup.waitForSelector("#categoryTrigger:not([disabled])");
-  await popup.click("#categoryTrigger");
+  await popup.waitForSelector("#categoryRail");
   await popup.click("#tabWikipedia");
   await popup.click("#wikipediaToggle");
   await popup.select("#wikipedia-font", "line-seed-jp");

@@ -25,32 +25,29 @@ describe("setActiveTab", () => {
     const registry = ids.map(([id, tab, panel]) => ({ id, tab: document.getElementById(tab), panel: document.getElementById(panel) }));
     const saved = [];
     const logged = [];
-    const name = document.getElementById("categoryName");
-    const icon = document.getElementById("categoryIcon");
-    const trigger = document.getElementById("categoryTrigger");
     const context = loadPopupFunctions(["setActiveTab"], {
       PopupTabs: G.PopupTabs, StorageKeys: K, TAB_REGISTRY: registry,
       pendingClear: null, selectedCategory: () => null, commitPendingClear: () => Promise.resolve(true),
-      $categoryName: name, $categoryIcon: icon, $categoryTrigger: trigger,
       savePopupStorage: (data) => { saved.push(JSON.parse(JSON.stringify(data))); return save(data); },
       logStorageError: (label) => (error) => logged.push([label, error.message]),
     });
-    return { context, registry, saved, logged, name, icon, trigger };
+    return { context, registry, saved, logged };
   };
 
   it("the chosen tab becomes the active one", () => {
     const s = setup();
     s.context.setActiveTab(G.PopupTabs.YOUTUBE, { persist: false });
     assert.deepEqual(
-      s.registry.map(({ tab, panel }) => [tab.classList.contains("is-active"), tab.getAttribute("aria-selected"), tab.hasAttribute("autofocus"), tab.tabIndex, panel.classList.contains("is-active"), panel.hidden]),
-      [[false, "false", false, -1, false, true], [true, "true", true, -1, true, false], [false, "false", false, -1, false, true]],
+      s.registry.map(({ tab, panel }) => [tab.classList.contains("is-active"), tab.getAttribute("aria-current"), tab.hasAttribute("autofocus"), tab.tabIndex, panel.classList.contains("is-active"), panel.hidden]),
+      [[false, null, false, -1, false, true], [true, "true", true, 0, true, false], [false, null, false, -1, false, true]],
     );
   });
 
-  it("the header shows the name and icon of the chosen tab", () => {
+  it("choosing another tab moves the mark and the focus stop", () => {
     const s = setup();
+    s.context.setActiveTab(G.PopupTabs.YOUTUBE, { persist: false });
     s.context.setActiveTab(G.PopupTabs.PICKER, { persist: false });
-    assert.deepEqual([s.name.textContent, s.icon.getAttribute("href")], ["Picker", "#ic-Picker"]);
+    assert.deepEqual(s.registry.map(({ tab }) => [tab.getAttribute("aria-current"), tab.tabIndex]), [[null, -1], [null, -1], ["true", 0]]);
   });
 
   it("an unknown tab id falls back to the default tab", () => {
@@ -61,21 +58,20 @@ describe("setActiveTab", () => {
 
   it("a tab that is not in the registry", () => {
     const s = setup({ ids: [IDS[0]] });
-    s.name.textContent = "before";
     s.context.setActiveTab(G.PopupTabs.PICKER, { persist: false });
-    assert.deepEqual([s.name.textContent, s.registry[0].panel.hidden], ["before", true]);
+    assert.deepEqual([s.registry[0].tab.getAttribute("aria-current"), s.registry[0].panel.hidden], [null, true]);
   });
 
   it("the focus is not moved by default", () => {
     const s = setup();
     s.context.setActiveTab(G.PopupTabs.YOUTUBE, { persist: false });
-    assert.equal(s.trigger.focused, undefined);
+    assert.equal(s.registry[1].tab.focused, undefined);
   });
 
   it("asking to move the focus", () => {
     const s = setup();
     s.context.setActiveTab(G.PopupTabs.YOUTUBE, { persist: false, focus: true });
-    assert.equal(s.trigger.focused, true);
+    assert.equal(s.registry[1].tab.focused, true);
   });
 
   it("the choice is saved by default", () => {

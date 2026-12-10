@@ -180,6 +180,8 @@ chrome.runtime.onInstalled.addListener(() => globalThis.enqueueSettingsWrite(asy
     [StorageKeys.VIDEO_FILL_ENABLED]: false,
     [StorageKeys.VIDEO_FILL_MODE]: VideoFill.DEFAULT_MODE,
     [StorageKeys.VIDEO_FILL_TARGET]: VideoFill.DEFAULT_TARGET,
+    [StorageKeys.VIDEO_CROP_ENABLED]: false,
+    [StorageKeys.VIDEO_TOOLS_ENABLED]: false,
     [StorageKeys.LOUPE_ENABLED]: false,
     [StorageKeys.LOUPE_ZOOM]: Loupe.DEFAULT_ZOOM,
     [StorageKeys.LOUPE_SIZE]: Loupe.SIZE_DEFAULT,
@@ -415,6 +417,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       request.data?.eqPreamp
     )
       .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, error: String(err?.message ?? err) }));
+    return true;
+  } else if (request.action === Actions.VIDEO_ROTATE) {
+    // popup の回転ボタン → 指定タブの全フレームへ中継する（設定は保存しない一過性の操作）。
+    if (!SenderCheck.isFromPopup(sender)) {
+      sendResponse({ ok: false, error: "sender-rejected" });
+      return false;
+    }
+    const tabId = request.data?.tabId;
+    const op = VideoRotate.normalizeOp(request.data?.op);
+    if (!Number.isInteger(tabId) || !op) {
+      sendResponse({ ok: false, error: "invalid-request" });
+      return true;
+    }
+    // frameId を指定しないので全フレームへ届き、動画を持つフレームだけが反応する。
+    chrome.tabs.sendMessage(tabId, { action: Actions.APPLY_VIDEO_ROTATE_CS, data: { op } })
+      .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message ?? err) }));
     return true;
   } else if (request.action === Actions.LOUPE_REQUEST_CAPTURE) {
@@ -1146,6 +1165,8 @@ function normalizeSettings(settings) {
     videoFillEnabled: settings?.videoFillEnabled === true,
     videoFillMode: VideoFill.normalizeMode(settings?.videoFillMode),
     videoFillTarget: VideoFill.normalizeTarget(settings?.videoFillTarget),
+    videoCropEnabled: settings?.videoCropEnabled === true,
+    videoToolsEnabled: settings?.videoToolsEnabled === true,
     loupeEnabled: settings?.loupeEnabled === true,
   };
 }
@@ -1196,6 +1217,10 @@ async function notifyContentScripts(s) {
       mode: s.videoFillMode,
       target: s.videoFillTarget,
     } }, undefined],
+    // YouTube 以外の動画のゲーム画面拡大: all_frames: true (iframe 内 <video> も対象)
+    [{ action: Actions.APPLY_VIDEO_CROP_CS, data: { enabled: s.videoCropEnabled } }, undefined],
+    // YouTube 以外の動画の再生速度・PiP チップ: all_frames: true (iframe 内 <video> も対象)
+    [{ action: Actions.APPLY_VIDEO_TOOLS_CS, data: { enabled: s.videoToolsEnabled } }, undefined],
     // ルーペ: top frame のみ
     [{ action: Actions.APPLY_LOUPE_CS, data: { enabled: s.loupeEnabled } }, TOP_FRAME],
   ];

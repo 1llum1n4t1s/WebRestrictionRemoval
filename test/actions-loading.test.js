@@ -39,7 +39,7 @@ const expectedDefinitions = (entry) => {
   return [core, "src/lib/actions.js"];
 };
 const expectedGlobals = (entry) => {
-  if (entry.js.includes("src/content/video-gamma.js")) return ["VideoGamma", "VideoFill"];
+  if (entry.js.includes("src/content/video-gamma.js")) return ["VideoGamma", "VideoFill", "VideoRotate"];
   if (entry.js.includes("src/content/loupe.js")) return ["Loupe"];
   return ["VolumeBooster", "AudioPipeline"];
 };

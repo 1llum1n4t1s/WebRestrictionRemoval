@@ -29,6 +29,14 @@ const Actions = Object.freeze({
   APPLY_VIDEO_GAMMA_CS: "applyVideoGammaCS",
   /** background → video-fill content script: <video> 黒帯除去（ズーム/引き伸ばし）設定を反映（全タブ共通設定） */
   APPLY_VIDEO_FILL_CS: "applyVideoFillCS",
+  /** background → video-crop content script: YouTube 以外の動画のゲーム画面拡大の有効/無効を反映（全タブ共通設定） */
+  APPLY_VIDEO_CROP_CS: "applyVideoCropCS",
+  /** background → video-tools content script: YouTube 以外の動画の再生速度・PiP チップの有効/無効を反映（全タブ共通設定） */
+  APPLY_VIDEO_TOOLS_CS: "applyVideoToolsCS",
+  /** popup → background: アクティブタブの再生中の動画を 90 度回転する（保存しない一過性の操作） */
+  VIDEO_ROTATE: "videoRotate",
+  /** background → video-rotate content script: 動画の回転操作（左へ / 右へ / 元に戻す）を反映 */
+  APPLY_VIDEO_ROTATE_CS: "applyVideoRotateCS",
   /** background → loupe content script: ルーペ機能の有効/無効を反映 */
   APPLY_LOUPE_CS: "applyLoupeCS",
   /** popup → background: 音量ブースターの gain を指定タブで変更 */
@@ -168,6 +176,10 @@ const StorageKeys = Object.freeze({
   /** 動画黒帯除去: 目標モニターのプリセット id（VideoFill.PRESETS のいずれか、デフォルト "21:9"）。
    *  動画側の縦横比は content script が videoWidth/videoHeight から自動検出するため保存しない。 */
   VIDEO_FILL_TARGET: "videoFillTarget",
+  /** YouTube 以外の動画のゲーム画面拡大（boolean, default false）: マスタートグル。範囲は保存しない */
+  VIDEO_CROP_ENABLED: "videoCropEnabled",
+  /** YouTube 以外の動画の再生速度・PiP チップ（boolean, default false）: マスタートグル。速度は保存しない */
+  VIDEO_TOOLS_ENABLED: "videoToolsEnabled",
   /** ルーペ: マスタートグル（OFF 時は content script のレンズ DOM を即座に撤去し、リスナも全て解除） */
   LOUPE_ENABLED: "loupeEnabled",
   /** ルーペ: 倍率（Loupe.ZOOM_LEVELS のいずれか、デフォルト 2.5）。popup の倍率セグメントで選択 */

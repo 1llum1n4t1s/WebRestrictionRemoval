@@ -108,53 +108,26 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
     }));
   });
 
-  await t.test("カテゴリドロップダウンの選択・キャンセル・キーボード操作と保存", async (navTest) => {
-    navTest.after(async () => {
-      if (!popup.isClosed()) await popup.evaluate(() => {
-        const menu = document.getElementById("categoryMenu");
-        if (menu.matches(":popover-open")) menu.hidePopover();
-      });
-    });
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
+  await t.test("カテゴリのアイコンレールの選択・キーボード操作と保存", async () => {
+    await popup.waitForSelector("#categoryRail");
     // 前面タブが en.wikipedia.org なので、開いているサイトに対応する Wikipedia が初期表示になる。
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "Wikipedia");
-    await popup.click("#categoryTrigger");
-    await popup.waitForFunction(() => document.activeElement.id === "tabWikipedia");
-    assert.equal(await popup.$$eval('#categoryMenu [role="option"]', els => els.length), 10);
-    assert.equal(await popup.$$eval('#categoryMenu [role="group"]', els => els.length), 3);
+    const activeId = () => popup.evaluate(() => document.querySelector(".category-rail-btn.is-active")?.id);
+    assert.equal(await activeId(), "tabWikipedia");
+    assert.equal(await popup.$$eval("#categoryRail .category-rail-btn", els => els.length), 10);
+    // Tab で入るのは選択中の 1 つだけ。
+    assert.deepEqual(await popup.$$eval("#categoryRail .category-rail-btn", els => els.filter(el => el.tabIndex === 0).map(el => el.id)), ["tabWikipedia"]);
+    await popup.focus("#tabWikipedia");
     await popup.keyboard.press("End");
-    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabSettings");
+    assert.equal(await activeId(), "tabSettings");
     await popup.keyboard.press("Home");
-    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabYoutube");
+    assert.equal(await activeId(), "tabYoutube");
     await popup.keyboard.press("ArrowDown");
-    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabX");
+    assert.equal(await activeId(), "tabX");
     await popup.keyboard.press("ArrowUp");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "Wikipedia");
-    await popup.keyboard.press("Enter");
+    assert.equal(await activeId(), "tabYoutube");
     await popup.waitForSelector("#panelYoutube:not([hidden])");
-    assert.equal(await popup.$eval("#categoryTrigger", el => el.getAttribute("aria-expanded")), "false");
-    await popup.keyboard.press("ArrowDown");
-    await popup.keyboard.press("ArrowDown");
-    await popup.keyboard.press("Escape");
-    assert.equal(await popup.evaluate(() => document.activeElement.id), "categoryTrigger");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "YouTube");
-    await popup.click("#categoryTrigger");
-    await popup.click(".hdr-title");
-    await popup.waitForFunction(() => !document.querySelector("#categoryMenu").matches(":popover-open"));
-    await popup.click("#categoryTrigger");
-    await popup.click("#categoryTrigger");
-    assert.equal(await popup.$eval("#categoryMenu", el => el.matches(":popover-open")), false);
-    await popup.click("#categoryTrigger");
-    await popup.keyboard.press("w");
-    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabWikipedia");
-    await popup.keyboard.press("Escape");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "YouTube");
-    await popup.click("#categoryTrigger");
-    await popup.keyboard.press("Tab");
-    assert.equal(await popup.$eval("#categoryMenu", el => el.matches(":popover-open")), false);
-    assert.equal(await popup.evaluate(() => document.activeElement.id === "categoryTrigger" || document.activeElement === document.body), false, "Tabで本文の操作へ進める");
+    assert.equal(await popup.evaluate(() => document.activeElement.id), "tabYoutube");
     for (const id of ["Tune", "Youtube", "X", "Instagram", "TikTok", "Picker", "Memo", "Amazon", "Settings", "Wikipedia"]) {
-      await popup.click("#categoryTrigger");
       await popup.click("#tab" + id);
       await popup.waitForSelector("#panel" + id + ":not([hidden])");
       assert.equal(await popup.$$eval('.panel:not([hidden])', els => els.length), 1);
@@ -163,30 +136,16 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
     await popup.evaluate(() => window.scrollTo(0, 0));
     for (const theme of ["dark", "light"]) {
       await popup.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }]);
-      await popup.click("#categoryTrigger");
-      await popup.waitForFunction(() => document.activeElement.id === "tabWikipedia");
       await popup.evaluate(() => document.fonts.ready);
-      await popup.screenshot({ path: path.join(output, "category-dropdown-" + theme + ".png") });
-      const fits = await popup.$eval("#categoryMenu", el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; });
-      assert.equal(fits, true, "一覧はポップアップ内に収まる");
-      // 10 行がスクロール無しで収まる設計は高さ 600px のポップアップが前提。この検証のポップアップ窓は約 510px で
-      // （popup 対象は viewport を変えられない）、収まらない分は一覧内スクロールで末尾まで届くことを保証する。
-      const menuSize = await popup.$eval("#categoryMenu", el => {
-        const last = el.querySelector("#tabSettings");
-        last.scrollIntoView({ block: "nearest" });
-        const menu = el.getBoundingClientRect(), row = last.getBoundingClientRect();
-        return { options: el.querySelectorAll('[role="option"]').length, scrollable: el.scrollHeight > el.clientHeight, lastReachable: row.top >= menu.top && row.bottom <= menu.bottom, overflowY: getComputedStyle(el).overflowY };
-      });
-      assert.equal(menuSize.options, 10, "10カテゴリを一覧できる");
-      assert.equal(menuSize.lastReachable, true, "収まらない場合も一覧内スクロールで末尾へ届く " + JSON.stringify(menuSize));
-      await popup.keyboard.press("Escape");
+      await popup.screenshot({ path: path.join(output, "category-rail-" + theme + ".png") });
+      const fits = await popup.$eval("#categoryRail", el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= document.documentElement.scrollHeight; });
+      assert.equal(fits, true, "レールはポップアップ内に収まる");
     }
     await popup.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
   });
 
   await t.test("未設定のマスターはOFFでページを変更しない", async () => {
     if (await popup.$eval("#panelWikipedia", el => el.hidden)) {
-      await popup.click("#categoryTrigger");
       await popup.click("#tabWikipedia");
     }
     assert.equal(await popup.$eval("#wikipediaToggle", (el) => el.checked), false);
@@ -260,7 +219,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
     await page.reload({ waitUntil: "load" });
     await page.waitForFunction(() => document.documentElement.classList.contains("__cpa-wiki-hide-appearance"));
     await popup.reload();
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
+    await popup.waitForSelector("#categoryRail");
     assert.equal(await popup.$eval(feature, el => el.checked), true, "設定を保存する");
     await popup.click("#wikipediaToggle");
     await page.waitForFunction(() => !document.documentElement.classList.contains("__cpa-wiki-hide-appearance"));
@@ -443,7 +402,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
       await popup.screenshot({ path: path.join(output, "wikipedia-settings-" + group + ".png") });
     }
     await popup.reload();
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
+    await popup.waitForSelector("#categoryRail");
     assert.equal(await popup.$eval("#wikipedia-headingFont", el => el.value), "noto-sans-jp");
     assert.equal(await popup.$eval("#wikipedia-contentWidth", el => el.value), "973");
     assert.equal(await popup.$eval("#wikipedia-lineHeight", el => el.value), "1.55");
@@ -458,7 +417,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
       await worker.evaluate(value => chrome.storage.local.set({ wikipediaAppearance: value }), previous);
       await page.waitForSelector(`html[data-cpa-wiki-theme="${previous.theme}"]`);
       await popup.reload();
-      await popup.waitForSelector("#categoryTrigger:not([disabled])");
+      await popup.waitForSelector("#categoryRail");
     });
     await worker.evaluate(async () => {
       const saved = await chrome.storage.local.get("wikipediaAppearance");
@@ -466,14 +425,14 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
     });
     await page.waitForSelector('html[data-cpa-wiki-theme="calmness"]');
     await popup.reload();
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
+    await popup.waitForSelector("#categoryRail");
     assert.equal(await popup.$eval("#wikipedia-theme", el => el.value), "calmness");
     assert.match(await popup.$eval('#wikipedia-theme option[value="calmness"]', el => el.textContent), /legacy theme|以前のテーマ/);
     assert.equal(await popup.$('#wikipedia-theme option[value="nature"]'), null);
     await popup.select("#wikipedia-theme", "one-dark");
     await page.waitForSelector('html[data-cpa-wiki-theme="one-dark"]');
     await popup.reload();
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
+    await popup.waitForSelector("#categoryRail");
     assert.equal(await popup.$eval("#wikipedia-theme", el => el.value), "one-dark");
     assert.equal(await popup.$('#wikipedia-theme option[value="calmness"]'), null);
   });
@@ -634,8 +593,8 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
   });
   await t.test("OFFで本文・見出しID・元の目次・スタイルを復元しリロード後もOFF", async () => {
     await popup.reload();
-    await popup.waitForSelector("#categoryTrigger:not([disabled])");
-    assert.equal(await popup.$eval("#categoryName", el => el.textContent), "Wikipedia");
+    await popup.waitForSelector("#categoryRail");
+    assert.equal(await popup.$eval("#tabWikipedia", el => el.classList.contains("is-active")), true);
     await popup.click("#wikipediaToggle");
     await page.waitForSelector("html.__cpa-wiki-active", { hidden: true });
     assert.equal(await page.$eval("#mw-content-text", (el) => el.innerHTML), original);
@@ -772,7 +731,7 @@ test("Wikipedia: popup → background → storage → content の操作経路", 
         await worker.evaluate(() => chrome.action.openPopup());
         const opened = await browser.waitForTarget(item => item.url() === extensionOrigin + "/src/popup/popup.html");
         popup = await opened.asPage();
-        await popup.waitForSelector("#categoryTrigger:not([disabled])");
+        await popup.waitForSelector("#categoryRail");
       };
       await openLivePopup();
       await popup.click("#wikipedia-feature-narrowContent");

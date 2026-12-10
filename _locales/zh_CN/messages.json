@@ -47,9 +47,6 @@
     "message": "增强、精简、持久——一个面板全搞定",
     "description": "Tagline shown beneath the popup header"
   },
-  "categorySelectorLabel": {
-    "message": "分类"
-  },
   "tabbarAriaLabel": {
     "message": "要显示的分类"
   },
@@ -203,11 +200,38 @@
   "videoGammaResetAria": {
     "message": "将伽马重置为 1.0"
   },
+  "videoRotateName": {
+    "message": "旋转视频"
+  },
+  "videoRotateDesc": {
+    "message": "每次将正在播放的视频旋转 90°。在 YouTube 以外的网站上也能使用。重新加载页面后会恢复原样。"
+  },
+  "videoRotateLeft": {
+    "message": "向左 90°"
+  },
+  "videoRotateRight": {
+    "message": "向右 90°"
+  },
+  "videoRotateReset": {
+    "message": "还原"
+  },
   "videoFillMaster": {
     "message": "去除视频黑边"
   },
   "videoFillMasterDesc": {
     "message": "通过缩放或拉伸视频以填满屏幕，去除超宽屏上的上下/左右黑边。"
+  },
+  "videoCropMaster": {
+    "message": "视频游戏画面放大"
+  },
+  "videoCropMasterDesc": {
+    "message": "在 YouTube 以外网站的视频上悬停时显示“游戏画面”按钮。框选游戏区域即可只放大该部分（区域只保留到重新加载页面为止）。YouTube 请使用 YouTube 增强功能中的设置。"
+  },
+  "videoToolsMaster": {
+    "message": "视频倍速与画中画"
+  },
+  "videoToolsMasterDesc": {
+    "message": "在 YouTube 以外网站的视频上悬停时，在左上角显示倍速（0.25–4 倍）和画中画按钮。"
   },
   "videoFillModeLabel": {
     "message": "显示模式"
@@ -737,6 +761,12 @@
   "applyOkVideoFill": {
     "message": "去除黑边"
   },
+  "applyOkVideoCrop": {
+    "message": "游戏画面放大"
+  },
+  "applyOkVideoTools": {
+    "message": "倍速与画中画"
+  },
   "applyOkLoupe": {
     "message": "放大镜"
   },
@@ -1074,6 +1104,36 @@
   },
   "gcHint": {
     "message": "拖动选择游戏画面（按 Esc 取消）"
+  },
+  "gcHintAdjust": {
+    "message": "拖动控制点调整后确认（按 Esc 取消）"
+  },
+  "gcConfirm": {
+    "message": "确认"
+  },
+  "gcCancel": {
+    "message": "取消"
+  },
+  "gcRemoveTitleVideo": {
+    "message": "删除为此视频选定的游戏画面区域"
+  },
+  "vtSlower": {
+    "message": "减慢"
+  },
+  "vtFaster": {
+    "message": "加快"
+  },
+  "vtResetTitle": {
+    "message": "播放速度。点击恢复 1 倍"
+  },
+  "vtPip": {
+    "message": "画中画"
+  },
+  "vtPipTitle": {
+    "message": "在悬浮小窗中显示此视频（画中画）"
+  },
+  "vtPipExitTitle": {
+    "message": "退出画中画"
   },
   "ytPlaylistReversePlayTitle": {
     "message": "从最后一个视频开始，向第一个视频播放"
@@ -1756,9 +1816,6 @@
   "memoConflictLocal": { "message": "由于另一台电脑发来了更新的版本，本机之前版本的备忘录已被另行保留。" },
   "memoConflictSeparatorLocal": { "message": "----- 本机之前的版本 -----" },
   "memoEncryptedNote": { "message": "备忘录在此设备上以加密方式保存。" },
-  "categoryGroupSites": { "message": "网站" },
-  "categoryGroupTools": { "message": "工具" },
-  "categoryGroupSettings": { "message": "设置" },
   "categoryStatusVolume": { "message": "音量 $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "视频 $COUNT$ 项已开启", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "开启后可设置音量、防失真、夜间模式、低音削减和均衡器。" },
@@ -1769,6 +1826,5 @@
   "settingsImportErrorSize": { "message": "文件超过 5 MB。请选择 Vuora 设置文件。" },
   "settingsImportErrorJson": { "message": "此文件不是有效的 JSON。请选择从 Vuora 导出的设置文件。" },
   "settingsImportErrorVersion": { "message": "此设置文件的版本不受支持。请用当前版本的 Vuora 重新导出。" },
-  "pillNoneActive": { "message": "0 项已启用——请在下方选择功能" },
-  "categoryShortcutTitle": { "message": "用数字键 1–9 和 0 切换类别（输入时无效）" }
+  "pillNoneActive": { "message": "0 项已启用——请在下方选择功能" }
 }

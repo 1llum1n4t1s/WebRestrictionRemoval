@@ -676,7 +676,7 @@ describe("popup controls", () => {
     ["$amazonRankingJumpToggle", "amazonRankingJumpEnabled"], ["$amazonMerchantInfoToggle", "amazonMerchantInfoEnabled"],
     ["$instagramCleanerToggle", "instagramCleanerEnabled"], ["$tiktokCleanerToggle", "tiktokCleanerEnabled"],
     ["$xCleanerToggle", "xCleanerEnabled"], ["$videoGammaToggle", "videoGammaEnabled"],
-    ["$videoFillToggle", "videoFillEnabled"], ["$loupeToggle", "loupeEnabled"],
+    ["$videoFillToggle", "videoFillEnabled"], ["$videoCropToggle", "videoCropEnabled"], ["$videoToolsToggle", "videoToolsEnabled"], ["$loupeToggle", "loupeEnabled"],
     ["$videoGammaSlider", "videoGammaValue"], ["$videoFillTargetSelect", "videoFillTarget"],
     ["$gridItemsSelect", "searchFixerGridItems"],
   ];

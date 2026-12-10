@@ -182,6 +182,62 @@ const VideoFill = Object.freeze({
   },
 });
 
+/**
+ * 動画の 90 度回転（video-rotate content script と popup / background が共有する純粋関数）。
+ *
+ * 回転は設定として保存しない一過性の操作で、popup の「左へ / 右へ / 元に戻す」ボタンから
+ * 再生中の `<video>` に CSS 個別プロパティ `rotate` を当てる。90 度 / 270 度のときは、回転後の
+ * 映像が動画要素の枠からはみ出さないよう `scale` で縮めるか広げる倍率を `fitScale` で求める。
+ */
+const VideoRotate = Object.freeze({
+  /** 1 回の操作で回す角度。 */
+  STEP: 90,
+  OP_LEFT: "left",
+  OP_RIGHT: "right",
+  OP_RESET: "reset",
+  /** 操作名を検証。未知の値は空文字（呼び出し側が拒否する）。 */
+  normalizeOp(op) {
+    return op === VideoRotate.OP_LEFT || op === VideoRotate.OP_RIGHT || op === VideoRotate.OP_RESET ? op : "";
+  },
+  /** 角度を 0 / 90 / 180 / 270 のいずれかへ正規化する（数値でなければ 0）。 */
+  normalizeAngle(angle) {
+    const n = Number(angle);
+    if (!Number.isFinite(n)) return 0;
+    const turns = Math.round(n / VideoRotate.STEP);
+    return (((turns % 4) + 4) % 4) * VideoRotate.STEP;
+  },
+  /** 現在の角度に操作を適用した次の角度。reset と未知の操作は 0。 */
+  nextAngle(current, op) {
+    const base = VideoRotate.normalizeAngle(current);
+    if (op === VideoRotate.OP_RIGHT) return VideoRotate.normalizeAngle(base + VideoRotate.STEP);
+    if (op === VideoRotate.OP_LEFT) return VideoRotate.normalizeAngle(base - VideoRotate.STEP);
+    return 0;
+  },
+  /**
+   * 90 度 / 270 度に回した映像を、動画要素の枠（boxW × boxH）いっぱいに収める倍率。
+   * 映像は枠の中に縦横比を保って収まっている（object-fit: contain）前提で、動画の実寸
+   * （videoW × videoH）から映像の大きさを求め、回転後の縦横が入れ替わった大きさを枠に合わせる。
+   * 0 度 / 180 度は 1。寸法が不明（0 や非数）なら枠の縦横比をそのまま使う。結果は小数 4 桁に丸める。
+   */
+  fitScale(boxW, boxH, videoW, videoH, angle) {
+    if (VideoRotate.normalizeAngle(angle) % 180 === 0) return 1;
+    const w = Number(boxW);
+    const h = Number(boxH);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return 1;
+    const va = Number(videoW) / Number(videoH);
+    let contentW = w;
+    let contentH = h;
+    if (Number.isFinite(va) && va > 0) {
+      if (w / h > va) contentW = h * va;
+      else contentH = w / va;
+    }
+    const s = Math.min(w / contentH, h / contentW);
+    if (!Number.isFinite(s) || s <= 0) return 1;
+    return Math.round(s * 10000) / 10000;
+  },
+});
+
   globalThis.VideoGamma = VideoGamma;
   globalThis.VideoFill = VideoFill;
+  globalThis.VideoRotate = VideoRotate;
 })();

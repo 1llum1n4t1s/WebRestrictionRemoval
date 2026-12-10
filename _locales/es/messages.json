@@ -47,9 +47,6 @@
     "message": "Amplifica, despeja y mantén, todo desde un panel",
     "description": "Tagline shown beneath the popup header"
   },
-  "categorySelectorLabel": {
-    "message": "Categoría"
-  },
   "tabbarAriaLabel": {
     "message": "Categoría a mostrar"
   },
@@ -203,11 +200,38 @@
   "videoGammaResetAria": {
     "message": "Restablecer gamma a 1.0"
   },
+  "videoRotateName": {
+    "message": "Girar vídeo"
+  },
+  "videoRotateDesc": {
+    "message": "Gira el vídeo en reproducción de 90° en 90°. También funciona fuera de YouTube. Al recargar la página vuelve a su estado original."
+  },
+  "videoRotateLeft": {
+    "message": "Izquierda 90°"
+  },
+  "videoRotateRight": {
+    "message": "Derecha 90°"
+  },
+  "videoRotateReset": {
+    "message": "Restablecer"
+  },
   "videoFillMaster": {
     "message": "Quitar barras negras del video"
   },
   "videoFillMasterDesc": {
     "message": "Elimina las barras negras (letterbox/pillarbox) en pantallas ultraanchas ampliando o estirando el video para llenar la pantalla."
+  },
+  "videoCropMaster": {
+    "message": "Zoom de pantalla de juego en vídeos"
+  },
+  "videoCropMasterDesc": {
+    "message": "Muestra un botón «Pantalla de juego» al pasar el cursor sobre vídeos de sitios que no son YouTube. Elige el área del juego para ampliar solo esa parte (el área se conserva solo hasta recargar la página). Para YouTube, usa el ajuste de las mejoras de YouTube."
+  },
+  "videoToolsMaster": {
+    "message": "Velocidad de vídeo y PiP"
+  },
+  "videoToolsMasterDesc": {
+    "message": "Muestra arriba a la izquierda botones de velocidad (0,25–4x) e imagen en imagen al pasar el cursor sobre vídeos de sitios que no son YouTube."
   },
   "videoFillModeLabel": {
     "message": "Modo de visualización"
@@ -737,6 +761,12 @@
   "applyOkVideoFill": {
     "message": "Sin barras negras"
   },
+  "applyOkVideoCrop": {
+    "message": "Zoom de pantalla de juego"
+  },
+  "applyOkVideoTools": {
+    "message": "Velocidad y PiP"
+  },
   "applyOkLoupe": {
     "message": "Lupa"
   },
@@ -1074,6 +1104,36 @@
   },
   "gcHint": {
     "message": "Arrastre para elegir la pantalla de juego (Esc para cancelar)"
+  },
+  "gcHintAdjust": {
+    "message": "Arrastra los controles para ajustar y luego confirma (Esc cancela)"
+  },
+  "gcConfirm": {
+    "message": "Confirmar"
+  },
+  "gcCancel": {
+    "message": "Cancelar"
+  },
+  "gcRemoveTitleVideo": {
+    "message": "Eliminar el área de pantalla de juego elegida para este vídeo"
+  },
+  "vtSlower": {
+    "message": "Más lento"
+  },
+  "vtFaster": {
+    "message": "Más rápido"
+  },
+  "vtResetTitle": {
+    "message": "Velocidad de reproducción. Haz clic para volver a 1x"
+  },
+  "vtPip": {
+    "message": "PiP"
+  },
+  "vtPipTitle": {
+    "message": "Mostrar este vídeo en una ventana flotante (imagen en imagen)"
+  },
+  "vtPipExitTitle": {
+    "message": "Salir de imagen en imagen"
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Empezar por el último video y reproducir hacia el primero"
@@ -1756,9 +1816,6 @@
   "memoConflictLocal": { "message": "Se apartó la versión anterior de la nota de este PC porque llegó una más reciente desde otro PC." },
   "memoConflictSeparatorLocal": { "message": "----- Versión anterior de este PC -----" },
   "memoEncryptedNote": { "message": "La nota se guarda cifrada en este dispositivo." },
-  "categoryGroupSites": { "message": "Sitios web" },
-  "categoryGroupTools": { "message": "Herramientas" },
-  "categoryGroupSettings": { "message": "Ajustes" },
   "categoryStatusVolume": { "message": "Volumen $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Vídeo: $COUNT$ activas", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Actívalo para ajustar el volumen, la protección contra distorsión, el modo nocturno, el corte de graves y el ecualizador." },
@@ -1769,6 +1826,5 @@
   "settingsImportErrorSize": { "message": "El archivo supera los 5 MB. Elige un archivo de ajustes de Vuora." },
   "settingsImportErrorJson": { "message": "Este archivo no es un JSON válido. Elige un archivo de ajustes exportado desde Vuora." },
   "settingsImportErrorVersion": { "message": "Este archivo de ajustes es de una versión no compatible. Expórtalo de nuevo con la versión actual de Vuora." },
-  "pillNoneActive": { "message": "0 activas: elige funciones abajo" },
-  "categoryShortcutTitle": { "message": "Cambia de categoría con las teclas 1–9 y 0 (no mientras escribes)" }
+  "pillNoneActive": { "message": "0 activas: elige funciones abajo" }
 }

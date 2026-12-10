@@ -197,7 +197,7 @@ describe("the tab shown on open", () => {
 
     it("a site with its own category", async () => {
       const popup = await withSite("https://www.youtube.com/watch?v=1");
-      assert.deepEqual([panels(popup), byId(popup, "categoryName").textContent], [["panelYoutube"], "YouTube"]);
+      assert.deepEqual([panels(popup), byId(popup, "tabYoutube").classList.contains("is-active")], [["panelYoutube"], true]);
     });
 
     it("the site line names the host above the content", async () => {
@@ -229,13 +229,13 @@ describe("the tab shown on open", () => {
 });
 
 describe("the status shown for each category", () => {
-  const option = (popup, id) => byId(popup, id).querySelector(".category-option-status").textContent;
+  const option = (popup, id) => byId(popup, id).querySelector(".category-rail-status").textContent;
   const checked = (popup, ids) => ids.forEach((id) => { byId(popup, id).checked = true; });
 
-  it("every master off shows nothing, on the options and on the trigger", async () => {
+  it("every master off shows nothing on the rail", async () => {
     const popup = await runPopup();
     const ids = ["tabYoutube", "tabX", "tabInstagram", "tabTikTok", "tabWikipedia", "tabAmazon", "tabTune", "tabPicker", "tabMemo", "tabSettings"];
-    assert.deepEqual([ids.map((id) => option(popup, id)).filter(Boolean), byId(popup, "categoryStatus").textContent], [[], ""]);
+    assert.deepEqual(ids.map((id) => option(popup, id)).filter(Boolean), []);
   });
 
   it("the amazon toggles show how many are on", async () => {
@@ -245,7 +245,7 @@ describe("the status shown for each category", () => {
 
   it("the volume value shows only while the booster is on", async () => {
     const popup = await runPopup({ stored: { [K.VOLUME_BOOSTER_ENABLED]: true } });
-    assert.deepEqual([option(popup, "tabTune"), byId(popup, "categoryStatus").textContent], ["categoryStatusVolume", "categoryStatusVolume"]);
+    assert.deepEqual([option(popup, "tabTune"), byId(popup, "tabTune").classList.contains("has-status"), byId(popup, "tabTune").title], ["categoryStatusVolume", true, "Tune · categoryStatusVolume"]);
   });
 
   it("the video features are counted and joined to the volume", async () => {
@@ -260,9 +260,15 @@ describe("the status shown for each category", () => {
     assert.equal(option(popup, "tabAmazon"), "pillTemplate");
   });
 
-  it("the trigger follows the category that is open", async () => {
-    const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.AMAZON, [K.AMAZON_DELIVERY_TOTAL_ENABLED]: true } });
-    assert.equal(byId(popup, "categoryStatus").textContent, "pillTemplate");
+  it("a category with nothing on has no dot and a plain tooltip", async () => {
+    const popup = await runPopup();
+    assert.deepEqual([byId(popup, "tabAmazon").classList.contains("has-status"), byId(popup, "tabAmazon").title, byId(popup, "tabAmazon").getAttribute("aria-label")], [false, "Amazon", "Amazon"]);
+  });
+
+  it("the open category is the only one that can take the focus", async () => {
+    const popup = await runPopup({ stored: { [K.POPUP_LAST_TAB]: G.PopupTabs.AMAZON } });
+    const ids = ["tabYoutube", "tabAmazon", "tabTune", "tabSettings"];
+    assert.deepEqual(ids.map((id) => [byId(popup, id).tabIndex, byId(popup, id).getAttribute("aria-current")]), [[-1, null], [0, "true"], [-1, null], [-1, null]]);
   });
 });
 

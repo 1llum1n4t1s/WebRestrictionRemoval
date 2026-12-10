@@ -4,7 +4,9 @@
 // 利用者が指定した範囲だけをプレーヤー全体へ拡大して見せる。
 //
 // 操作: プレーヤーのオーバーレイに「ゲーム画面」チップを出す。
-//   - 「範囲を指定」: 動画全体を見せ、ドラッグで囲んだ範囲を保存して拡大をオンにする（Esc で取消）
+//   - 「範囲を指定」「範囲を変更」: 動画全体を見せ、ドラッグで囲む。確定する前に、角・辺のハンドルを
+//     引っ張って大きさを、内側をドラッグして位置を調整できる（動画の端も狙いやすい）。「確定」で
+//     保存して拡大をオンにし、「キャンセル」/ Esc で取り消す。範囲エディタは crop-core.js と共有する。
 //   - 「拡大: ON/OFF」: 保存済みの範囲を使うかどうかの切り替え（範囲は消さない）
 //   - 「削除」: 保存した範囲を消す
 //
@@ -32,9 +34,11 @@
   if (!chrome?.runtime?.id) return;
 
   const Crop = SearchFixer.GAME_CROP;
+  // 範囲の計算と範囲エディタ（YouTube 以外のサイトの video-crop.js と共有。manifest で先に読み込む）。
+  const Core = globalThis.__cpaCrop;
+  if (!Core) return;
   const STORE_KEY = Crop.STORAGE_KEY;
   const SECTION_CLASS = "__cpa-gc-section";
-  const LAYER_CLASS = "__cpa-gc-layer";
   const PROPS = ["translate", "scale", "clip-path", "transform-origin"];
   // video-fill.js と共有する目印と通知（PATTERN SYNC）。
   const HOLD_ATTR = "data-cpa-game-crop";
@@ -72,11 +76,11 @@
   // ---------- 保存 ----------
 
   function loadStore() {
-    try { return Crop.normalizeStore(JSON.parse(window.localStorage.getItem(STORE_KEY) || "{}")); } catch { return {}; }
+    try { return Core.normalizeStore(JSON.parse(window.localStorage.getItem(STORE_KEY) || "{}")); } catch { return {}; }
   }
 
   function saveStore() {
-    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(Crop.normalizeStore(store))); } catch { /* 保存できなくてもこのページ内では保持する */ }
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(Core.normalizeStore(store))); } catch { /* 保存できなくてもこのページ内では保持する */ }
   }
 
   function onStorage(event) {
@@ -141,7 +145,7 @@
       // 最近使ったものを末尾に置き、上限を超えた古いものから捨てる。
       delete store[target.key];
       if (region) store[target.key] = region;
-      store = Crop.normalizeStore(store);
+      store = Core.normalizeStore(store);
       saveStore();
     } else if (region) temporary.set(target.key, region);
     else temporary.delete(target.key);
@@ -198,7 +202,7 @@
 
   function applyToVideo(video, player, region) {
     const box = layoutBox(video, player);
-    const view = box && Crop.computeView(region, contentRect(box, video), { width: player.clientWidth, height: player.clientHeight }, box);
+    const view = box && Core.computeView(region, contentRect(box, video), { width: player.clientWidth, height: player.clientHeight }, box);
     if (!view) {
       restoreVideo(video);
       return;
@@ -223,9 +227,14 @@
 
   function endSelecting() {
     if (!selecting) return;
-    selecting.layer.remove();
-    document.removeEventListener("keydown", selecting.onKey, true);
+    const current = selecting;
     selecting = null;
+    current.editor.destroy();
+  }
+
+  /** 要素内の映像部分の画面上の矩形（範囲は映像部分に対する割合で持つ。適用側の contentRect と同じ基準）。 */
+  function contentClientRect(video) {
+    return contentRect(video.getBoundingClientRect(), video);
   }
 
   function startSelecting(player, video) {
@@ -233,87 +242,32 @@
     // 全体を見ながら囲めるよう、拡大と黒帯除去を一時的に外す。
     restoreVideo(video);
     holdVideo(video, true);
-    const layer = document.createElement("div");
-    layer.className = LAYER_CLASS;
-    const hint = document.createElement("div");
-    hint.className = "__cpa-gc-hint";
-    hint.textContent = i18n("gcHint", "Drag to select the game screen (Esc to cancel)");
-    const rect = document.createElement("div");
-    rect.className = "__cpa-gc-rect";
-    rect.hidden = true;
-    layer.append(hint, rect);
-    player.append(layer);
-
     const startedVideo = videoId();
-    let start = null;
-    let current = null;
-    // 範囲は「映像部分」に対する割合で持つ（適用側の contentRect / computeView と同じ基準）。
-    // video 要素と映像の縦横比が違っても、囲んだ範囲がずれないようにする。
-    const contentBox = () => {
-      const box = video.getBoundingClientRect();
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      if (!(vw > 0) || !(vh > 0)) return box;
-      const scale = Math.min(box.width / vw, box.height / vh);
-      const width = vw * scale;
-      const height = vh * scale;
-      return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2, width, height };
-    };
-    const point = (event) => {
-      const box = contentBox();
-      return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
-    };
-    const draw = () => {
-      if (!start || !current) return;
-      const layerBox = layer.getBoundingClientRect();
-      const box = contentBox();
-      const x1 = box.left + Math.min(start.x, current.x) * box.width - layerBox.left;
-      const y1 = box.top + Math.min(start.y, current.y) * box.height - layerBox.top;
-      rect.hidden = false;
-      rect.style.left = `${x1}px`;
-      rect.style.top = `${y1}px`;
-      rect.style.width = `${Math.abs(start.x - current.x) * box.width}px`;
-      rect.style.height = `${Math.abs(start.y - current.y) * box.height}px`;
-    };
-    const clampPoint = (p) => ({ x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)) });
-    const stop = (event) => { event.preventDefault(); event.stopPropagation(); };
-
-    layer.addEventListener("pointerdown", (event) => {
-      stop(event);
-      if (event.button !== 0) return;
-      layer.setPointerCapture(event.pointerId);
-      start = clampPoint(point(event));
-      current = start;
-      draw();
-    });
-    layer.addEventListener("pointermove", (event) => {
-      stop(event);
-      if (!start) return;
-      current = clampPoint(point(event));
-      draw();
-    });
-    layer.addEventListener("pointerup", (event) => {
-      stop(event);
-      if (!start) return;
-      const region = Crop.regionFromPoints(start, clampPoint(point(event)));
-      endSelecting();
-      // 囲んでいる間に別の動画へ移った場合は、前の動画のチャンネルへ保存しない。
-      if (region && videoId() === startedVideo) {
+    // 保存済みの範囲があれば、その範囲から調整を始める。
+    const saved = getRegion(currentTarget());
+    const editor = Core.createEditor({
+      container: player,
+      getContentBox: () => contentClientRect(video),
+      initial: saved,
+      labels: {
+        hint: i18n("gcHint", "Drag to select the game screen (Esc to cancel)"),
+        hintAdjust: i18n("gcHintAdjust", "Drag the handles to adjust, then confirm (Esc to cancel)"),
+        confirm: i18n("gcConfirm", "Confirm"),
+        cancel: i18n("gcCancel", "Cancel"),
+      },
+      onConfirm(region) {
+        endSelecting();
+        // 囲んでいる間に別の動画へ移った場合は、前の動画のチャンネルへ保存しない。
         // 保存先は保存する時点で決める（指定を始めた後にチャンネル欄が切り替わることがある）。
-        setRegion(currentTarget(), { ...region, on: true });
-      }
-      scheduleRender();
+        if (videoId() === startedVideo) setRegion(currentTarget(), { ...region, on: true });
+        scheduleRender();
+      },
+      onCancel() {
+        endSelecting();
+        scheduleRender();
+      },
     });
-    for (const type of ["click", "dblclick", "contextmenu", "wheel"]) layer.addEventListener(type, stop);
-    const onKey = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      endSelecting();
-      scheduleRender();
-    };
-    document.addEventListener("keydown", onKey, true);
-    selecting = { layer, onKey, videoId: startedVideo };
+    selecting = { layer: editor.layer, editor, videoId: startedVideo };
   }
 
   // ---------- チップ ----------
@@ -438,6 +392,8 @@
     }
     // 範囲の指定中に別の動画へ移ったら、指定を終える（前の動画のチャンネルへ保存しない）。
     if (selecting && selecting.videoId !== videoId()) endSelecting();
+    // 指定中にプレーヤーの大きさが変わったら、範囲の枠を置き直す。
+    selecting?.editor.refresh();
     // チャンネル欄が切り替わるまで（約 1 秒）は表示を変えない。同じチャンネルの次の動画で拡大が一瞬外れないようにする。
     if (section && isOwnerStale() && !isAd(player)) return;
     const target = currentTarget();

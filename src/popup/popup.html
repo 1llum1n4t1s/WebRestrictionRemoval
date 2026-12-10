@@ -71,6 +71,14 @@
       <path d="M12 16v4" />
       <path d="M8.5 20h7" />
     </symbol>
+    <symbol id="ic-rotate-cw" viewBox="0 0 24 24">
+      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+      <path d="M21 3v5h-5" />
+    </symbol>
+    <symbol id="ic-rotate-ccw" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+    </symbol>
     <symbol id="ic-search" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="6" />
       <path d="M15.4 15.4L20 20" />
@@ -169,96 +177,61 @@
       <select id="uiLanguage" class="hdr-lang" data-i18n-attr="aria-label:languageSelectLabel;title:languageSelectTitle" aria-label="Language"></select>
     </header>
 
-    <!-- ===== Category selector ===== -->
-    <button type="button" id="categoryTrigger" class="category-trigger" popovertarget="categoryMenu" disabled aria-haspopup="listbox"
-            aria-expanded="false" aria-controls="categoryMenu" aria-labelledby="categoryLabel categoryName categoryStatus"
-            data-i18n-attr="title:categoryShortcutTitle" title="1–9, 0">
-      <span class="category-icon" aria-hidden="true"><svg class="ic"><use id="categoryIcon" href="#ic-sliders"></use></svg></span>
-      <span class="category-current"><span id="categoryLabel" class="category-label visually-hidden" data-i18n="categorySelectorLabel">カテゴリ</span><span id="categoryName" class="category-name">Tune</span></span>
-      <span id="categoryStatus" class="category-status"></span>
-      <svg class="category-chevron" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-    </button>
-    <div id="categoryMenu" class="category-menu" popover="auto" role="listbox" data-i18n-attr="aria-label:tabbarAriaLabel" aria-label="表示するカテゴリ">
-      <!-- 3 つのグループ（サイト別 / ツール / 設定）。見出しは視覚用で、読み上げにはグループの aria-label を使う -->
-      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupSites" aria-label="サイト別">
-        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupSites">サイト別</span>
-        <button type="button" id="tabYoutube" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelYoutube" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-clapper"></use></svg>
-          <span class="category-option-name" data-i18n="tabYoutube">YouTube</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabX" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelX" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-x-mark"></use></svg>
-          <span class="category-option-name" data-i18n="tabX">X</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabInstagram" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelInstagram" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-camera"></use></svg>
-          <span class="category-option-name" data-i18n="tabInstagram">Instagram</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabTikTok" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelTikTok" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-music"></use></svg>
-          <span class="category-option-name" data-i18n="tabTiktok">TikTok</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabWikipedia" class="category-option" role="option" aria-selected="false" aria-controls="panelWikipedia" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-book"></use></svg>
-          <span class="category-option-name" data-i18n="tabWikipedia">Wikipedia</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabAmazon" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelAmazon" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-box"></use></svg>
-          <span class="category-option-name" data-i18n="groupAmazon">Amazon</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-      </div>
-      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupTools" aria-label="ツール">
-        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupTools">ツール</span>
-        <button type="button" id="tabTune" class="category-option is-active"
-                role="option" aria-selected="true" aria-controls="panelTune" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-sliders"></use></svg>
-          <span class="category-option-name" data-i18n="tabTune">調整</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabPicker" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelPicker" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-compass"></use></svg>
-          <span class="category-option-name" data-i18n="tabPicker">カラーピッカー</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-        <button type="button" id="tabMemo" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelMemo" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-note"></use></svg>
-          <span class="category-option-name" data-i18n="tabMemo">メモ</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-      </div>
-      <div class="category-group" role="group" data-i18n-attr="aria-label:categoryGroupSettings" aria-label="設定">
-        <span class="category-group-label" aria-hidden="true" data-i18n="categoryGroupSettings">設定</span>
-        <button type="button" id="tabSettings" class="category-option"
-                role="option" aria-selected="false" aria-controls="panelSettings" tabindex="-1">
-          <svg class="ic" aria-hidden="true"><use href="#ic-window"></use></svg>
-          <span class="category-option-name" data-i18n="tabSettings">設定</span>
-          <span class="category-option-status"></span>
-          <span class="category-check" aria-hidden="true">✓</span>
-        </button>
-      </div>
-    </div>
+    <!-- ===== Category rail ===== -->
+    <!-- 左端のアイコンレール: 10 カテゴリを 1 クリックで切り替える縦のバー（本文をスクロールしても残る）。
+         名前と稼働状況は読み上げ用の隠し文字に入れ、画面にはツールチップ（title）と稼働中の点で示す。 -->
+    <nav id="categoryRail" class="category-rail" data-i18n-attr="aria-label:tabbarAriaLabel" aria-label="表示するカテゴリ">
+      <button type="button" id="tabYoutube" class="category-rail-btn" aria-controls="panelYoutube" aria-keyshortcuts="1" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-clapper"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabYoutube">YouTube</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabX" class="category-rail-btn" aria-controls="panelX" aria-keyshortcuts="2" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-x-mark"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabX">X</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabInstagram" class="category-rail-btn" aria-controls="panelInstagram" aria-keyshortcuts="3" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-camera"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabInstagram">Instagram</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabTikTok" class="category-rail-btn" aria-controls="panelTikTok" aria-keyshortcuts="4" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-music"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabTiktok">TikTok</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabWikipedia" class="category-rail-btn" aria-controls="panelWikipedia" aria-keyshortcuts="5" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-book"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabWikipedia">Wikipedia</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabAmazon" class="category-rail-btn" aria-controls="panelAmazon" aria-keyshortcuts="6" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-box"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="groupAmazon">Amazon</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabTune" class="category-rail-btn is-group-start" aria-controls="panelTune" aria-keyshortcuts="7" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-sliders"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabTune">調整</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabPicker" class="category-rail-btn" aria-controls="panelPicker" aria-keyshortcuts="8" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-compass"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabPicker">カラーピッカー</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabMemo" class="category-rail-btn" aria-controls="panelMemo" aria-keyshortcuts="9" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-note"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabMemo">メモ</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+      <button type="button" id="tabSettings" class="category-rail-btn is-group-start" aria-controls="panelSettings" aria-keyshortcuts="0" tabindex="-1">
+        <svg class="ic" aria-hidden="true"><use href="#ic-window"></use></svg>
+        <span class="category-rail-name visually-hidden" data-i18n="tabSettings">設定</span>
+        <span class="category-rail-status visually-hidden"></span>
+      </button>
+    </nav>
 
     <!-- ===== Panel: Tune (オーディオ / 映像) ===== -->
     <div class="panel panel--tune is-active" id="panelTune"
@@ -468,6 +441,52 @@
         <!-- options は popup.js が VideoFill.PRESETS から optgroup 付きで生成する -->
         <select id="videoFillTargetSelect" class="select select--block"
                 data-i18n-attr="aria-label:videoFillTargetLabel" aria-label="お使いのモニター"></select>
+      </div>
+
+      <!-- YouTube 以外の動画のゲーム画面拡大マスタートグル（YouTube は YouTube 機能拡張の設定で行う） -->
+      <label class="toggle-row" id="videoCropToggleRow">
+        <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-frame"></use></svg>
+        <span class="tr-text">
+          <span class="tr-name" data-i18n="videoCropMaster">動画のゲーム画面拡大</span>
+          <span class="tr-desc" data-i18n="videoCropMasterDesc">YouTube 以外のサイトの動画にポインターを置くと「ゲーム画面」ボタンを表示。ゲーム部分だけを囲んで拡大できます（範囲はページを読み込み直すまで保持）。YouTube は YouTube 機能拡張の設定で行います</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="videoCropToggle" />
+          <span class="switch-track" aria-hidden="true"></span>
+        </span>
+      </label>
+
+      <!-- YouTube 以外の動画の再生速度・PiP チップのマスタートグル（YouTube は YouTube 自身の操作を使う） -->
+      <label class="toggle-row" id="videoToolsToggleRow">
+        <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-window"></use></svg>
+        <span class="tr-text">
+          <span class="tr-name" data-i18n="videoToolsMaster">動画の再生速度・PiP</span>
+          <span class="tr-desc" data-i18n="videoToolsMasterDesc">YouTube 以外のサイトの動画にポインターを置くと、左上に再生速度の変更（0.25〜4 倍）とピクチャー・イン・ピクチャーのボタンを表示します</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="videoToolsToggle" />
+          <span class="switch-track" aria-hidden="true"></span>
+        </span>
+      </label>
+
+      <!-- 動画の回転。保存しない一過性の操作なのでマスタートグルは持たない（再生中の動画を 90 度ずつ回す） -->
+      <div class="rotate-row" id="videoRotateRow" role="group" aria-labelledby="videoRotateName">
+        <svg class="tr-icon ic" aria-hidden="true" focusable="false"><use href="#ic-rotate-cw"></use></svg>
+        <span class="tr-text">
+          <span class="tr-name" id="videoRotateName" data-i18n="videoRotateName">動画の回転</span>
+          <span class="tr-desc" data-i18n="videoRotateDesc">再生中の動画を 90 度ずつ回転します。YouTube 以外のサイトでも使えます。ページを読み込み直すと元に戻ります</span>
+        </span>
+        <div class="rotate-actions">
+          <button type="button" class="ghost-btn rotate-btn" id="videoRotateLeftBtn" data-op="left">
+            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-rotate-ccw"></use></svg>
+            <span data-i18n="videoRotateLeft">左へ 90°</span>
+          </button>
+          <button type="button" class="ghost-btn rotate-btn" id="videoRotateRightBtn" data-op="right">
+            <svg class="ic ic--inline" aria-hidden="true" focusable="false"><use href="#ic-rotate-cw"></use></svg>
+            <span data-i18n="videoRotateRight">右へ 90°</span>
+          </button>
+          <button type="button" class="ghost-btn rotate-btn" id="videoRotateResetBtn" data-op="reset" data-i18n="videoRotateReset">元に戻す</button>
+        </div>
       </div>
 
       <!-- ルーペ機能マスタートグル -->

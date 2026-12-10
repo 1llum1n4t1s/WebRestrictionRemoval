@@ -94,7 +94,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  // 除外一覧は独立キューで制御し、既存の設定保存リクエスト番号を維持する。
  const channels=[{key:'@a',name:'A'},{key:'@b',name:'B'},{key:'@c',name:'C'}];
  await check(channels=>window.emit({searchFixerEnabled:true,searchFixerBlockedChannels:channels}),channels);
- await page.click('#categoryTrigger'); await page.click('#tabYoutube');
+ await page.click('#tabYoutube');
  await check(()=>{const head=document.querySelector('#featureCategories .cat-head--toggle[aria-controls="catlist-youtube-video_filter"]');if(head.getAttribute('aria-expanded')!=='true')head.click();});
  await page.focus('.blocked-row:nth-child(2) .blocked-remove');
  await page.keyboard.press('Enter');
@@ -137,7 +137,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  await page.waitForFunction(()=>document.querySelectorAll('.blocked-row').length===2);
  assert.equal(await check(()=>document.activeElement?.id),'searchFixerToggle');
  console.log('PASS blocked channel keyboard focus: failure, notification/response both orders, last row, empty, external insert, focus moved outside');
- await page.click('#categoryTrigger'); await page.click('#tabPicker');
+ await page.click('#tabPicker');
  assert.equal(await check(()=>[document.querySelector('#specimenTime').textContent,
   document.querySelector('.history-chip').title].some(text=>text.includes('NaN'))),false);
  assert.equal(await check(()=>document.querySelector('#specimenTime').textContent),'—');
@@ -159,7 +159,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  console.log('PASS history reorder/clear preserves edit, selection, palette; invalid stored time safe');
  await page.screenshot({path:path.join(output,"picker.png")});
  // Amazon は Tune のサブタブではなく独立した最上位カテゴリなので、メニューから選ぶ。
- await page.click('#categoryTrigger'); await page.click('#tabAmazon');
+ await page.click('#tabAmazon');
  const toggle=async(id)=>page.click(`label:has(#${id}) .switch-track`);
  const settled=async()=>page.waitForFunction(()=>document.querySelector('#statusMsg').classList.contains('error'));
  await toggle('amazonDeliveryToggle');await check(()=>window.finish(0,'fail'));await settled();
@@ -205,7 +205,7 @@ test("popup: 履歴通知・保存失敗・同時操作", {timeout:60000}, async
  assert.equal(await check(()=>window.saved.videoGammaValue),await check(()=>window.pending[10].message.data.videoGammaValue));
  console.log('PASS input during prior save failure preserves Wikipedia/gamma draft; next commit and other-field rollback');
  // ルーペONの自動closeは最新保存が成功した時だけ。失敗や応答前には閉じない。
- await page.click('#categoryTrigger'); await page.click('#tabTune');
+ await page.click('#tabTune');
  await check(()=>[...document.querySelectorAll('.cat-subtab')].find(button=>button.textContent.trim()==='Video').click());
  const pause=()=>check(()=>new Promise(resolve=>setTimeout(resolve,100)));
  await toggle('loupeToggle'); await pause(); // request 11

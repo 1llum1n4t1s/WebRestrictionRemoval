@@ -34,6 +34,7 @@ const ACTIONS_GLOBALS = {
   VolumeBooster: "readonly",
   VideoGamma: "readonly",
   VideoFill: "readonly",
+  VideoRotate: "readonly",
   Loupe: "readonly",
   BroadcastClock: "readonly",
   NotebookLm: "readonly",

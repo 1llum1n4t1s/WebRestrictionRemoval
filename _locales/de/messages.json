@@ -47,9 +47,6 @@
     "message": "Verstärken, entrümpeln, durchhalten – in einem Panel",
     "description": "Tagline shown beneath the popup header"
   },
-  "categorySelectorLabel": {
-    "message": "Kategorie"
-  },
   "tabbarAriaLabel": {
     "message": "Anzuzeigende Kategorie"
   },
@@ -203,11 +200,38 @@
   "videoGammaResetAria": {
     "message": "Gamma auf 1.0 zurücksetzen"
   },
+  "videoRotateName": {
+    "message": "Video drehen"
+  },
+  "videoRotateDesc": {
+    "message": "Dreht das laufende Video in 90°-Schritten. Funktioniert auch außerhalb von YouTube. Nach dem Neuladen der Seite ist wieder die ursprüngliche Ausrichtung da."
+  },
+  "videoRotateLeft": {
+    "message": "Links 90°"
+  },
+  "videoRotateRight": {
+    "message": "Rechts 90°"
+  },
+  "videoRotateReset": {
+    "message": "Zurücksetzen"
+  },
   "videoFillMaster": {
     "message": "Schwarze Videoränder entfernen"
   },
   "videoFillMasterDesc": {
     "message": "Entfernt Letterbox- und Pillarbox-Ränder auf Ultrawide-Monitoren, indem das Video zoomt oder gedehnt den Bildschirm füllt."
+  },
+  "videoCropMaster": {
+    "message": "Spielbild-Zoom bei Videos"
+  },
+  "videoCropMasterDesc": {
+    "message": "Zeigt beim Darüberfahren über Videos auf anderen Websites als YouTube eine Schaltfläche „Spielbild“ an. Den Spielbereich wählen, um nur diesen Teil zu zoomen (der Bereich bleibt nur bis zum Neuladen der Seite erhalten). Für YouTube die Einstellung der YouTube-Erweiterungen verwenden."
+  },
+  "videoToolsMaster": {
+    "message": "Videotempo & PiP"
+  },
+  "videoToolsMasterDesc": {
+    "message": "Zeigt beim Darüberfahren über Videos auf anderen Websites als YouTube oben links Tasten für das Tempo (0,25–4x) und Bild-im-Bild an."
   },
   "videoFillModeLabel": {
     "message": "Anzeigemodus"
@@ -737,6 +761,12 @@
   "applyOkVideoFill": {
     "message": "Ränder entfernen"
   },
+  "applyOkVideoCrop": {
+    "message": "Spielbild-Zoom"
+  },
+  "applyOkVideoTools": {
+    "message": "Tempo & PiP"
+  },
   "applyOkLoupe": {
     "message": "Lupe"
   },
@@ -1074,6 +1104,36 @@
   },
   "gcHint": {
     "message": "Zum Wählen des Spielbilds ziehen (Esc bricht ab)"
+  },
+  "gcHintAdjust": {
+    "message": "Ziehpunkte zum Anpassen ziehen, dann bestätigen (Esc bricht ab)"
+  },
+  "gcConfirm": {
+    "message": "Bestätigen"
+  },
+  "gcCancel": {
+    "message": "Abbrechen"
+  },
+  "gcRemoveTitleVideo": {
+    "message": "Den für dieses Video gewählten Spielbild-Bereich löschen"
+  },
+  "vtSlower": {
+    "message": "Langsamer"
+  },
+  "vtFaster": {
+    "message": "Schneller"
+  },
+  "vtResetTitle": {
+    "message": "Wiedergabetempo. Klicken, um auf 1x zurückzusetzen"
+  },
+  "vtPip": {
+    "message": "PiP"
+  },
+  "vtPipTitle": {
+    "message": "Dieses Video in einem schwebenden Fenster anzeigen (Bild-im-Bild)"
+  },
+  "vtPipExitTitle": {
+    "message": "Bild-im-Bild beenden"
   },
   "ytPlaylistReversePlayTitle": {
     "message": "Beim letzten Video beginnen und bis zum ersten abspielen"
@@ -1756,9 +1816,6 @@
   "memoConflictLocal": { "message": "Die frühere Version der Notiz auf diesem PC wurde beiseitegelegt, weil von einem anderen PC eine neuere eingetroffen ist." },
   "memoConflictSeparatorLocal": { "message": "----- Frühere Version dieses PCs -----" },
   "memoEncryptedNote": { "message": "Die Notiz wird auf diesem Gerät verschlüsselt gespeichert." },
-  "categoryGroupSites": { "message": "Websites" },
-  "categoryGroupTools": { "message": "Werkzeuge" },
-  "categoryGroupSettings": { "message": "Einstellungen" },
   "categoryStatusVolume": { "message": "Lautstärke $VALUE$", "placeholders": { "value": { "content": "$1" } } },
   "categoryStatusVideo": { "message": "Video: $COUNT$ an", "placeholders": { "count": { "content": "$1" } } },
   "volumeOffNote": { "message": "Aktivieren, um Lautstärke, Verzerrungsschutz, Nachtmodus, Bassfilter und Equalizer einzustellen." },
@@ -1769,6 +1826,5 @@
   "settingsImportErrorSize": { "message": "Die Datei ist größer als 5 MB. Wähle eine Vuora-Einstellungsdatei." },
   "settingsImportErrorJson": { "message": "Diese Datei ist kein gültiges JSON. Wähle eine aus Vuora exportierte Einstellungsdatei." },
   "settingsImportErrorVersion": { "message": "Diese Einstellungsdatei stammt aus einer nicht unterstützten Version. Exportiere sie mit dem aktuellen Vuora erneut." },
-  "pillNoneActive": { "message": "0 aktiv – unten Funktionen wählen" },
-  "categoryShortcutTitle": { "message": "Kategorie mit den Tasten 1–9 und 0 wechseln (nicht beim Tippen)" }
+  "pillNoneActive": { "message": "0 aktiv – unten Funktionen wählen" }
 }
