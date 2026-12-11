@@ -1,0 +1,21 @@
+/*
+ * YouTube の「動画の回転」チップ（youtube-rotate-chip.js が付けるクラスだけを対象にする）
+ *   - __cpa-rot-section: プレーヤーのオーバーレイ内のチップ（外観は __cpa-ypc-group を共有）
+ * 配色はオーバーレイと同じ暗い面に白文字で、テーマに関係なく動画の上で読める。
+ */
+.__cpa-rot-section { gap: 4px; padding: 0 4px 0 12px; }
+
+.__cpa-rot-button {
+  flex: none;
+  height: calc(var(--ypc-chip-height) - 8px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: #ffffff;
+  font: 500 13px / 1 Roboto, "YouTube Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.__cpa-rot-button:hover { background-color: var(--ypc-hover); }
+.__cpa-rot-reset { color: var(--ypc-muted); }

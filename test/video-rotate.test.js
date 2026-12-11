@@ -31,13 +31,16 @@ const fixture = (videos) => {
   const events = {};
   const chrome = { runtime: { id: "extension", onMessage: { addListener: (fn) => { message = fn; } } } };
   const document = { getElementsByTagName: () => videos };
-  const context = vm.createContext({ window: { innerWidth: 1280, innerHeight: 720, addEventListener: (name, fn) => { events[name] = fn; } },
+  const win = { innerWidth: 1280, innerHeight: 720, addEventListener: (name, fn) => { events[name] = fn; } };
+  const context = vm.createContext({ window: win,
     document, chrome, VideoRotate, Actions,
     SenderCheck: { isFromBackground: (sender) => sender?.fromBackground === true } });
   script.runInContext(context);
   return {
     send(op, sender = { fromBackground: true }, action = Actions.APPLY_VIDEO_ROTATE_CS) { message({ action, data: { op } }, sender); },
     pagehide(persisted = false) { events.pagehide({ persisted }); },
+    // YouTube のオーバーレイのチップ（youtube-rotate-chip.js）が呼ぶ、同じ isolated world の公開口。
+    api: win.__cpaVideoRotate,
   };
 };
 
@@ -113,6 +116,17 @@ describe("動画の回転（video-rotate.js）", () => {
     const f = fixture([video]);
     f.send("right", { fromBackground: false });
     f.send("right", { fromBackground: true }, "other");
+    assert.equal(video.values.has("rotate"), false);
+  });
+
+  it("公開口（チップ用）からも回せ、未知の操作は無視する", () => {
+    const video = makeVideo();
+    const f = fixture([video]);
+    f.api.rotate("up");
+    assert.equal(video.values.has("rotate"), false);
+    f.api.rotate("right");
+    assert.equal(video.values.get("rotate")[0], "90deg");
+    f.api.rotate("reset");
     assert.equal(video.values.has("rotate"), false);
   });
 

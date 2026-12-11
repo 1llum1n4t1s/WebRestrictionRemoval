@@ -203,6 +203,15 @@
     if (op) handle(op);
   });
 
+  // 同じ isolated world の YouTube 用チップ（youtube-rotate-chip.js）が呼ぶ操作の入口。
+  // ページ側の JS からは見えず、検証済みの操作名だけを受け付ける。
+  window.__cpaVideoRotate = Object.freeze({
+    rotate(op) {
+      const normalized = VideoRotate.normalizeOp(op);
+      if (normalized) handle(normalized);
+    },
+  });
+
   // 実際にドキュメントが破棄される遷移だけ後始末する（bfcache 凍結は復帰後もそのまま使えるので温存）。
   window.addEventListener("pagehide", (e) => {
     if (e.persisted) return;

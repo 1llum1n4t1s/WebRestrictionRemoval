@@ -16,7 +16,7 @@
 | `test/video-tools.test.js` | YouTube 以外の動画の再生速度・PiP チップ（`video-tools.js`）の有効化の切り替え、速度の段階と両端、PiP の出し分け、送信元の検証、OFF での撤去、YouTube 本体の除外 |
 | `test/video-rotate.test.js` | 動画の回転の適用・復元（元の inline 値の退避）、対象動画の選び方、送信元の検証、ページ破棄での復元、ゲーム画面拡大の間の保留と復帰（倍率の計算は `actions-video.test.js`） |
 | `test/live-chat-collapse` / `video-adjustments` / `loupe-bodyless` / `loupe`（`.test.js`） | ライブチャット折りたたみ、ガンマ補正・黒帯除去の OFF 時非接触と復元、body 無し文書でのルーペ起動、ルーペのライフサイクル・キャプチャ・Blob URL 管理 |
-| `test/youtube-broadcast-clock` / `youtube-player-overlay` / `youtube-player-controls` / `youtube-player-controls-main`（`.test.js`） | 配信時刻オーバーレイの描画追従と撤去、プレイヤー操作・ゲーム画面拡大・配信時刻が共有する表示先、isolated world の橋渡しと設定パネル、MAIN world のプレーヤー操作エンジン |
+| `test/youtube-broadcast-clock` / `youtube-player-overlay` / `youtube-rotate-chip` / `youtube-player-controls` / `youtube-player-controls-main`（`.test.js`） | 配信時刻オーバーレイの描画追従と撤去、プレイヤー操作・ゲーム画面拡大・配信時刻が共有する表示先（登録の通知）と、そこへ相乗りする動画の回転チップ、isolated world の橋渡しと設定パネル、MAIN world のプレーヤー操作エンジン |
 | `test/youtube-playlist-reverse-ui` / `youtube-shorts` / `youtube-early`（`.test.js`） | 再生リスト逆順の isolated world 側、Shorts 関連 content script、ライブチャット枠の先制非表示 |
 | `test/youtube-notebooklm-{lifecycle,load,page,panel,send}.test.js` / `actions-notebooklm.test.js` / `background-notebooklm.test.js` | NotebookLM 連携（YouTube 側の寿命・読み込み・ページ判定・パネル・送信、設定の正規化、background の一覧・送信・アカウント列挙と送信元検証） |
 | `test/actions-color-picker` / `actions-image-downloader` / `actions-loupe-volume` / `actions-normalizers` / `actions-video` / `actions-youtube`（`.test.js`） | actions の機能別の正規化・既定値・マージの境界値（`actions.test.js` の分割分） |

@@ -37,6 +37,7 @@ const load = ({ pathname = "/watch", areaClass = "ytp-chrome-bottom" } = {}) => 
   const window = { addEventListener: (type, fn) => { handlers[type] = fn; } };
   const context = vm.createContext({
     window, document, chrome, location: { pathname },
+    CustomEvent: class { constructor(type) { this.type = type; } },
     MutationObserver: createObserverClass(mutationObservers),
     ResizeObserver: createObserverClass(resizeObservers),
     requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; },
@@ -78,6 +79,12 @@ describe("mount", () => {
     assert.deepEqual(names(env.root), ["player", "crop", "broadcast"]);
   });
 
+  it("回転チップは crop の次、broadcast の前に並べる", () => {
+    const env = load();
+    for (const name of ["broadcast", "rotate", "crop", "player"]) env.overlay.mount(name, env.section(name));
+    assert.deepEqual(names(env.root), ["player", "crop", "rotate", "broadcast"]);
+  });
+
   it("同じ名前を別のノードで登録し直すと、前のノードを外す", () => {
     const env = load();
     const first = env.section("first");
@@ -92,6 +99,41 @@ describe("mount", () => {
     env.overlay.mount("crop", node);
     env.overlay.mount("crop", node);
     assert.deepEqual(names(env.root), ["crop"]);
+  });
+});
+
+describe("登録の通知と has", () => {
+  const listen = (env) => {
+    const events = [];
+    env.document.addEventListener("__cpa-overlay-sections", () => events.push(env.overlay.has("rotate")));
+    return events;
+  };
+
+  it("登録の有無を has で返す", () => {
+    const env = load();
+    env.overlay.mount("crop", env.section("crop"));
+    assert.deepEqual([env.overlay.has("crop"), env.overlay.has("player")], [true, false]);
+  });
+
+  it("新しく登録したときと外したときだけ通知し、差し替え・再登録・未登録の撤去では通知しない", () => {
+    const env = load();
+    const events = listen(env);
+    const node = env.section("crop");
+    env.overlay.mount("crop", node);
+    env.overlay.mount("crop", node);
+    env.overlay.mount("crop", env.section("other"));
+    env.overlay.remove("player");
+    assert.equal(events.length, 1);
+    env.overlay.remove("crop");
+    assert.equal(events.length, 2);
+  });
+
+  it("通知の時点で登録の状態は更新済み", () => {
+    const env = load();
+    const events = listen(env);
+    env.overlay.mount("rotate", env.section("rotate"));
+    env.overlay.remove("rotate");
+    assert.deepEqual(events, [true, false]);
   });
 });
 

@@ -3,7 +3,17 @@
   "use strict";
   if (window.__cpaYouTubeOverlay) return;
 
-  const order = ["player", "crop", "broadcast"];
+  const order = ["player", "crop", "rotate", "broadcast"];
+  // 登録の増減を、同じ isolated world の他機能（回転チップなど）へ知らせる通知。
+  const SECTIONS_EVENT = "__cpa-overlay-sections";
+
+  function notify() {
+    try { document.dispatchEvent(new CustomEvent(SECTIONS_EVENT)); } catch { /* 文書破棄中 */ }
+  }
+
+  function has(name) {
+    return sections.has(name);
+  }
   const sections = new Map();
   let root = null;
   let observer = null;
@@ -104,16 +114,20 @@
       index++;
     }
     sync();
+    // 新しく登録された（既存の差し替えでない）ときだけ知らせる。
+    if (!previous) notify();
   }
 
   function remove(name) {
+    const existed = sections.has(name);
     sections.get(name)?.remove();
     sections.delete(name);
     // 空の MAIN 用 slot や、プレイヤー再生成中の未接続 section は登録として保持する。
     if (!sections.size) releaseHost();
+    if (existed) notify();
   }
 
-  window.__cpaYouTubeOverlay = Object.freeze({ mount, remove });
+  window.__cpaYouTubeOverlay = Object.freeze({ mount, remove, has });
   window.addEventListener("pagehide", (event) => { if (!event.persisted) shutdown(); });
   window.addEventListener("pageshow", () => { if (sections.size) sync(); });
 })();
