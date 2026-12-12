@@ -17,8 +17,9 @@
  *     `VideoRotate.fitScale` で求めて当てる。枠の大きさ（フルスクリーン切替など）と動画の実寸
  *     （次の動画への切替）が変わったら、ResizeObserver と loadedmetadata で倍率を計算し直す。
  *   - ゲーム画面拡大（youtube-game-crop.js / video-crop.js）が同じ `scale` を使うため、拡大中・範囲の指定中は
- *     動画に付く目印（HOLD_ATTR）と通知（HOLD_EVENT）に従って回転を一時的に外し、終わったら当て直す
- *     （拡大中の動画へ回転の操作をしても、角度を覚えるだけで書き込まない）。
+ *     動画に付く目印（HOLD_ATTR）と通知（HOLD_EVENT）に従って rotate / scale を外し、代わりに拡大の値から求めた
+ *     `transform`（VideoRotate.cropTransform）で拡大した範囲ごと回す。拡大中は黒帯除去も外れているので transform は空いている。
+ *     拡大の値は枠の大きさに合わせて書き換わるため、style 属性の変化を監視して当て直す。範囲の指定中は回さない。
  *   - iframe 内の `<video>`（埋め込みプレーヤー等）も対象にするため manifest の all_frames は true。
  *
  * 二重実行防止: `window.__cpaVideoRotateRunning` フラグで同一フレーム内の重複起動を弾く。
@@ -28,7 +29,7 @@
   if (window.__cpaVideoRotateRunning === true) return;
   window.__cpaVideoRotateRunning = true;
 
-  const PROPS = ["rotate", "scale"];
+  const PROPS = ["rotate", "scale", "transform"];
   // youtube-game-crop.js / video-crop.js と共有する目印と通知（PATTERN SYNC）。
   const HOLD_ATTR = "data-cpa-game-crop";
   const HOLD_EVENT = "__cpa-game-crop-hold";
@@ -41,6 +42,8 @@
   /** loadedmetadata listener を取り付け済みの video（二重登録防止）。 */
   const metaAttached = new WeakSet();
   let resizeObserver = null;
+  /** 拡大中の動画の style 属性（拡大の値）の変化を見る。 */
+  let styleObserver = null;
 
   function isVisible(video) {
     if (!video.isConnected) return false;
@@ -79,6 +82,37 @@
   function forget(video) {
     rotated.delete(video);
     resizeObserver?.unobserve(video);
+    if (styleObserver && rotated.size === 0) {
+      styleObserver.disconnect();
+      styleObserver = null;
+    }
+  }
+
+  function observeStyle(video) {
+    if (typeof MutationObserver !== "function") return;
+    styleObserver ??= new MutationObserver((records) => {
+      for (const target of new Set(records.map((r) => r.target))) {
+        const record = rotated.get(target);
+        if (record && isHeld(target)) updateHeld(target, record);
+      }
+    });
+    styleObserver.observe(video, { attributes: true, attributeFilter: ["style"] });
+  }
+
+  /** 拡大中の動画を、拡大した範囲ごと回す（拡大の値が読めなければ回さない）。 */
+  function updateHeld(video, record) {
+    const frame = typeof video.closest === "function" ? video.closest(".html5-video-player") : null;
+    const value = VideoRotate.cropTransform({
+      boxW: video.offsetWidth, boxH: video.offsetHeight,
+      cropScale: video.style.getPropertyValue("scale"), clipPath: video.style.getPropertyValue("clip-path"),
+      frameW: frame?.clientWidth || video.offsetWidth, frameH: frame?.clientHeight || video.offsetHeight,
+      angle: record.angle,
+    });
+    // 自分の書き込みも style 属性の変化として届くので、同じ値なら書かずに往復を止める。
+    if (value !== null && record.heldValue === value && video.style.getPropertyValue("transform") === record.applied.transform) return;
+    record.heldValue = value;
+    if (value !== null) saveOriginals(video, record, ["transform"]);
+    writeProp(video, record, "transform", value);
   }
 
   function ensureObserver() {
@@ -107,8 +141,12 @@
       const record = rotated.get(video);
       if (!record) return;
       if (isHeld(video)) {
-        for (const prop of PROPS) writeProp(video, record, prop, null);
+        writeProp(video, record, "rotate", null);
+        writeProp(video, record, "scale", null);
+        updateHeld(video, record);
       } else {
+        writeProp(video, record, "transform", null);
+        record.heldValue = null;
         saveOriginals(video, record);
         writeProp(video, record, "rotate", `${record.angle}deg`);
         updateScale(video, record);
@@ -131,8 +169,13 @@
     record.applied[prop] = video.style.getPropertyValue(prop);
   }
 
-  function saveOriginals(video, record) {
-    record.saved ??= new Map(PROPS.map((p) => [p, [video.style.getPropertyValue(p), video.style.getPropertyPriority(p)]]));
+  /** 元の inline 値を、初めて書き込む直前にプロパティごとに退避する。拡大中は rotate / scale に拡大の値が
+   *  入っているので、回転用の値は拡大していない間に、transform は拡大中に初めて書くときに退避する。 */
+  function saveOriginals(video, record, props = ["rotate", "scale"]) {
+    record.saved ??= new Map();
+    for (const p of props) {
+      if (!record.saved.has(p)) record.saved.set(p, [video.style.getPropertyValue(p), video.style.getPropertyPriority(p)]);
+    }
   }
 
   /** 拡大（ゲーム画面拡大）が、この動画の rotate / scale を使っている間か。 */
@@ -142,7 +185,10 @@
 
   /** 90 度 / 270 度のときだけ、回転後の映像を枠に収める倍率を当てる。 */
   function updateScale(video, record) {
-    if (isHeld(video)) return;
+    if (isHeld(video)) {
+      updateHeld(video, record);
+      return;
+    }
     if (record.angle % 180 === 0) {
       writeProp(video, record, "scale", null);
       return;
@@ -170,9 +216,13 @@
       ensureObserver();
       resizeObserver?.observe(video);
       attachMetadataListener(video);
+      observeStyle(video);
     }
     record.angle = angle;
-    if (isHeld(video)) return;
+    if (isHeld(video)) {
+      updateHeld(video, record);
+      return;
+    }
     saveOriginals(video, record);
     writeProp(video, record, "rotate", `${angle}deg`);
     updateScale(video, record);
@@ -182,6 +232,8 @@
     for (const video of Array.from(rotated.keys())) applyAngle(video, 0);
     resizeObserver?.disconnect();
     resizeObserver = null;
+    styleObserver?.disconnect();
+    styleObserver = null;
   }
 
   function handle(op) {

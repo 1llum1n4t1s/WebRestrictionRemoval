@@ -166,6 +166,31 @@ describe("動画の回転（video-rotate.js）", () => {
       assert.deepStrictEqual(styleOf(video), { rotate: ["90deg", "important"], scale: ["0.5625", "important"] });
     });
 
+    it("拡大中は拡大した範囲の中心を軸に transform で回し、拡大が終わると rotate / scale へ戻す", () => {
+      const video = makeVideo();
+      const f = fixture([video]);
+      video.values.set("scale", ["2", "important"]);
+      video.values.set("clip-path", ["inset(0px 640px 360px 0px)", "important"]);
+      video.hold(true);
+      f.send("right");
+      assert.deepStrictEqual(video.values.get("transform"),
+        ["translate(320px, 180px) rotate(90deg) scale(0.5625) translate(-320px, -180px)", "important"]);
+      assert.equal(video.values.get("rotate"), undefined);
+      video.values.delete("scale");
+      video.values.delete("clip-path");
+      video.hold(false);
+      assert.deepStrictEqual({ ...styleOf(video), transform: video.values.get("transform") },
+        { rotate: ["90deg", "important"], scale: ["0.5625", "important"], transform: undefined });
+    });
+
+    it("範囲の指定中（拡大の値が無い）は回さない", () => {
+      const video = makeVideo();
+      const f = fixture([video]);
+      video.hold(true);
+      f.send("right");
+      assert.equal(video.values.has("transform"), false);
+    });
+
     it("拡大の値を元の値と取り違えず、元に戻すと scale を残さない", () => {
       const video = makeVideo();
       const f = fixture([video]);

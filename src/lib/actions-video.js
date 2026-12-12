@@ -235,6 +235,29 @@ const VideoRotate = Object.freeze({
     if (!Number.isFinite(s) || s <= 0) return 1;
     return Math.round(s * 10000) / 10000;
   },
+  /**
+   * ゲーム画面拡大中の動画を回す `transform` の値。拡大は video に transform-origin 0 0 で
+   * translate / scale / clip-path（inset(上 右 下 左 px)）を当て、範囲の中心を枠の中心に置く。
+   * transform は個別プロパティより内側に掛かるので、要素座標での範囲の中心を軸に回せば、
+   * 画面では枠の中心を軸に回る。90 度 / 270 度は回した範囲が枠（frameW × frameH）に収まる倍率も掛ける。
+   * 拡大の値が読めない（範囲の指定中など）ときや 0 度は null。
+   */
+  cropTransform({ boxW, boxH, cropScale, clipPath, frameW, frameH, angle }) {
+    const a = VideoRotate.normalizeAngle(angle);
+    const s = Number.parseFloat(cropScale);
+    const m = /^inset\(\s*(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s*\)$/.exec(String(clipPath ?? "").trim());
+    if (a === 0 || !(s > 0) || !m) return null;
+    const [top, right, bottom, left] = m.slice(1).map(Number);
+    const rw = Number(boxW) - left - right;
+    const rh = Number(boxH) - top - bottom;
+    if (!(rw > 0) || !(rh > 0)) return null;
+    let k = 1;
+    if (a % 180 !== 0 && frameW > 0 && frameH > 0) k = Math.min(frameW / (rh * s), frameH / (rw * s));
+    const r = (n) => Math.round(n * 10000) / 10000;
+    const qx = r(left + rw / 2);
+    const qy = r(top + rh / 2);
+    return `translate(${qx}px, ${qy}px) rotate(${a}deg) scale(${r(k)}) translate(${-qx}px, ${-qy}px)`;
+  },
 });
 
   globalThis.VideoGamma = VideoGamma;
