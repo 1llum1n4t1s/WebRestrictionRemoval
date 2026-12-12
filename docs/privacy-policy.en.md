@@ -120,6 +120,7 @@ Only when you press "Contact support" at the bottom of the settings popup and su
 
 - The email address, optional name, inquiry category, subject, and message you entered
 - Product ID, extension version, and locale
+- Browser type and version, OS type and version, and CPU architecture (used to investigate issues and respond to inquiries; on Firefox, only if you allow it)
 
 On first use, the six-digit code delivered by email is sent to Kagayoi Support to verify you. After verification, Kagayoi Support stores the inquiry and replies so that you and support staff can access them. The contact authentication session (access token, email address, expiry) is kept in the extension's `localStorage`; the verification code itself is never stored. The URL or content of pages you browse, captured images, and your extension settings are never sent.
 
