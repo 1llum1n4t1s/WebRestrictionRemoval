@@ -340,15 +340,16 @@
     let clip = "";
     const view = crop?.({ width: site.width, height: site.height, ...flipsOf(linear) });
     if (view) {
-      const fit = turned ? Math.min(site.width / (view.height * view.scale), site.height / (view.width * view.scale)) : 1;
+      const box = rotate?.frame ?? site;
+      const fit = turned ? Math.min(box.width / (view.height * view.scale), box.height / (view.width * view.scale)) : 1;
       scaleX = scaleY = view.scale * fit;
       focusX = linear.a * view.focusX + linear.c * view.focusY;
       focusY = linear.b * view.focusX + linear.d * view.focusY;
       clip = view.clip;
     } else {
       const stretch = fill && !video.matches?.(":fullscreen") ? fill : [1, 1];
-      scaleX = (rotate?.scale ?? 1) * stretch[0];
-      scaleY = (rotate?.scale ?? 1) * stretch[1];
+      scaleX = Math.max((rotate?.scale ?? 1) * stretch[0], rotate?.frameScale ?? 0);
+      scaleY = Math.max((rotate?.scale ?? 1) * stretch[1], rotate?.frameScale ?? 0);
     }
     const goal = angle || siteTurn;
     const [shiftX, shiftY] = rotateVector(goal, scaleX * focusX, scaleY * focusY).map((value) => -value);

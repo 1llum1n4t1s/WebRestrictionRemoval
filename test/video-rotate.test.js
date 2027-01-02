@@ -46,7 +46,7 @@ const fixture = (videos, { enabled = true } = {}) => {
   const context = vm.createContext({ window: win,
     document, chrome, VideoRotate, VideoFill, Actions, StorageKeys, AbortController,
     MutationObserver: class { observe() {} disconnect() {} }, cancelAnimationFrame() {}, requestAnimationFrame: () => 1,
-    getComputedStyle: () => ({}), setTimeout: () => 1, clearTimeout() {}, performance,
+    getComputedStyle: (element) => element.parentElement === null ? element.style : {}, setTimeout: () => 1, clearTimeout() {}, performance,
     SenderCheck: { isFromBackground: (sender) => sender?.fromBackground === true } });
   cropScript.runInContext(context);
   placeScript.runInContext(context);
@@ -75,6 +75,37 @@ describe("動画の回転（video-rotate.js）", () => {
     const video = makeVideo();
     fixture([video]).rotate("right");
     assert.deepStrictEqual(styleOf(video), { rotate: ["90deg", "important"], scale: ["0.5625", "important"] });
+  });
+
+  const pillarbox = ({ frameWidth = 1280, frameLeft = 0, overflow = "visible" } = {}) => {
+    const video = Object.assign(makeVideo({ width: 405 }), { videoWidth: 1080, videoHeight: 1920 });
+    video.getBoundingClientRect = () => ({ left: 437.5, top: 0, right: 842.5, bottom: 720, width: 405, height: 720 });
+    const node = (width, height, left, style) => ({ clientWidth: width, clientHeight: height, style, parentElement: null,
+      getBoundingClientRect: () => ({ left, top: 0, width, height }) });
+    const container = node(0, 0, 437.5, { overflowX: "visible", overflowY: "visible" });
+    container.parentElement = node(frameWidth, 720, frameLeft, { overflowX: overflow, overflowY: overflow });
+    video.parentElement = container;
+    return video;
+  };
+
+  it("左右に余白のある枠の中の縦長動画は、右へ回すと枠いっぱいに広げる", () => {
+    const video = pillarbox();
+    fixture([video]).rotate("right");
+    assert.equal(video.values.get("scale")[0], "1.7778");
+  });
+
+  it("動画が枠の中央に無ければ、動画要素の枠に収める", () => {
+    const video = pillarbox({ frameLeft: 437.5 });
+    fixture([video]).rotate("right");
+    assert.equal(video.values.get("scale")[0], "0.5625");
+  });
+
+  it("枠に収めた倍率と黒幕除去の倍率は掛け合わせず、大きい方を使う", () => {
+    const video = pillarbox();
+    const f = fixture([video]);
+    f.rotate("right");
+    f.startFill();
+    assert.equal(video.values.get("scale")[0], String(Math.round(0.5625 * VideoFill.computeScale(VideoFill.targetAspect("21:9"), 1080, 1920)[0] * 10000) / 10000));
   });
 
   it("180 度は scale を当てない", () => {

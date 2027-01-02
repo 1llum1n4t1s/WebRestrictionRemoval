@@ -210,12 +210,12 @@ const VideoRotate = Object.freeze({
     return 0;
   },
   /**
-   * 90 度 / 270 度に回した映像を、動画要素の枠（boxW × boxH）いっぱいに収める倍率。
-   * 映像は枠の中に縦横比を保って収まっている（object-fit: contain）前提で、動画の実寸
+   * 90 度 / 270 度に回した映像を、枠 frame（省略時は動画要素の枠 boxW × boxH）いっぱいに収める倍率。
+   * 映像は動画要素の枠の中に縦横比を保って収まっている（object-fit: contain）前提で、動画の実寸
    * （videoW × videoH）から映像の大きさを求め、回転後の縦横が入れ替わった大きさを枠に合わせる。
    * 0 度 / 180 度は 1。寸法が不明（0 や非数）なら枠の縦横比をそのまま使う。結果は小数 4 桁に丸める。
    */
-  fitScale(boxW, boxH, videoW, videoH, angle) {
+  fitScale(boxW, boxH, videoW, videoH, angle, frame) {
     if (VideoRotate.normalizeAngle(angle) % 180 === 0) return 1;
     const w = Number(boxW);
     const h = Number(boxH);
@@ -227,7 +227,7 @@ const VideoRotate = Object.freeze({
       if (w / h > va) contentW = h * va;
       else contentH = w / va;
     }
-    const s = Math.min(w / contentH, h / contentW);
+    const s = Math.min((frame?.width ?? w) / contentH, (frame?.height ?? h) / contentW);
     if (!Number.isFinite(s) || s <= 0) return 1;
     return Math.round(s * 10000) / 10000;
   },

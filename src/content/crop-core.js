@@ -506,8 +506,33 @@
     return { left: x, top: y, width, height, right: x + width, bottom: y + height };
   }
 
+  /** 回転した映像を広げられる枠の大きさ。動画の中央に重なり、幅か高さが動画と同じ祖先（左右・上下の余白を持つ
+   *  プレーヤー）まで広げる。切り抜く祖先より外へは広げない。 */
+  function frameSize(video) {
+    const width = video.offsetWidth;
+    const height = video.offsetHeight;
+    const frame = { width, height };
+    const center = (rect) => [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    let origin = null;
+    for (let node = video.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const clips = [style.overflowX, style.overflowY].some((value) => value && value !== "visible");
+      if (node.clientWidth > 0 && node.clientHeight > 0) {
+        origin ??= center(video.getBoundingClientRect());
+        const [x, y] = center(node.getBoundingClientRect());
+        const sameWidth = Math.abs(node.clientWidth - width) <= 2;
+        const sameHeight = Math.abs(node.clientHeight - height) <= 2;
+        if (Math.abs(x - origin[0]) > 2 || Math.abs(y - origin[1]) > 2 || !(sameWidth || sameHeight)) break;
+        frame.width = Math.max(frame.width, node.clientWidth);
+        frame.height = Math.max(frame.height, node.clientHeight);
+      }
+      if (clips) break;
+    }
+    return frame;
+  }
+
   globalThis.__cpaCrop = Object.freeze({
-    MIN_SIZE, MAX_ENTRIES, SNAP_PX, HANDLE_HIT_PX, videoBox,
+    MIN_SIZE, MAX_ENTRIES, SNAP_PX, HANDLE_HIT_PX, videoBox, frameSize,
     normalizeRegion, regionFromPoints, normalizeStore, computeView,
     resizeRegion, moveRegion, snapValue, snapMoved, hitTest, createEditor,
     isOwnInline, writeInline, revertInline, persistInline,

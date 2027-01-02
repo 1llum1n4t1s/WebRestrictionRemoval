@@ -13,7 +13,7 @@
  *   - 角度と枠に収める縮尺は video-place.js へ渡し、黒帯除去・範囲拡大・サイトの配置と合わせて当てる。
  *   - 対象は、操作で動画が指定されればその動画、なければ「そのフレームで再生中の見えている動画」。再生中が無いときは、すでに回転済みの動画、
  *     それも無ければ表示領域の 25% 以上を占める最大の動画を対象にする（小さな動画は触らない）。
- *   - 90 度 / 270 度のときは映像の縦横が入れ替わるため、動画要素の枠に映像を収める倍率を
+ *   - 90 度 / 270 度のときは映像の縦横が入れ替わるため、動画の周りの枠に映像を収める倍率を
  *     `VideoRotate.fitScale` で求めて当てる。枠の大きさ（フルスクリーン切替など）と動画の実寸
  *     （次の動画への切替）が変わったら、ResizeObserver と loadedmetadata で倍率を計算し直す。
  *   - YouTube のゲーム画面拡大（youtube-game-crop.js）が同じ `scale` を使うため、拡大中・範囲の指定中は
@@ -195,8 +195,10 @@
       updateHeld(video, record);
       return;
     }
-    const scale = VideoRotate.fitScale(video.offsetWidth, video.offsetHeight, video.videoWidth, video.videoHeight, record.angle);
-    globalThis.__cpaVideoPlace.set(video, "rotate", { angle: record.angle, scale });
+    const fit = (frame) => VideoRotate.fitScale(video.offsetWidth, video.offsetHeight, video.videoWidth, video.videoHeight, record.angle, frame);
+    const frame = record.angle % 180 ? globalThis.__cpaCrop.frameSize(video) : null;
+    const frameScale = frame ? fit(frame) : 1;
+    globalThis.__cpaVideoPlace.set(video, "rotate", { angle: record.angle, scale: fit(), frameScale, frame });
   }
 
   function applyAngle(video, angle) {
@@ -267,6 +269,10 @@
       .catch(() => { });
   }
   readSetting();
+
+  window.addEventListener("resize", () => {
+    for (const [video, record] of rotated) updateScale(video, record);
+  });
 
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
