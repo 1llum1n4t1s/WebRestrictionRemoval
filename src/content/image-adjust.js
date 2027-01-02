@@ -26,8 +26,6 @@
   const HOST_ID = "__cpa-image-gamma-svg";
   /** 補正する画像の最小の辺。アイコンやロゴの色は変えない。 */
   const MIN_SIDE = 100;
-  /** チップを出す画像の最小の幅。 */
-  const MIN_CHIP_WIDTH = 160;
   const SETTINGS = Object.freeze({
     gamma: StorageKeys.IMAGE_GAMMA_ENABLED,
     gammaValue: StorageKeys.IMAGE_GAMMA_VALUE,
@@ -220,7 +218,7 @@
     }
     const contained = /^(contain|scale-down)$/.test(getComputedStyle(img).objectFit);
     const scale = VideoRotate.fitScale(img.offsetWidth, img.offsetHeight,
-      contained ? img.naturalWidth : NaN, contained ? img.naturalHeight : NaN, record.angle);
+      contained ? img.naturalWidth : NaN, contained ? img.naturalHeight : NaN, record.angle, globalThis.__cpaCrop.frameSize(img));
     for (const element of parts) {
       if (!record.parts.has(element)) record.parts.set(element, { saved: {}, applied: {} });
       const saved = record.parts.get(element);
@@ -391,10 +389,6 @@
     return Number(opacity) === 1 && color !== "transparent" && !color.startsWith("rgba(") && !color.includes("/");
   }
 
-  function isLargeEnough(box) {
-    return box.width >= MIN_CHIP_WIDTH && box.height >= MIN_SIDE;
-  }
-
   /**
    * X の新しい画面のように、画像を inert の枠に入れ、隣のリンクで覆うサイトの画像。inert の中は elementsFromPoint に出ない。
    * モーダルの後ろで inert になったページ全体の画像を拾わないよう、親の枠をほぼ埋める画像だけにする。
@@ -406,7 +400,7 @@
     const box = frameOf(img);
     const outer = parent.getBoundingClientRect();
     const inside = pointer.x >= box.left && pointer.x <= box.left + box.width && pointer.y >= box.top && pointer.y <= box.top + box.height;
-    return inside && isLargeEnough(box) && box.width >= outer.width * 0.9 && box.height >= outer.height * 0.9 ? img : null;
+    return inside && Chip.isLargeEnough(img, box) && box.width >= outer.width * 0.9 && box.height >= outer.height * 0.9 ? img : null;
   }
 
   /** ポインターの下の、十分な大きさの画像。動画の下にある画像（ポスターなど）には出さない。 */
@@ -420,7 +414,7 @@
         continue;
       }
       if (element.isContentEditable) return null;
-      if (isLargeEnough(frameOf(element))) return element;
+      if (Chip.isLargeEnough(element, frameOf(element))) return element;
     }
     return null;
   }

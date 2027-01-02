@@ -23,9 +23,16 @@
   const HIDE_DELAY_MS = 2500;
   /** これより狭い動画・画像では、項目名を省く・段を下げるなどして、ほかのチップと重ならないようにする。 */
   const NARROW_WIDTH = 420;
-  /** これより小さい動画（広告のサムネイル・アイコン等）にはチップを出さない。 */
-  const MIN_VIDEO_WIDTH = 240;
-  const MIN_VIDEO_HEIGHT = 135;
+  /** サムネイルほどの大きさの動画・画像にはチップを出さない（長い辺・短い辺で見るので、縦長も同じ基準）。 */
+  const MIN_LONG_SIDE = 400;
+  const MIN_SHORT_SIDE = 225;
+  /** 大きく表示されても一覧のサムネイルとして扱う枠（YouTube のサムネイルと、その上で再生されるプレビュー）。 */
+  const THUMBNAILS = "ytd-thumbnail, yt-thumbnail-view-model, ytd-video-preview, #inline-preview-player";
+
+  function isLargeEnough(element, box) {
+    return Math.max(box.width, box.height) >= MIN_LONG_SIDE && Math.min(box.width, box.height) >= MIN_SHORT_SIDE &&
+      !element.closest?.(THUMBNAILS);
+  }
   const FONT = "500 13px / 1 Roboto, system-ui, sans-serif";
   /** 明るい映像の上でも読める文字色。muted は項目名や控えめな操作に使う。 */
   const TEXT = "#ffffff";
@@ -189,7 +196,7 @@
     let best = null;
     for (const video of document.getElementsByTagName("video")) {
       const box = videoBox(video);
-      if (box.width < MIN_VIDEO_WIDTH || box.height < MIN_VIDEO_HEIGHT || !inside(box)) continue;
+      if (!isLargeEnough(video, box) || !inside(box)) continue;
       const visible = visibleBox(video, box);
       if (!visible || !inside(visible) || isBehindDialog(video, box, x, y)) continue;
       const area = box.width * box.height;
@@ -199,6 +206,6 @@
   }
 
   globalThis.__cpaOverlayChip = Object.freeze({
-    HIDE_DELAY_MS, NARROW_WIDTH, TEXT_MUTED, TEXT, SURFACE, setStyle, styleButton, createButton, createLabel, createChip, watchPointer, mountHost, isBehindDialog, placementBox, videoAt,
+    HIDE_DELAY_MS, NARROW_WIDTH, TEXT_MUTED, TEXT, SURFACE, setStyle, styleButton, createButton, createLabel, createChip, watchPointer, mountHost, isBehindDialog, placementBox, videoAt, isLargeEnough,
   });
 })();

@@ -93,7 +93,7 @@ describe("置く段", () => {
     ["他のチップが無ければ 1 段目", {}, "8px"],
     ["ゲーム画面拡大が ON なら 2 段目", { stored: { ...GAMMA, [K.VIDEO_CROP_ENABLED]: true } }, "48px"],
     ["再生速度・PiP が ON なら 2 段目", { stored: { ...GAMMA, [K.VIDEO_TOOLS_ENABLED]: true } }, "48px"],
-    ["狭い動画では再生速度が 1 段下がるので 3 段目", { stored: { ...GAMMA, [K.VIDEO_TOOLS_ENABLED]: true }, videos: [makeVideo({ width: 300, height: 200 })] }, "84px"],
+    ["狭い動画では再生速度が 1 段下がるので 3 段目", { stored: { ...GAMMA, [K.VIDEO_TOOLS_ENABLED]: true }, videos: [makeVideo({ width: 405, height: 230 })] }, "84px"],
     ["ショートは YouTube の操作の下", { stored: GAMMA, hostname: "www.youtube.com", pathname: "/shorts/abc" }, "72px"],
   ]) {
     it(title, async () => {

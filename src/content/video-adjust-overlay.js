@@ -131,9 +131,9 @@
     chipVideo = null;
   }
 
-  /** YouTube で、共通オーバーレイが操作を出している動画と、一覧のサムネイルのプレビュー。 */
+  /** YouTube で、共通オーバーレイが操作を出している動画。 */
   function isHandledByYouTube(video) {
-    return Boolean(video.closest(".html5-video-player")?.querySelector(".__cpa-ypc-overlay") || video.closest("ytd-video-preview, #inline-preview-player"));
+    return Boolean(video.closest(".html5-video-player")?.querySelector(".__cpa-ypc-overlay"));
   }
 
   function check() {

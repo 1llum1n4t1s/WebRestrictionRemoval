@@ -193,7 +193,7 @@ describe("動画の再生速度・PiP（video-tools.js）", () => {
     await settle();
     wide.hover();
     assert.equal(wide.chipOf().styles.get("top"), "8px");
-    const narrow = fixture({ stored: true, videos: [makeVideo({ width: 300, height: 200 })] });
+    const narrow = fixture({ stored: true, videos: [makeVideo({ width: 405, height: 230 })] });
     await settle();
     narrow.hover();
     assert.equal(narrow.chipOf().styles.get("top"), "44px");

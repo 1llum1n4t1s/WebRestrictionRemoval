@@ -274,6 +274,18 @@ describe("画像の回転", () => {
     assert.deepEqual([image.inline.get("rotate"), image.inline.get("scale")], [undefined, ["0.9", "important"]]);
   });
 
+  it("左右に余白のある枠の中の縦長の画像は、右へ回すと枠いっぱいに広げる", async () => {
+    const image = makeImage(400, 600);
+    const parent = Object.assign(makeElement("div", [900, 600]), { clientWidth: 900, clientHeight: 600 });
+    image.getBoundingClientRect = () => ({ left: 250, top: 0, width: 400, height: 600 });
+    parent.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 600 });
+    image.parentElement = parent;
+    const env = await load({ stored: ROTATE, images: [image] });
+    env.hover();
+    env.press(RIGHT);
+    assert.deepEqual(styles(image), ["90deg", "1.5"]);
+  });
+
   it("背景で絵を描く直前の要素も一緒に回す", async () => {
     const env = await load({ stored: ROTATE, images: [withBackdrop(makeImage())] });
     env.hover();

@@ -126,6 +126,24 @@ describe("ポインターの下の見えている動画", () => {
   });
 });
 
+describe("チップを出す大きさ", () => {
+  const isLargeEnough = (width, height, closest) => load().Chip.isLargeEnough({ closest }, { width, height });
+
+  for (const [title, width, height, expected] of [
+    ["サムネイルほどの横長には出さない", 360, 202, false],
+    ["長い辺が足りなければ出さない", 399, 300, false],
+    ["短い辺が足りなければ出さない", 500, 224, false],
+    ["横長の下限には出す", 400, 225, true],
+    ["縦長も同じ基準で出す", 225, 400, true],
+  ]) {
+    it(title, () => assert.equal(isLargeEnough(width, height), expected));
+  }
+
+  it("一覧のサムネイルの枠の中は、大きくても出さない", () => {
+    assert.equal(isLargeEnough(640, 360, () => ({})), false);
+  });
+});
+
 describe("操作チップの共有部品", () => {
   it("閉じたシャドウ DOM の中に、隠した状態で作る", () => {
     const { Chip } = load();
